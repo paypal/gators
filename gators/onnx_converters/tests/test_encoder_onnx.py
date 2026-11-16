@@ -533,6 +533,14 @@ def test_ohe_drop_max_categories_parity(params):
     assert_onnx_close(run_onnx(to_onnx_graph(enc), B2_TEST), enc.transform(B2_TEST))
 
 
+def test_ordinal_encoder_explicit_and_ordered_parity(df_str, target):
+    enc = OrdinalEncoder(column_categories={"cat": ["baz", "bar", "foo"]}).fit(df_str)
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), df_str), enc.transform(df_str))
+    enc = OrdinalEncoder(subset=["cat"], encoding_method="ordered").fit(df_str, target)
+    X_new = pl.DataFrame({"cat": ["foo", "UNSEEN", "baz"], "num": [1.0, 2.0, 3.0]})
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), X_new), enc.transform(X_new))
+
+
 def test_woe_encoder_default_used_for_unknown(target):
     X = pl.DataFrame({"cat": ["foo", "bar", "foo", "baz", "bar"]})
     enc = WOEEncoder(subset=["cat"], default=-3.0).fit(X, target)
