@@ -4,6 +4,7 @@ from collections.abc import Callable
 import polars as pl
 from pydantic import PrivateAttr, ValidationInfo, field_validator
 
+from ..data_cleaning.cast_columns import _convert_time_zone, _output_is_tz_aware
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 COMPONENT_FUNCTIONS: dict[str, Callable] = {
@@ -43,6 +44,18 @@ class OrdinalFeatures(_BaseTransformer):
         'hour', 'minute', 'second'.
     drop_columns : bool, optional
         Whether to drop the original datetime columns after feature extraction, by default False.
+    format : str or None, default=None
+        ``strftime`` format used to parse String columns in ``subset``
+        (e.g. ``"%d/%m/%Y %H:%M"``). If None, Polars infers the format.
+    time_zone : str or None, default=None
+        IANA time zone (e.g. ``"America/New_York"``) to convert Datetime columns to
+        before extracting components, so hour-of-day and calendar components are
+        local. The converted column replaces the original in the output.
+        Date columns are not affected.
+    source_time_zone : str or None, default=None
+        Time zone in which naive (zone-less) Datetime values are expressed. Naive
+        values are assumed to be UTC when ``time_zone`` is set and this is None.
+        Zoned columns keep their own zone.
 
     Examples
     --------
@@ -94,6 +107,9 @@ class OrdinalFeatures(_BaseTransformer):
     subset: ColumnSelection | None = None
     components: list[str]
     drop_columns: bool = False
+    format: str | None = None
+    time_zone: str | None = None
+    source_time_zone: str | None = None
     _dt_units: dict[str, str] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
@@ -148,11 +164,23 @@ class OrdinalFeatures(_BaseTransformer):
         if self._subset is None:
             return X  # pragma: no cover
 
-        # Parse datetime columns only if needed
+        # Parse String columns and convert time zones only if needed
+        schema = X.schema
+        convert_tz = bool(self.time_zone or self.source_time_zone)
         datetime_conversions = []
         for col in self._subset:
-            if X.schema[col] != pl.Datetime:
-                datetime_conversions.append(pl.col(col).str.to_datetime().alias(col))
+            dtype = schema[col]
+            expr: pl.Expr | None = None
+            if dtype == pl.String:
+                expr = pl.col(col).str.to_datetime(format=self.format)
+            if convert_tz and dtype in (pl.String, pl.Datetime):
+                base = expr if expr is not None else pl.col(col)
+                expr = _convert_time_zone(
+                    base, _output_is_tz_aware(base, col, dtype),
+                    self.time_zone, self.source_time_zone,
+                )
+            if expr is not None:
+                datetime_conversions.append(expr.alias(col))
 
         if datetime_conversions:
             X = X.with_columns(datetime_conversions)

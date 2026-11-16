@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+from datetime import date, datetime
 from typing import List
 
 import polars as pl
@@ -191,3 +192,87 @@ def test_cast_columns_date_conversion_inplace_true():
 
     assert "date_col" in transformed_X.columns
     assert transformed_X["date_col"].dtype == pl.Date
+
+
+def test_cast_columns_datetime_custom_format_iso():
+    X = pl.DataFrame({"ts": ["2024-01-15T10:30:00", "2024-06-01T23:59:59"]})
+    t = CastColumns(subset=["ts"], dtype=pl.Datetime, format="%Y-%m-%dT%H:%M:%S")
+    result = t.fit_transform(X)
+    assert result["ts"].to_list() == [
+        datetime(2024, 1, 15, 10, 30),
+        datetime(2024, 6, 1, 23, 59, 59),
+    ]
+
+
+def test_cast_columns_date_custom_format_day_first():
+    X = pl.DataFrame({"d": ["31/01/2024", "01/02/2024"]})
+    t = CastColumns(subset=["d"], dtype=pl.Date, format="%d/%m/%Y", inplace=False)
+    result = t.fit_transform(X)
+    assert result["d__cast_date"].to_list() == [date(2024, 1, 31), date(2024, 2, 1)]
+
+
+def test_cast_columns_default_format_unchanged_for_iso_t():
+    X = pl.DataFrame({"ts": ["2024-01-15T10:30:00"]})
+    with pytest.raises(pl.exceptions.InvalidOperationError):
+        CastColumns(subset=["ts"], dtype=pl.Datetime).fit_transform(X)
+
+
+def test_cast_columns_time_zone_naive_assumed_utc():
+    X = pl.DataFrame({"ts": ["2024-01-15 10:00:00", "2024-07-15 10:00:00"]})
+    t = CastColumns(subset=["ts"], dtype=pl.Datetime, time_zone="Europe/Paris")
+    result = t.fit_transform(X)
+    assert result.schema["ts"] == pl.Datetime("us", "Europe/Paris")
+    # CET (+1) in winter, CEST (+2) in summer
+    assert result["ts"].dt.hour().to_list() == [11, 12]
+
+
+def test_cast_columns_source_time_zone():
+    X = pl.DataFrame({"ts": ["2024-01-15 10:00:00"]})
+    t = CastColumns(
+        subset=["ts"], dtype=pl.Datetime, source_time_zone="America/New_York", time_zone="UTC"
+    )
+    assert t.fit_transform(X)["ts"].dt.hour().to_list() == [15]
+
+
+def test_cast_columns_source_time_zone_only_localises():
+    X = pl.DataFrame({"ts": [datetime(2024, 1, 15, 10)]})
+    t = CastColumns(subset=["ts"], dtype=pl.Datetime, source_time_zone="Asia/Tokyo")
+    result = t.fit_transform(X)
+    assert result.schema["ts"] == pl.Datetime("us", "Asia/Tokyo")
+    assert result["ts"].dt.hour().to_list() == [10]
+
+
+def test_cast_columns_time_zone_offset_format_and_zoned_source():
+    X = pl.DataFrame({"ts": ["2024-01-15T10:00:00+0200"]})
+    parse = CastColumns(subset=["ts"], dtype=pl.Datetime, format="%Y-%m-%dT%H:%M:%S%z")
+    parsed = parse.fit_transform(X)
+    assert parsed.schema["ts"] == pl.Datetime("us", "UTC")
+    # A zoned source keeps its own zone: source_time_zone is ignored.
+    t = CastColumns(
+        subset=["ts"], dtype=pl.Datetime, time_zone="Asia/Tokyo", source_time_zone="Europe/Paris"
+    )
+    assert t.fit_transform(parsed)["ts"].dt.hour().to_list() == [17]
+
+
+def test_cast_columns_datetime_options_not_modified_by_fit():
+    t = CastColumns(subset=["ts"], dtype=pl.Datetime, format="%Y", time_zone="UTC")
+    t.fit(pl.DataFrame({"ts": ["2024"]}))
+    params = t.get_params()
+    assert (params["format"], params["time_zone"], params["source_time_zone"]) == (
+        "%Y",
+        "UTC",
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"dtype": pl.Float64, "format": "%Y"},
+        {"dtype": pl.Date, "time_zone": "UTC"},
+        {"dtype": pl.Int64, "source_time_zone": "UTC"},
+    ],
+)
+def test_cast_columns_datetime_options_validation(kwargs):
+    with pytest.raises(ValueError):
+        CastColumns(**kwargs)

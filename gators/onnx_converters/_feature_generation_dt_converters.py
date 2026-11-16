@@ -25,6 +25,12 @@ TimeBinFeatures      : part_of_day, rush_hour, season, time_of_month, time_of_ye
 Not supported (require calendar arithmetic beyond 1970 boundary)
 -----------------------------------------------------------------
 TimeWindowFeatures
+
+Not supported (time zones)
+--------------------------
+Component extraction is done on the UTC epoch value. Columns zoned in another
+zone, and OrdinalFeatures with a non-UTC ``time_zone``/``source_time_zone``,
+raise OnnxNotSupportedError: ONNX has no time-zone (DST) rules.
 """
 from __future__ import annotations
 
@@ -95,6 +101,37 @@ _CAL_COMPONENTS = frozenset({
 })
 
 
+def _check_utc_extraction(transformer: object, cols: list[str], name: str) -> None:
+    """Raise when datetime components would be computed in a zone other than UTC.
+
+    The graph derives every component from the int64 epoch value, which is the
+    UTC wall-clock time. Columns zoned in another zone, or a transformer that
+    converts or localises to another zone (``time_zone``/``source_time_zone``),
+    would silently give different values in ONNX than in Polars.
+    """
+    # Inside a pipeline export, _input_dtypes holds ONNX-derived types; the fitted
+    # Polars dtypes (with their zones) are kept in _onnx_orig_input_dtypes.
+    dtypes = (transformer.__dict__.get("_onnx_orig_input_dtypes")
+              or getattr(transformer, "_input_dtypes", {}))
+    time_zone = getattr(transformer, "time_zone", None)
+    source_tz = getattr(transformer, "source_time_zone", None)
+    bad = []
+    for col in cols:
+        dtype = dtypes.get(col)
+        if dtype == pl.Date:
+            continue
+        col_tz = getattr(dtype, "time_zone", None)
+        zones = {col_tz if col_tz is not None else source_tz, time_zone}
+        if zones - {None, "UTC"}:
+            bad.append(col)
+    if bad:
+        raise OnnxNotSupportedError(
+            f"{name} cannot be exported to ONNX for columns {bad}: components would be "
+            "extracted in a time zone other than UTC, which needs time-zone rules (offsets, "
+            "daylight saving time) that ONNX cannot express. Convert the columns to UTC first."
+        )
+
+
 # ── schema hooks ──────────────────────────────────────────────────────────────
 
 @get_output_columns.register(BusinessTimeFeatures)
@@ -149,6 +186,7 @@ def _btf_to_onnx_nodes(
     hour    = (ts // US_PER_HOUR) % 24
     weekday = (ts // US_PER_DAY + 3) % 7        # 0=Mon, epoch was Thu=3
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "BusinessTimeFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
@@ -404,6 +442,7 @@ def _of_to_onnx_nodes(
     errors: str = "raise",
 ) -> tuple[list, list]:
     """Extract all ordinal components via integer arithmetic and the Richards calendar algorithm."""
+    _check_utc_extraction(transformer, list(transformer._subset or []), "OrdinalFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     subset_set = set(transformer._subset or [])
@@ -568,6 +607,7 @@ def _cf_to_onnx_nodes(
     For day_of_month the factor is 2π / days_in_month (row-level), computed
     from the Richards algorithm + leap year correction.
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "CyclicFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     subset_set = set(transformer._subset or [])
@@ -1071,6 +1111,7 @@ def _tbf_to_onnx_nodes(
     season / time_of_month / time_of_year: month + day via Richards algorithm
       (Unix days → Gregorian calendar using only Add / Mul / Div / Sub).
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "TimeBinFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     subset_set = set(transformer._subset or [])
@@ -1501,6 +1542,7 @@ def _hf_to_onnx_nodes(
         days_to_holiday          = ReduceMin(Where(neg_diff < 0, BIG, neg_diff), axis=1);  -1 if BIG
         days_from_holiday        = ReduceMin(Where(diff < 0, BIG, diff), axis=1);           -1 if BIG
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "HolidayFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
