@@ -6,14 +6,15 @@ Importing this module registers all supported converters.
 Supported
 ---------
 StandardScaler         : (X - mean) / std
-MinmaxScaler           : (X - min) * (1 / (max - min))
+MinmaxScaler           : (X - min) * ((b - a) / (max - min)) + a, feature_range=(a, b)
+MaxAbsScaler           : X * (1 / max|X|)
 RobustScaler           : (X - median) * scale
 Log1pScaler            : log1p(X)  —  base e, 2, or 10
 ArcSinhScaler          : Asinh(X)
 ArcSinSquareRootScaler : Asin(Sqrt(X))
 PowerScaler            : Pow(X, power)
 BoxCox                 : (X^λ - 1) / λ  (or Log(X) when λ=0)
-YeoJohnson             : two-branch power transform; lambda fixed at fit time
+YeoJohnson             : two-branch power transform; lambda given or estimated at fit time
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from ..scalers.arcsin_squareroot_scaler import ArcSinSquareRootScaler
 from ..scalers.arcsinh_scaler import ArcSinhScaler
 from ..scalers.box_cox import BoxCox
 from ..scalers.log1p_scaler import Log1pScaler
+from ..scalers.max_abs_scaler import MaxAbsScaler
 from ..scalers.minmax_scaler import MinmaxScaler
 from ..scalers.power_scaler import PowerScaler
 from ..scalers.robust_scaler import RobustScaler
@@ -121,9 +123,13 @@ def _minmax_scaler_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "coerce",
 ) -> tuple[list, list]:
-    """(X - min) * (1/(max-min))  as  Mul(Sub(X, offset), scale)."""
+    """(X - min) * ((b-a)/(max-min)) + a  as  Add(Mul(Sub(X, offset), scale), a).
+
+    The Add node is only emitted when ``feature_range`` does not start at 0.
+    """
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
+    out_min = transformer.feature_range[0]
     for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
@@ -135,7 +141,42 @@ def _minmax_scaler_to_onnx_nodes(
         initializers.append(_make_init(offset_init, transformer._offset[col], onnx_type))
         initializers.append(_make_init(scale_init, transformer._scale[col], onnx_type))
         nodes.append(oh.make_node("Sub", inputs=[in_name, offset_init], outputs=[sub_out]))
-        nodes.append(oh.make_node("Mul", inputs=[sub_out, scale_init], outputs=[out_name]))
+        if not out_min:
+            nodes.append(oh.make_node("Mul", inputs=[sub_out, scale_init], outputs=[out_name]))
+            continue
+        mul_out, min_init = f"{p}__mul", f"{p}__range_min"
+        initializers.append(_make_init(min_init, out_min, onnx_type))
+        nodes.append(oh.make_node("Mul", inputs=[sub_out, scale_init], outputs=[mul_out]))
+        nodes.append(oh.make_node("Add", inputs=[mul_out, min_init], outputs=[out_name]))
+    return nodes, initializers
+
+
+# ── MaxAbsScaler ──────────────────────────────────────────────────────────────
+
+@to_onnx_nodes.register(MaxAbsScaler)
+def _max_abs_scaler_to_onnx_nodes(
+    transformer: MaxAbsScaler,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "coerce",
+) -> tuple[list, list]:
+    """X * (1 / max|X|)  as  Mul(X, scale)."""
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
+    initializers: list = []
+    for col in (transformer._subset or []):
+        if col not in input_names:  # pragma: no cover
+            continue
+        in_name = input_names[col]
+        scale_init = f"{in_name}__MaxAbsScaler__scale"
+        onnx_type = get_input_onnx_type(transformer, col)
+        initializers.append(_make_init(scale_init, transformer._scale[col], onnx_type))
+        nodes.append(
+            oh.make_node(
+                "Mul",
+                inputs=[in_name, scale_init],
+                outputs=[col_out_name(transformer, col, output_names)],
+            )
+        )
     return nodes, initializers
 
 

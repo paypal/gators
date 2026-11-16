@@ -1,20 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 import polars as pl
-from pydantic import PrivateAttr
+from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class MinmaxScaler(_BaseTransformer):
     """
-    Scales numeric features to a [0, 1] range using min-max normalization.
+    Scales numeric features to a given range (default [0, 1]) using min-max normalization.
 
-    Transforms features by scaling each feature to the range [0, 1] based on
+    Transforms features by scaling each feature to ``feature_range`` based on
     the minimum and maximum values observed during fitting. The transformation
-    is given by: X_scaled = (X - X_min) / (X_max - X_min).
+    is given by: X_scaled = (X - X_min) / (X_max - X_min) * (max - min) + min,
+    where ``(min, max) = feature_range``. A constant column maps to ``min``.
 
     Parameters
     ----------
+    feature_range : tuple[float, float], default=(0.0, 1.0)
+        Desired range ``(min, max)`` of the scaled data; ``min`` must be smaller
+        than ``max``. Use ``(-1.0, 1.0)`` for symmetric scaling.
     subset : list[str], polars selector or None, default=None
         List of numeric column names to scale. If None, all numeric columns
         (Float64, Int64, Float32, Int32) are automatically selected.
@@ -55,14 +59,29 @@ class MinmaxScaler(_BaseTransformer):
     │ 1.0               ┆ 1.0                 │
     └───────────────────┴─────────────────────┘
 
+    Scale to [-1, 1] instead:
+
+    >>> MinmaxScaler(feature_range=(-1.0, 1.0)).fit_transform(X)["age"].to_list()
+    [-1.0, -0.33333333333333337, 0.33333333333333326, 1.0]
+
     """
 
+    feature_range: tuple[float, float] = (0.0, 1.0)
     subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
     _offset: dict[str, float] = PrivateAttr(default_factory=dict)
     _scale: dict[str, float] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+
+    @field_validator("feature_range")
+    @classmethod
+    def _check_feature_range(cls, value: tuple[float, float]) -> tuple[float, float]:
+        if not value[0] < value[1]:
+            raise ValueError(
+                f"feature_range minimum must be smaller than maximum, got {value}."
+            )
+        return value
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "MinmaxScaler":
         """Fit the transformer by computing min and max values.
@@ -99,6 +118,7 @@ class MinmaxScaler(_BaseTransformer):
 
         self._offset = {}
         self._scale = {}
+        out_min, out_max = self.feature_range
         for i, col in enumerate(self._subset):
             min_val = stats[i * 2]
             max_val = stats[i * 2 + 1]
@@ -106,7 +126,7 @@ class MinmaxScaler(_BaseTransformer):
             range_val = (
                 (max_val - min_val) if (max_val is not None and min_val is not None) else 0.0
             )
-            self._scale[col] = 1.0 / range_val if range_val else 0.0
+            self._scale[col] = (out_max - out_min) / range_val if range_val else 0.0
 
         return self
 
@@ -123,18 +143,17 @@ class MinmaxScaler(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with scaled columns.
         """
+        out_min = self.feature_range[0]
+
+        def _expr(col: str, name: str) -> pl.Expr:
+            expr = self._scale[col] * (pl.col(col) - self._offset[col])
+            return (expr + out_min if out_min else expr).alias(name)
+
         if self.inplace:
             assert self._subset is not None
-            transformations = [
-                (self._scale[col] * (pl.col(col) - self._offset[col])).alias(col)
-                for col in self._subset
-            ]
-            return X.with_columns(transformations)
+            return X.with_columns([_expr(col, col) for col in self._subset])
 
-        transformations = [
-            (self._scale[col] * (pl.col(col) - self._offset[col])).alias(new)
-            for col, [new] in self._column_mapping.items()
-        ]
+        transformations = [_expr(col, new) for col, [new] in self._column_mapping.items()]
         X = X.with_columns(transformations)
         if self.drop_columns:
             assert self._subset is not None
@@ -154,12 +173,14 @@ class MinmaxScaler(_BaseTransformer):
         pl.DataFrame
             DataFrame with columns restored to their original scale.
         """
+        out_min = self.feature_range[0]
+
         def _inv_expr(scaled_col: str, orig_col: str) -> pl.Expr:
             scale = self._scale[orig_col]
             offset = self._offset[orig_col]
             if scale == 0.0:
                 return pl.lit(offset).alias(orig_col)
-            return (pl.col(scaled_col) / scale + offset).alias(orig_col)
+            return ((pl.col(scaled_col) - out_min) / scale + offset).alias(orig_col)
 
         if self.inplace:
             assert self._subset is not None

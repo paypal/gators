@@ -3,6 +3,7 @@ from .arcsin_squareroot_scaler import ArcSinSquareRootScaler
 from .arcsinh_scaler import ArcSinhScaler
 from .box_cox import BoxCox
 from .log1p_scaler import Log1pScaler
+from .max_abs_scaler import MaxAbsScaler
 from .minmax_scaler import MinmaxScaler
 from .power_scaler import PowerScaler
 from .robust_scaler import RobustScaler
@@ -14,6 +15,7 @@ __all__ = [
     "ArcSinhScaler",
     "BoxCox",
     "Log1pScaler",
+    "MaxAbsScaler",
     "MinmaxScaler",
     "PowerScaler",
     "RobustScaler",

@@ -124,3 +124,16 @@ def test_boxcox_estimated_lambdas(df):
 def test_yeo_johnson_estimated_lambdas():
     X = pl.DataFrame({"A": [-2.0, -0.5, 0.3, 1.0, 4.0], "B": [0.1, 0.2, 0.4, 1.5, 9.0]})
     _compare(YeoJohnson(), X)
+
+
+@pytest.mark.parametrize("feature_range", [(-1.0, 1.0), (2.0, 5.0)])
+def test_minmax_scaler_feature_range(df, feature_range):
+    _compare(MinmaxScaler(feature_range=feature_range), df)
+
+
+def test_max_abs_scaler():
+    from gators.scalers import MaxAbsScaler
+
+    X = pl.DataFrame({"A": [-4.0, 0.0, 2.0], "B": [1.0, 5.0, 10.0], "C": [0.0, 0.0, 0.0]})
+    _compare(MaxAbsScaler(), X)
+    _compare(MaxAbsScaler(subset=["A"], inplace=False), X)
