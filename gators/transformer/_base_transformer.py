@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import functools
 import pickle
+import warnings
 from pathlib import Path
 from typing import Annotated, Any, TypeAlias, cast
 
@@ -9,7 +10,7 @@ import polars.selectors as cs
 from pydantic import BaseModel, ConfigDict, PlainValidator, PrivateAttr
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 
-from ..exceptions import NotFittedError
+from ..exceptions import NotFittedError, SchemaError
 
 
 def _validate_selector(value: Any) -> Any:
@@ -33,6 +34,49 @@ A selector picks columns by dtype or by name pattern (``cs.float()``,
 It is expanded against the columns of the frame passed to ``fit``; the expanded names are
 available after fitting as ``subset_``.
 """
+
+
+def _dtypes_match(expected: Any, actual: Any) -> bool:
+    """Return True if a column fitted as ``expected`` may be transformed as ``actual``."""
+    return bool(expected == actual) or expected == pl.Null or actual == pl.Null
+
+
+def _source_columns(transformer: Any) -> list[str]:
+    """Return every column name a transformer reads from.
+
+    Most transformers expose their inputs via ``subset``, but feature generators
+    such as ``GeneralizedRatioFeatures``, ``HHIFeatures`` and
+    ``RowStatisticsFeatures`` key their source columns under different attribute
+    names (``column_groups``, ``numerator_columns``/``denominator_columns``)
+    instead. Both lineage tracing (``get_initial_features``) and step pruning
+    (``trim_to``) need this full set to avoid dropping/ignoring columns those
+    generators still depend on.
+    """
+    cols: list[str] = list(getattr(transformer, "_subset", None) or [])
+    for op in getattr(transformer, "operations", None) or []:
+        if isinstance(op, dict) and "column" in op:
+            cols.append(op["column"])
+    by = getattr(transformer, "by", None)
+    # A string ``by`` is a delimiter (``Split``), not a column name.
+    if not isinstance(by, str):
+        cols.extend(_column_names(by))
+    group_by = getattr(transformer, "group_by_column", None)
+    if isinstance(group_by, str):
+        cols.append(group_by)
+    for attr in ("column_pairs", "column_groups", "numerator_columns", "denominator_columns"):
+        cols.extend(_column_names(getattr(transformer, attr, None)))
+    return cols
+
+
+def _column_names(value: Any) -> list[str]:
+    """Flatten a column-naming parameter (a name, or nested lists/tuples/dict values)."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, (list, tuple)):
+        return [name for item in value for name in _column_names(item)]
+    return []
 
 
 class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ignore[misc]
@@ -106,6 +150,10 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                         args = (X, *args[1:])
                     else:
                         kw = {**kw, "X": X}
+                # A transform called from inside fit sees the frame being fitted, not the
+                # schema recorded by a previous fit, so it is not validated.
+                if not self._in_fit:
+                    self._validate_schema(X)
                 return original_transform(self, *args, **kw)
 
             cls.transform = wrapped_transform
@@ -162,6 +210,118 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         self.check_is_fitted()
         return None if self._subset is None else list(self._subset)
 
+    def _required_columns(self) -> list[str] | None:
+        """Return the fitted columns ``transform`` reads, or None for all of them.
+
+        Defaults to the transformer's source columns (``subset_`` plus column-naming
+        parameters such as ``by`` or ``column_pairs``). Transformers with no such
+        columns require every column seen by ``fit``.
+        """
+        fitted = set(self._input_columns)
+        return [c for c in _source_columns(self) if c in fitted] or None
+
+    def _validate_schema(self, X: Any) -> None:
+        """Check that ``X`` has the columns ``transform`` reads, with their fitted dtype.
+
+        The checked columns are those returned by ``_required_columns``. Extra columns
+        and a different column order are accepted: extra columns pass through untouched
+        and columns are looked up by name. A column that was all-null (``pl.Null``) on
+        either side matches any dtype.
+
+        Raises
+        ------
+        SchemaError
+            If a fitted column is missing from ``X`` or arrives with another dtype.
+        """
+        if not self._input_dtypes or not isinstance(X, pl.DataFrame):
+            return
+        required = self._required_columns()
+        if required is None:
+            required = self._input_columns
+        schema = X.schema
+        missing = [c for c in dict.fromkeys(required) if c not in schema]
+        if missing:
+            raise SchemaError(
+                f"{type(self).__name__}: columns seen in fit are missing from the input "
+                f"frame: {missing}. Use `align_schema(X, fill_missing=True)` to add them "
+                "as null columns."
+            )
+        mismatched = [
+            f"{c!r} (fit: {expected}, transform: {schema[c]})"
+            for c in dict.fromkeys(required)
+            if (expected := self._input_dtypes.get(c)) is not None
+            and not _dtypes_match(expected, schema[c])
+        ]
+        if mismatched:
+            raise SchemaError(
+                f"{type(self).__name__}: columns have a different dtype than in fit: "
+                f"{', '.join(mismatched)}. Use `align_schema(X)` to cast them back."
+            )
+
+    def align_schema(self, X: pl.DataFrame | pl.LazyFrame, *, fill_missing: bool = False) -> pl.DataFrame:
+        """Return ``X`` aligned to the schema seen by ``fit``.
+
+        Keeps the fitted columns in their fitted order, drops any other column, and
+        casts each column whose dtype changed back to its fitted dtype. Use it on an
+        inference frame whose schema drifted before calling ``transform``.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Frame to align. A LazyFrame is collected.
+        fill_missing : bool, default=False
+            If True, add each missing fitted column as an all-null column of its fitted
+            dtype. If False, a missing column raises ``SchemaError``.
+
+        Returns
+        -------
+        pl.DataFrame
+            Frame with exactly the fitted columns, order and dtypes.
+
+        Raises
+        ------
+        NotFittedError
+            If the transformer has not been fitted yet.
+        SchemaError
+            If a fitted column is missing and ``fill_missing`` is False, or a column
+            cannot be cast to its fitted dtype.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.scalers import StandardScaler
+        >>> scaler = StandardScaler().fit(pl.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]}))
+        >>> X_new = pl.DataFrame({"b": [5, 6], "extra": ["x", "y"], "a": [1, 2]})
+        >>> scaler.align_schema(X_new).columns
+        ['a', 'b']
+        """
+        self.check_is_fitted()
+        if isinstance(X, pl.LazyFrame):
+            X = X.collect()
+        schema = X.schema
+        missing = [c for c in self._input_columns if c not in schema]
+        if missing and not fill_missing:
+            raise SchemaError(
+                f"{type(self).__name__}: columns seen in fit are missing from the input "
+                f"frame: {missing}. Pass fill_missing=True to add them as null columns."
+            )
+        exprs: list[pl.Expr] = []
+        for c in self._input_columns:
+            dtype = self._input_dtypes.get(c)
+            if c not in schema:
+                exprs.append(pl.lit(None, dtype=dtype).alias(c))
+            elif dtype is None or _dtypes_match(dtype, schema[c]):
+                exprs.append(pl.col(c))
+            else:
+                exprs.append(pl.col(c).cast(dtype, strict=True))
+        try:
+            return X.select(exprs)
+        except (pl.exceptions.InvalidOperationError, pl.exceptions.ComputeError) as exc:
+            raise SchemaError(
+                f"{type(self).__name__}: could not cast the input frame to the fitted "
+                f"dtypes: {exc}"
+            ) from exc
+
     def __sklearn_is_fitted__(self) -> bool:
         """Tell ``sklearn.utils.validation.check_is_fitted`` whether ``fit`` has run."""
         return self._is_fitted
@@ -191,12 +351,20 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                 "Call 'fit' before 'transform'."
             )
 
-    def get_feature_names_out(self) -> list[str]:
+    def get_feature_names_out(self, input_features: Any = None) -> list[str]:
         """Return output column names after transformation.
 
-        Uses ``_column_mapping`` to compute the output column list. Each source
-        column maps to a *list* of generated column names (supports both 1:1 and
-        1:many transformers). Feature selectors return ``selected_features_`` directly.
+        The names are those ``transform`` produces on a frame with the fitted input
+        schema: ``transform`` is run once on an empty frame with the columns and dtypes
+        seen by ``fit``. If that fails, the names are derived from ``_column_mapping``
+        (each source column maps to a *list* of generated column names) or, for feature
+        selectors, from ``selected_features_``.
+
+        Parameters
+        ----------
+        input_features : array-like of str or None, default=None
+            Accepted for compatibility with ``sklearn.pipeline.Pipeline``. If given, it
+            must equal the columns seen by ``fit``.
 
         Returns
         -------
@@ -207,8 +375,26 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         ------
         NotFittedError
             If the transformer has not been fitted yet.
+        ValueError
+            If ``input_features`` differs from the columns seen by ``fit``.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.data_cleaning import DropColumns
+        >>> X = pl.DataFrame({"a": [1, 2], "b": [3, 4]})
+        >>> DropColumns(subset=["a"]).fit(X).get_feature_names_out()
+        ['b']
         """
         self.check_is_fitted()
+        if input_features is not None and list(input_features) != list(self._input_columns):
+            raise ValueError(
+                f"{type(self).__name__}: input_features {list(input_features)} differ from "
+                f"the columns seen in fit {list(self._input_columns)}."
+            )
+        names = self._probe_feature_names_out()
+        if names is not None:
+            return names
 
         # Feature selectors expose _selected_features
         selected = getattr(self, "_selected_features", None)
@@ -232,6 +418,23 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
             return [c for c in self._input_columns if c not in dropped] + new_cols
 
         return list(self._input_columns) + new_cols
+
+    def _probe_feature_names_out(self) -> list[str] | None:
+        """Return the columns ``transform`` outputs on an empty frame of the fitted schema.
+
+        Returns None when there is no recorded schema or ``transform`` fails on the
+        empty frame, so the caller can fall back to the declared column mapping.
+        """
+        if not self._input_dtypes or "transform" not in dir(self):
+            return None
+        try:
+            empty = pl.DataFrame(schema=self._input_dtypes)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                out = self.transform(empty)
+        except Exception:  # noqa: BLE001 - any failure falls back to the mapping
+            return None
+        return list(out.columns) if isinstance(out, pl.DataFrame) else None
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Reverse the transformation.

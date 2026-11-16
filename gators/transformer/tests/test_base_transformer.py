@@ -18,8 +18,9 @@ from sklearn.model_selection import GridSearchCV, cross_val_score
 from sklearn.pipeline import Pipeline as SkPipeline
 from sklearn.utils.validation import check_is_fitted
 
-from gators.data_cleaning import SelectColumns
-from gators.exceptions import NotFittedError
+from gators.data_cleaning import DropColumns, DropConstantColumns, SelectColumns
+from gators.exceptions import NotFittedError, SchemaError
+from gators.feature_generation import IsNull, PolynomialFeatures
 from gators.imputers import NumericImputer
 from gators.pipeline import Pipeline
 from gators.scalers import RobustScaler, StandardScaler
@@ -462,6 +463,49 @@ class TestGetFeatureNamesOut:
         t.fit(X)
         assert t.get_feature_names_out() == ["a__standard_scale", "b__standard_scale"]
 
+    @pytest.mark.parametrize(
+        "make",
+        [
+            lambda: SelectColumns(subset=["b"]),
+            lambda: DropColumns(subset=["a"]),
+            lambda: DropConstantColumns(),
+            lambda: PolynomialFeatures(subset=["a", "b"], degree=2),
+            lambda: IsNull(),
+            lambda: Pipeline(
+                steps=[
+                    ("imp", NumericImputer(strategy="mean")),
+                    ("sel", SelectColumns(subset=["a", "b"])),
+                ]
+            ),
+        ],
+    )
+    def test_matches_transform_output(self, make):
+        X = pl.DataFrame({"a": [1.0, None, 3.0], "b": [4.0, 5.0, 6.0], "k": [1, 1, 1]})
+        t = make().fit(X)
+        assert t.get_feature_names_out() == t.transform(X).columns
+
+    def test_falls_back_to_mapping_when_transform_fails(self):
+        class Failing(ScalerLike):
+            def transform(self, X):
+                raise RuntimeError("needs rows")
+
+        t = Failing(drop_columns=True).fit(pl.DataFrame({"a": [1.0]}))
+        assert t.get_feature_names_out() == ["a__scaled"]
+
+    def test_input_features_checked(self):
+        X = pl.DataFrame({"a": [1.0], "b": [2.0]})
+        t = SelectColumns(subset=["a"]).fit(X)
+        assert t.get_feature_names_out(["a", "b"]) == ["a"]
+        with pytest.raises(ValueError, match="input_features"):
+            t.get_feature_names_out(["b"])
+
+    def test_sklearn_pipeline_feature_names(self):
+        X = pl.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
+        sk = SkPipeline(
+            [("sel", SelectColumns(subset=["b"])), ("scale", StandardScaler(inplace=False))]
+        ).fit(X)
+        assert list(sk.get_feature_names_out()) == sk.transform(X).columns
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Default inverse_transform raises NotImplementedError
@@ -777,3 +821,87 @@ class TestSklearnMetaEstimators:
         search = GridSearchCV(model, {"prep__imp__strategy": ["mean", "median"]}, cv=2)
         search.fit(X, y)
         assert search.best_params_["prep__imp__strategy"] in {"mean", "median"}
+
+
+class TestSchemaValidation:
+    """``transform`` checks the columns it reads against the schema seen by ``fit``."""
+
+    @pytest.fixture
+    def X(self):
+        return pl.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0], "s": ["x", "y"]})
+
+    def test_missing_column_named(self, X):
+        t = SubsetTransformer().fit(X)
+        with pytest.raises(SchemaError, match=r"missing.*\['b'\]"):
+            t.transform(X.drop("b"))
+
+    def test_changed_dtype_named(self, X):
+        t = SubsetTransformer().fit(X)
+        with pytest.raises(SchemaError, match=r"'a' \(fit: Float64, transform: Int64\)"):
+            t.transform(X.with_columns(pl.col("a").cast(pl.Int64)))
+
+    def test_extra_and_reordered_columns_pass(self, X):
+        t = SubsetTransformer().fit(X)
+        out = t.transform(X.select("s", "b", "a").with_columns(z=pl.lit(1)))
+        assert out.columns == ["s", "b", "a", "z"]
+        assert out["a"].to_list() == [2.0, 4.0]
+
+    def test_unread_column_may_be_missing(self, X):
+        t = SubsetTransformer(subset=["a"]).fit(X)
+        assert t.transform(X.select("a"))["a"].to_list() == [2.0, 4.0]
+
+    def test_null_dtype_matches_any(self):
+        X = pl.DataFrame({"a": [1.0, 2.0], "n": [None, None]})
+        t = SubsetTransformer(subset=["a", "n"]).fit(X)
+        t.transform(X.with_columns(pl.col("n").cast(pl.Float64)))
+
+    def test_no_source_columns_requires_all_fitted_columns(self, X):
+        t = ConcreteTransformer()
+        t._is_fitted = True
+        t._input_columns = list(X.columns)
+        t._input_dtypes = dict(X.schema)
+        with pytest.raises(SchemaError, match=r"\['s'\]"):
+            t._validate_schema(X.drop("s"))
+
+    def test_transform_inside_refit_not_validated(self, X):
+        class FitCallsTransform(SubsetTransformer):
+            def fit(self, X, y=None):
+                super().fit(X)
+                self.transform(X)
+                return self
+
+        t = FitCallsTransform().fit(X)
+        t.fit(X.rename({"a": "c"}))
+        assert t.subset_ == ["c", "b"]
+
+    def test_pipeline_steps_validate(self, X):
+        pipe = Pipeline(steps=[("t", SubsetTransformer())]).fit(X)
+        with pytest.raises(SchemaError, match="SubsetTransformer"):
+            pipe.transform(X.drop("a"))
+
+    def test_align_schema(self, X):
+        t = SubsetTransformer().fit(X)
+        X_new = pl.DataFrame({"b": [5, 6], "z": [0, 0], "a": [1.0, 2.0], "s": ["p", "q"]})
+        aligned = t.align_schema(X_new)
+        assert aligned.schema == X.schema
+        assert t.transform(aligned)["b"].to_list() == [10.0, 12.0]
+
+    def test_align_schema_lazy_and_fill_missing(self, X):
+        t = SubsetTransformer().fit(X)
+        aligned = t.align_schema(X.drop("b").lazy(), fill_missing=True)
+        assert aligned.schema == X.schema
+        assert aligned["b"].null_count() == 2
+
+    def test_align_schema_missing_raises(self, X):
+        t = SubsetTransformer().fit(X)
+        with pytest.raises(SchemaError, match=r"\['b'\]"):
+            t.align_schema(X.drop("b"))
+
+    def test_align_schema_bad_cast_raises(self, X):
+        t = SubsetTransformer().fit(X)
+        with pytest.raises(SchemaError, match="could not cast"):
+            t.align_schema(X.with_columns(a=pl.lit("not a number")))
+
+    def test_align_schema_requires_fit(self, X):
+        with pytest.raises(NotFittedError):
+            SubsetTransformer().align_schema(X)

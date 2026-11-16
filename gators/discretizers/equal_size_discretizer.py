@@ -192,5 +192,5 @@ class EqualSizeDiscretizer(_BaseDiscretizer):
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__discretize_size"] for col in self._subset}
 
-        self._set_output_dtypes()
+        self._finalize_fit(X)
         return self

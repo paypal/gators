@@ -789,3 +789,38 @@ def test_trim_to_generalized_ratio_numerator_denominator():
     np.testing.assert_allclose(
         trimmed.transform(X)["ratio_feat"].to_numpy(), pipe.transform(X)["ratio_feat"].to_numpy()
     )
+
+
+def test_inverse_transform_reverses_steps():
+    from gators.scalers import MinmaxScaler
+
+    X = pl.DataFrame({"A": [1.0, 2.0, 4.0], "B": [3.0, 5.0, 9.0]})
+    pipe = Pipeline(steps=[("mm", MinmaxScaler()), ("std", StandardScaler())]).fit(X)
+    restored = pipe.inverse_transform(pipe.transform(X))
+    np.testing.assert_allclose(restored.to_numpy(), X.to_numpy())
+
+
+def test_inverse_transform_with_discretizer():
+    from gators.discretizers import CustomDiscretizer
+
+    X = pl.DataFrame({"A": [0.0, 4.0, 10.0]})
+    pipe = Pipeline(
+        steps=[("disc", CustomDiscretizer(bins={"A": [2.0, 6.0]}, inplace=False))]
+    ).fit(X)
+    assert pipe.inverse_transform(pipe.transform(X))["A"].to_list() == [1.0, 4.0, 8.0]
+
+
+def test_inverse_transform_unsupported_step_named():
+    X = pl.DataFrame({"A": [1.0, None, 3.0]})
+    pipe = Pipeline(
+        steps=[("imp", NumericImputer(strategy="mean")), ("std", StandardScaler())]
+    ).fit(X)
+    with pytest.raises(NotImplementedError, match="'imp'.*NumericImputer"):
+        pipe.inverse_transform(pipe.transform(X))
+
+
+def test_inverse_transform_requires_fit():
+    from gators.exceptions import NotFittedError
+
+    with pytest.raises(NotFittedError):
+        Pipeline(steps=[("std", StandardScaler())]).inverse_transform(pl.DataFrame({"A": [1.0]}))
