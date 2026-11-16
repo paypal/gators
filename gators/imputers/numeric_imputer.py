@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import polars as pl
-from pydantic import PrivateAttr
+from pydantic import Field, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 # Strategies whose fill value is a number, which cannot fill a temporal column.
-_NO_TEMPORAL_STRATEGIES = frozenset({"constant", "zero", "one"})
+_NO_TEMPORAL_STRATEGIES = frozenset({"constant", "zero", "one", "gaussian_tail", "iqr_tail"})
+
+# Default distance from the centre, in standard deviations or IQRs, for the tail strategies.
+_DEFAULT_FOLD = {"gaussian_tail": 3.0, "iqr_tail": 1.5}
 
 
 def _keep_temporal_dtype(expr: pl.Expr, dtype: pl.DataType) -> pl.Expr:
@@ -44,6 +47,13 @@ class NumericImputer(_BaseTransformer):
         - 'backward': Fill with the next non-null value (backward fill)
         - 'zero': Fill missing values with 0
         - 'one': Fill missing values with 1
+        - 'gaussian_tail': Fill with a value at the end of the distribution,
+          ``mean + fold * std`` (``tail='right'``) or ``mean - fold * std`` (``tail='left'``)
+        - 'iqr_tail': Fill with an IQR fence, ``Q3 + fold * IQR`` (``tail='right'``)
+          or ``Q1 - fold * IQR`` (``tail='left'``)
+
+        The tail strategies keep missingness visible to the model by filling
+        with a value outside the bulk of the observed data.
     subset : list[str], polars selector or None, default=None
         List of numeric columns to impute. If None, all numeric columns are selected
         (integer, float and decimal; Categorical, Enum, String, Boolean and temporal
@@ -52,6 +62,12 @@ class NumericImputer(_BaseTransformer):
         'constant', 'zero' and 'one'.
     value : int | float, default=0
         Value to use when strategy is 'constant'.
+    tail : Literal['right', 'left'], default='right'
+        Which end of the distribution the tail strategies fill with.
+    fold : float or None, default=None
+        Distance from the centre for the tail strategies: the number of standard
+        deviations for 'gaussian_tail' (default 3) or of IQRs for 'iqr_tail'
+        (default 1.5). Must be positive. Ignored by the other strategies.
     inplace : bool, default=True
         If True, impute values in the original columns.
         If False, create new columns with suffix '__impute_{strategy}'.
@@ -74,7 +90,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute using the mean strategy
     >>> imputer = NumericImputer(strategy='mean', inplace=False)
     >>> imputer.fit(X)
-    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, drop_columns=True, inplace=False)
+    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, tail='right', fold=None, drop_columns=True, inplace=False)
     >>> transformed_X = imputer.transform(X)
     >>> print(transformed_X)
     shape: (4, 3)
@@ -92,7 +108,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute using a constant value
     >>> imputer_constant = NumericImputer(strategy='constant', value=0, inplace=False)
     >>> imputer_constant.fit(X)
-    NumericImputer(strategy='constant', subset=['A', 'B', 'C'], value=0, drop_columns=True, inplace=False)
+    NumericImputer(strategy='constant', subset=['A', 'B', 'C'], value=0, tail='right', fold=None, drop_columns=True, inplace=False)
     >>> transformed_X_constant = imputer_constant.transform(X)
     >>> print(transformed_X_constant)
     shape: (4, 3)
@@ -110,7 +126,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute with drop_columns=False
     >>> imputer_no_drop = NumericImputer(strategy='mean', drop_columns=False, inplace=False)
     >>> imputer_no_drop.fit(X)
-    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, drop_columns=False, inplace=False)
+    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, tail='right', fold=None, drop_columns=False, inplace=False)
     >>> transformed_X_no_drop = imputer_no_drop.transform(X)
     >>> print(transformed_X_no_drop)
     shape: (4, 6)
@@ -128,7 +144,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute with a subset of columns
     >>> imputer_subset = NumericImputer(strategy='mean', subset=['A'], inplace=False)
     >>> imputer_subset.fit(X)
-    NumericImputer(strategy='mean', subset=['A'], value=0.0, drop_columns=True, inplace=False)
+    NumericImputer(strategy='mean', subset=['A'], value=0.0, tail='right', fold=None, drop_columns=True, inplace=False)
     >>> transformed_X_subset = imputer_subset.transform(X)
     >>> print(transformed_X_subset)
     shape: (4, 3)
@@ -155,9 +171,13 @@ class NumericImputer(_BaseTransformer):
         "backward",
         "zero",
         "one",
+        "gaussian_tail",
+        "iqr_tail",
     ]
     subset: ColumnSelection | None = None
     value: int | float = 0.0
+    tail: Literal["right", "left"] = "right"
+    fold: Annotated[float, Field(gt=0)] | None = None
     drop_columns: bool = True
     inplace: bool = True
     _statistics: dict[str, Any] = PrivateAttr(default_factory=dict)
@@ -214,6 +234,8 @@ class NumericImputer(_BaseTransformer):
                 col: _clean_stat(val, X.schema[col])
                 for col, val in zip(self._subset, results, strict=False)
             }
+        elif self.strategy in _DEFAULT_FOLD:
+            self._statistics = self._tail_statistics(X)
         elif self.strategy == "most_frequent":
             self._statistics = {
                 col: (
@@ -226,6 +248,36 @@ class NumericImputer(_BaseTransformer):
         # No statistics needed for forward, backward, zero, one
 
         return self
+
+    def _tail_statistics(self, X: pl.DataFrame) -> dict[str, Any]:
+        """Compute the end-of-tail fill value of every column in a single pass."""
+        fold = self.fold if self.fold is not None else _DEFAULT_FOLD[self.strategy]
+        sign = 1.0 if self.tail == "right" else -1.0
+        cols = self._subset
+
+        def _col(c: str) -> pl.Expr:  # NaN counts as missing, not as an observed value
+            return pl.col(c).fill_nan(None) if X.schema[c].is_float() else pl.col(c)
+
+        if self.strategy == "gaussian_tail":
+            centre = [_col(c).mean() for c in cols]
+            spread = [_col(c).std() for c in cols]
+        else:
+            q = 0.75 if self.tail == "right" else 0.25
+            centre = [_col(c).quantile(q) for c in cols]
+            spread = [_col(c).quantile(0.75) - _col(c).quantile(0.25) for c in cols]
+        row = X.select(
+            [e.alias(f"c{i}") for i, e in enumerate(centre)]
+            + [e.alias(f"s{i}") for i, e in enumerate(spread)]
+        ).row(0)
+        n = len(cols)
+        stats: dict[str, Any] = {}
+        for i, col in enumerate(cols):
+            c, sp = row[i], row[n + i]
+            if c is None:  # all-null column
+                stats[col] = 0
+            else:
+                stats[col] = float(c) + sign * fold * float(sp or 0.0)
+        return stats
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Transform the input DataFrame by imputing missing values in numeric columns.
@@ -260,7 +312,7 @@ class NumericImputer(_BaseTransformer):
             # For integer columns: round the stat to an int so the original dtype is preserved
             # (median/mean always compute a Float64 result even for integer input).
             _int_dtypes = {pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
-            _round_for_int = {"mean", "min", "max", "constant", "most_frequent", "median"}
+            _round_for_int = {"mean", "min", "max", "constant", "most_frequent", "median", "gaussian_tail", "iqr_tail"}
 
             def _stat_expr(col: str) -> pl.Expr:
                 stat = self._statistics[col]

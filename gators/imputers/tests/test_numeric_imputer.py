@@ -395,3 +395,65 @@ def test_all_null_date_column_passes_through():
 def test_numeric_fill_on_date_column_raises(mixed_X, strategy):
     with pytest.raises(ValueError, match="temporal"):
         NumericImputer(strategy=strategy, subset=["date"]).fit(mixed_X)
+
+
+# ── F3: end-of-tail imputation ────────────────────────────────────────────────
+
+@pytest.fixture
+def tail_X():
+    return pl.DataFrame({
+        "A": [1.0, 2.0, 3.0, 4.0, 5.0, None],
+        "B": [10, 20, 30, 40, 50, None],
+    })
+
+
+@pytest.mark.parametrize("tail", ["right", "left"])
+def test_gaussian_tail(tail_X, tail):
+    imputer = NumericImputer(strategy="gaussian_tail", tail=tail).fit(tail_X)
+    sign = 1 if tail == "right" else -1
+    std_a = tail_X["A"].std()
+    std_b = tail_X["B"].std()
+    expected_a = 3.0 + sign * 3 * std_a
+    expected_b = round(30 + sign * 3 * std_b)
+    result = imputer.transform(tail_X)
+    assert abs(result["A"][-1] - expected_a) < 1e-10
+    assert result["B"][-1] == expected_b
+    assert result.schema == tail_X.schema
+
+
+# quantile(0.25) = 2.0 and quantile(0.75) = 4.0 on [1, 2, 3, 4, 5], so IQR = 2.0
+@pytest.mark.parametrize("tail, expected", [("right", 4.0 + 1.5 * 2.0), ("left", 2.0 - 1.5 * 2.0)])
+def test_iqr_tail(tail_X, tail, expected):
+    result = NumericImputer(strategy="iqr_tail", tail=tail, subset=["A"]).fit_transform(tail_X)
+    assert abs(result["A"][-1] - expected) < 1e-10
+
+
+def test_tail_custom_fold_and_inplace_false(tail_X):
+    imputer = NumericImputer(strategy="iqr_tail", fold=3.0, subset=["A"], inplace=False)
+    result = imputer.fit_transform(tail_X)
+    assert result.columns == ["B", "A__impute_iqr_tail"]
+    assert abs(result["A__impute_iqr_tail"][-1] - (4.0 + 3.0 * 2.0)) < 1e-10
+
+
+def test_tail_ignores_nan_and_handles_single_value_and_all_null():
+    X = pl.DataFrame({
+        "A": [1.0, float("nan"), 3.0, None],
+        "B": [7.0, None, None, None],
+        "C": pl.Series([None, None, None, None], dtype=pl.Float64),
+    })
+    result = NumericImputer(strategy="gaussian_tail").fit_transform(X)
+    std_a = pl.Series([1.0, 3.0]).std()
+    assert abs(result["A"][1] - (2.0 + 3 * std_a)) < 1e-10
+    assert abs(result["A"][3] - (2.0 + 3 * std_a)) < 1e-10
+    assert result["B"].to_list() == [7.0, 7.0, 7.0, 7.0]
+    assert result["C"].to_list() == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_tail_fold_must_be_positive():
+    with pytest.raises(ValueError):
+        NumericImputer(strategy="gaussian_tail", fold=0)
+
+
+def test_tail_fit_does_not_change_params(tail_X):
+    imputer = NumericImputer(strategy="gaussian_tail").fit(tail_X)
+    assert imputer.fold is None and imputer.tail == "right" and imputer.subset is None
