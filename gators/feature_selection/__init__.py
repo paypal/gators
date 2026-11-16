@@ -8,6 +8,7 @@ from .mutual_information_selector import MutualInformationSelector
 from .permutation_importance_selector import PermutationImportanceSelector
 from .psi_filter import PSIFilter
 from .select_k_best_stable_features import select_k_best_stable_features
+from .univariate_selector import SelectKBest, SelectPercentile
 
 __all__ = [
     "compute_iv",
@@ -19,4 +20,6 @@ __all__ = [
     "MutualInformationSelector",
     "PermutationImportanceSelector",
     "PSIFilter",
+    "SelectKBest",
+    "SelectPercentile",
 ]

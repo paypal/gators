@@ -16,6 +16,8 @@ from gators.feature_selection import (
     MutualInformationSelector,
     PermutationImportanceSelector,
     PSIFilter,
+    SelectKBest,
+    SelectPercentile,
 )
 from gators.feature_selection._base_selector import _BaseSelector
 from gators.imputers import NumericImputer
@@ -63,13 +65,24 @@ def _selectors(X: pl.DataFrame) -> dict[str, _BaseSelector]:
         "mutual_information": MutualInformationSelector(threshold=0.05),
         "permutation": PermutationImportanceSelector(estimator=rf, threshold=0.01),
         "psi": PSIFilter(reference_df=shifted, threshold=0.2),
+        "k_best": SelectKBest(k=2),
+        "percentile": SelectPercentile(percentile=50, score_func="f_regression"),
     }
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["correlation", "stability", "information_value", "mutual_information", "permutation", "psi"],
-)
+SELECTOR_NAMES = [
+    "correlation",
+    "stability",
+    "information_value",
+    "mutual_information",
+    "permutation",
+    "psi",
+    "k_best",
+    "percentile",
+]
+
+
+@pytest.mark.parametrize("name", SELECTOR_NAMES)
 def test_selector_onnx_parity(data, name):
     X, y = data
     selector = _selectors(X)[name].fit(X, y)
