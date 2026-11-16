@@ -332,3 +332,66 @@ def test_most_frequent_all_null_defaults_to_zero():
     assert imputer._statistics["A"] == 0
     result = imputer.transform(X)
     assert result["A"].to_list() == [0.0, 0.0, 0.0]
+
+
+# ── F5: auto-detection skips non-numeric dtypes; temporal columns keep their dtype ──
+
+@pytest.fixture
+def mixed_X():
+    import datetime as dt
+
+    return pl.DataFrame({
+        "num": [1.0, None, 3.0],
+        "int": [1, None, 3],
+        "cat": pl.Series(["a", None, "b"], dtype=pl.Categorical),
+        "enum": pl.Series(["x", None, "y"], dtype=pl.Enum(["x", "y"])),
+        "date": [dt.date(2020, 1, 1), None, dt.date(2020, 1, 5)],
+        "str": ["a", None, "b"],
+        "bool": [True, None, False],
+    })
+
+
+def test_auto_detect_numeric_only(mixed_X):
+    imputer = NumericImputer(strategy="mean").fit(mixed_X)
+    assert imputer.subset_ == ["num", "int"]
+    result = imputer.transform(mixed_X)
+    assert result["num"].to_list() == [1.0, 2.0, 3.0]
+    assert result["int"].to_list() == [1, 2, 3]
+    assert_frame_equal(result.drop("num", "int"), mixed_X.drop("num", "int"))
+
+
+@pytest.mark.parametrize("strategy", ["mean", "median", "min", "max", "most_frequent", "forward"])
+def test_explicit_date_column_keeps_dtype(mixed_X, strategy):
+    import datetime as dt
+
+    expected = {
+        "mean": dt.date(2020, 1, 3), "median": dt.date(2020, 1, 3), "min": dt.date(2020, 1, 1),
+        "max": dt.date(2020, 1, 5), "most_frequent": dt.date(2020, 1, 1),
+        "forward": dt.date(2020, 1, 1),
+    }[strategy]
+    result = NumericImputer(strategy=strategy, subset=["date"]).fit_transform(mixed_X)
+    assert result.schema["date"] == pl.Date
+    assert result["date"][1] == expected
+
+
+def test_explicit_datetime_column_mean_keeps_time_unit():
+    import datetime as dt
+
+    X = pl.DataFrame(
+        {"t": [dt.datetime(2020, 1, 1), None, dt.datetime(2020, 1, 3)]},
+        schema={"t": pl.Datetime("ms")},
+    )
+    result = NumericImputer(strategy="mean", subset=["t"], inplace=False).fit_transform(X)
+    assert result.schema["t__impute_mean"] == pl.Datetime("ms")
+    assert result["t__impute_mean"][1] == dt.datetime(2020, 1, 2)
+
+
+def test_all_null_date_column_passes_through():
+    X = pl.DataFrame({"d": pl.Series([None, None], dtype=pl.Date)})
+    assert_frame_equal(NumericImputer(strategy="median", subset=["d"]).fit_transform(X), X)
+
+
+@pytest.mark.parametrize("strategy", ["constant", "zero", "one"])
+def test_numeric_fill_on_date_column_raises(mixed_X, strategy):
+    with pytest.raises(ValueError, match="temporal"):
+        NumericImputer(strategy=strategy, subset=["date"]).fit(mixed_X)

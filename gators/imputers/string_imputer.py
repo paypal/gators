@@ -19,9 +19,11 @@ class StringImputer(_BaseTransformer):
         - "constant": Fill with a constant value specified by `value`
         - "most_frequent": Fill with the mode (most frequent value)
     subset : list[str], polars selector or None, default=None
-        List of string columns to impute. If None, all string columns are selected.
+        List of string columns to impute. If None, all String, Categorical and Enum
+        columns are selected. Column dtypes are preserved.
     value : str, default='__NULL__'
-        Value to use when strategy is 'constant'.
+        Value to use when strategy is 'constant'. For an Enum column the fill value
+        must be one of its categories, otherwise ``fit`` raises a ``ValueError``.
     inplace : bool, default=True
         If True, impute values in the original columns.
         If False, create new columns with suffix '__impute_{strategy}'.
@@ -96,7 +98,11 @@ class StringImputer(_BaseTransformer):
             The fitted transformer instance.
         """
         if not self._subset:
-            self._subset = [col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype == pl.String]
+            self._subset = [
+                col
+                for col, dtype in X.schema.items()
+                if dtype == pl.String or isinstance(dtype, (pl.Categorical, pl.Enum))
+            ]
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
@@ -104,15 +110,24 @@ class StringImputer(_BaseTransformer):
         if self.strategy == "constant":
             self._statistics = dict.fromkeys(self._subset, self.value)
         else:  # most_frequent
-            # Compute all modes in single pass, handle ties by taking smallest value (alphabetically)
+            # Handle ties by taking the smallest value (alphabetically); Categorical and
+            # Enum columns are compared as strings, not by their physical encoding.
             self._statistics = {
                 col: (
-                    X[col].drop_nulls().mode().sort()[0]
+                    X[col].drop_nulls().cast(pl.String).mode().sort()[0]
                     if X[col].drop_nulls().len() > 0
                     else self.value
                 )
                 for col in self._subset
             }
+        for col in self._subset:
+            dtype = X.schema[col]
+            if isinstance(dtype, pl.Enum) and self._statistics[col] not in dtype.categories:
+                raise ValueError(
+                    f"StringImputer: fill value {self._statistics[col]!r} is not a category "
+                    f"of the Enum column '{col}' ({dtype.categories.to_list()}). Pass a "
+                    f"`value` that is one of its categories."
+                )
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:

@@ -2,12 +2,27 @@
 from __future__ import annotations
 
 import math
-from typing import Literal
+from typing import Any, Literal
 
 import polars as pl
 from pydantic import PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+
+# Strategies whose fill value is a number, which cannot fill a temporal column.
+_NO_TEMPORAL_STRATEGIES = frozenset({"constant", "zero", "one"})
+
+
+def _keep_temporal_dtype(expr: pl.Expr, dtype: pl.DataType) -> pl.Expr:
+    """Cast a statistic back to a temporal column's dtype (mean of a Date is a Datetime)."""
+    return expr.cast(dtype) if dtype.is_temporal() else expr
+
+
+def _clean_stat(val: Any, dtype: pl.DataType) -> Any:
+    """Replace a missing statistic (all-null column) by 0, or by None for temporal columns."""
+    if val is None or (isinstance(val, float) and math.isnan(val)):
+        return None if dtype.is_temporal() else 0
+    return val
 
 
 class NumericImputer(_BaseTransformer):
@@ -30,7 +45,11 @@ class NumericImputer(_BaseTransformer):
         - 'zero': Fill missing values with 0
         - 'one': Fill missing values with 1
     subset : list[str], polars selector or None, default=None
-        List of numeric columns to impute. If None, all numeric columns are selected.
+        List of numeric columns to impute. If None, all numeric columns are selected
+        (integer, float and decimal; Categorical, Enum, String, Boolean and temporal
+        columns are left out). Temporal columns (Date, Datetime, Duration, Time) can be
+        named explicitly: they keep their dtype and support every strategy except
+        'constant', 'zero' and 'one'.
     value : int | float, default=0
         Value to use when strategy is 'constant'.
     inplace : bool, default=True
@@ -141,7 +160,7 @@ class NumericImputer(_BaseTransformer):
     value: int | float = 0.0
     drop_columns: bool = True
     inplace: bool = True
-    _statistics: dict[str, int | float] = PrivateAttr(default_factory=dict)
+    _statistics: dict[str, Any] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> NumericImputer:
@@ -160,11 +179,14 @@ class NumericImputer(_BaseTransformer):
             The fitted transformer instance.
         """
         if not self._subset:
-            self._subset = [
-                col
-                for col, dtype in zip(X.columns, X.dtypes, strict=False)
-                if dtype not in [pl.String, pl.Boolean]
-            ]
+            self._subset = [col for col, dtype in X.schema.items() if dtype.is_numeric()]
+        temporal = [col for col in self._subset if X.schema[col].is_temporal()]
+        if temporal and self.strategy in _NO_TEMPORAL_STRATEGIES:
+            raise ValueError(
+                f"NumericImputer: strategy='{self.strategy}' cannot fill the temporal "
+                f"columns {temporal}. Use 'median', 'mean', 'min', 'max', 'most_frequent', "
+                f"'forward' or 'backward' for them."
+            )
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
@@ -174,15 +196,22 @@ class NumericImputer(_BaseTransformer):
             self._statistics = dict.fromkeys(self._subset, self.value)
         elif self.strategy == "median":
             # Compute all medians in single pass
-            median_results = X.select([pl.col(c).median() for c in self._subset]).row(0)
-            self._statistics: dict[str, int | float] = {}
-            for i, col in enumerate(self._subset):
-                val = median_results[i]
-                self._statistics[col] = 0 if (val is None or (isinstance(val, float) and math.isnan(val))) else val  # type: ignore[assignment]
-        elif self.strategy in ("mean", "min", "max"):
-            results = X.select([getattr(pl.col(c), self.strategy)() for c in self._subset]).row(0)
+            median_results = X.select(
+                [_keep_temporal_dtype(pl.col(c).median(), X.schema[c]) for c in self._subset]
+            ).row(0)
             self._statistics = {
-                col: (0 if (val is None or (isinstance(val, float) and math.isnan(val))) else val)
+                col: _clean_stat(val, X.schema[col])
+                for col, val in zip(self._subset, median_results, strict=False)
+            }
+        elif self.strategy in ("mean", "min", "max"):
+            results = X.select(
+                [
+                    _keep_temporal_dtype(getattr(pl.col(c), self.strategy)(), X.schema[c])
+                    for c in self._subset
+                ]
+            ).row(0)
+            self._statistics = {
+                col: _clean_stat(val, X.schema[col])
                 for col, val in zip(self._subset, results, strict=False)
             }
         elif self.strategy == "most_frequent":
@@ -190,7 +219,7 @@ class NumericImputer(_BaseTransformer):
                 col: (
                     X[col].drop_nulls().drop_nans().mode().sort()[0]
                     if X[col].drop_nulls().drop_nans().len() > 0
-                    else 0
+                    else _clean_stat(None, X.schema[col])
                 )
                 for col in self._subset
             }
@@ -236,6 +265,10 @@ class NumericImputer(_BaseTransformer):
             def _stat_expr(col: str) -> pl.Expr:
                 stat = self._statistics[col]
                 dtype = X.schema[col]
+                if stat is None:  # temporal column with no observed value
+                    return pl.col(col)
+                if dtype.is_temporal():
+                    return pl.col(col).fill_null(pl.lit(stat, dtype=dtype))
                 if dtype in _int_dtypes and self.strategy in _round_for_int:
                     stat = int(round(stat))
                 expr = pl.col(col)
