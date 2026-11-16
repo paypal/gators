@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import datetime
+from datetime import date, datetime
 
 import polars as pl
 import pytest
@@ -170,6 +170,46 @@ def test_all_components():
 
     for comp in components:
         assert f"timestamp__{comp}" in result.columns
+
+
+def test_period_boundary_components():
+    X = pl.DataFrame(
+        {
+            "ts": [
+                datetime(2024, 1, 1, 8),
+                datetime(2024, 2, 29, 23),
+                datetime(2023, 2, 28),
+                datetime(2024, 3, 31),
+                datetime(2024, 4, 1),
+                datetime(2024, 5, 15),
+                datetime(2024, 12, 31, 23, 59),
+            ]
+        }
+    )
+    components = [
+        "month_start", "month_end", "quarter_start", "quarter_end",
+        "year_start", "year_end", "days_in_month",
+    ]
+    result = OrdinalFeatures(components=components).fit_transform(X)
+    expected = pl.DataFrame(
+        {
+            "ts__month_start": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            "ts__month_end": [0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0],
+            "ts__quarter_start": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            "ts__quarter_end": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0],
+            "ts__year_start": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "ts__year_end": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+            "ts__days_in_month": [31.0, 29.0, 28.0, 31.0, 30.0, 31.0, 31.0],
+        }
+    )
+    assert_frame_equal(result.select(expected.columns), expected)
+
+
+def test_period_boundary_components_date_and_nulls():
+    X = pl.DataFrame({"d": [date(2024, 6, 30), None]})
+    result = OrdinalFeatures(components=["quarter_end", "days_in_month"]).fit_transform(X)
+    assert result["d__quarter_end"].to_list() == [1.0, None]
+    assert result["d__days_in_month"].to_list() == [30.0, None]
 
 
 def test_drop_columns_true(sample_ordinal_data):
@@ -346,3 +386,54 @@ def test_transform_without_fit_returns_x_unchanged():
     transformer = OrdinalFeatures(components=["year"])
     with pytest.raises(NotFittedError):
         transformer.transform(X)
+
+
+def test_date_column_is_not_parsed():
+    """Date columns go straight to extraction (they used to be fed to str.to_datetime)."""
+    X = pl.DataFrame({"d": [date(2024, 1, 31), date(2024, 7, 1)]})
+    result = OrdinalFeatures(components=["month", "day_of_month"]).fit_transform(X)
+    assert result["d__month"].to_list() == [1, 7]
+    assert result["d__day_of_month"].to_list() == [31, 1]
+
+
+def test_custom_format_day_first():
+    X = pl.DataFrame({"ts": ["31/01/2024 23:15", "01/02/2024 08:00"]})
+    t = OrdinalFeatures(
+        subset=["ts"], components=["month", "day_of_month", "hour"], format="%d/%m/%Y %H:%M"
+    )
+    result = t.fit_transform(X)
+    assert result["ts__month"].to_list() == [1, 2]
+    assert result["ts__day_of_month"].to_list() == [31, 1]
+    assert result["ts__hour"].to_list() == [23, 8]
+
+
+def test_time_zone_conversion_changes_hour_and_day():
+    X = pl.DataFrame({"ts": [datetime(2024, 1, 15, 23, 30), datetime(2024, 7, 15, 10, 0)]})
+    t = OrdinalFeatures(components=["hour", "day_of_month"], time_zone="Europe/Paris")
+    result = t.fit_transform(X)
+    assert result["ts__hour"].to_list() == [0, 12]
+    assert result["ts__day_of_month"].to_list() == [16, 15]
+    assert result.schema["ts"] == pl.Datetime("us", "Europe/Paris")
+
+
+def test_time_zone_with_source_time_zone_and_string():
+    X = pl.DataFrame({"ts": ["2024-01-15 10:00:00"]})
+    t = OrdinalFeatures(
+        subset=["ts"], components=["hour"], source_time_zone="America/New_York", time_zone="UTC"
+    )
+    assert t.fit_transform(X)["ts__hour"].to_list() == [15]
+
+
+def test_time_zone_ignores_date_columns():
+    X = pl.DataFrame({"d": [date(2024, 1, 31)]})
+    result = OrdinalFeatures(components=["day_of_month"], time_zone="Asia/Tokyo").fit_transform(X)
+    assert result.schema["d"] == pl.Date
+    assert result["d__day_of_month"].to_list() == [31]
+
+
+def test_zoned_column_without_time_zone_uses_own_zone():
+    X = pl.DataFrame({"ts": [datetime(2024, 1, 15, 23, 30)]}).with_columns(
+        pl.col("ts").dt.replace_time_zone("UTC").dt.convert_time_zone("Asia/Tokyo")
+    )
+    result = OrdinalFeatures(components=["hour"]).fit_transform(X)
+    assert result["ts__hour"].to_list() == [8]

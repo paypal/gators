@@ -285,6 +285,9 @@ def _cast_input_onnx_type(transformer: CastColumns, col: str) -> int:
         dtype = getattr(transformer, "_input_dtypes", {}).get(col)
     if dtype in (pl.String, pl.Utf8):
         return TensorProto.STRING
+    # Datetime/Date/Duration/Time: fed as their int64 physical value (FLOAT32 loses precision)
+    if dtype is not None and dtype.is_temporal():
+        return TensorProto.INT64
     # bool→string: INT64 with -1=null, 0=false, 1=true for null-safe encoding
     if dtype == pl.Boolean and transformer.dtype == pl.String:
         return TensorProto.INT64
@@ -357,6 +360,21 @@ def _cast_columns_to_onnx_nodes(
                     f"for string source columns {string_sources}: parsing a date/time string "
                     "has no ONNX equivalent (no generic string-to-datetime parse operator)."
                 )
+            # Converting a time zone keeps the int64 instant, so it stays a passthrough.
+            # Localising naive values to a non-UTC source zone shifts the instant by
+            # that zone's (DST-dependent) offset, which ONNX cannot express.
+            source_tz = getattr(transformer, "source_time_zone", None)
+            if source_tz not in (None, "UTC"):
+                naive_sources = [
+                    c for c in (transformer._subset or [])
+                    if getattr(check_dtypes.get(c), "time_zone", None) is None
+                ]
+                if naive_sources:
+                    raise OnnxNotSupportedError(
+                        f"CastColumns with source_time_zone={source_tz!r} cannot be exported "
+                        f"to ONNX for naive columns {naive_sources}: localising to a non-UTC "
+                        "zone needs time-zone offset rules that ONNX cannot express."
+                    )
             return _identity_passthrough(input_names, output_names)
         if transformer.dtype == pl.String:
             # bool→string: safe via LabelEncoder ("false"/"true")

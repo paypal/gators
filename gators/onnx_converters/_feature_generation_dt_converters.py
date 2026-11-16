@@ -16,7 +16,9 @@ BusinessTimeFeatures : is_business_hour, is_business_day,
                        time_of_business_day, hour_of_business_day
 OrdinalFeatures      : hour, minute, second, day_of_week, weekend,
                        month, day_of_month, day_of_year, year, quarter,
-                       semester, century, week, leap_year
+                       semester, century, week, leap_year, month_start,
+                       month_end, quarter_start, quarter_end, year_start,
+                       year_end, days_in_month
 CyclicFeatures       : hour, minute, second, day_of_week,
                        month, quarter, semester, week, day_of_month, day_of_year
 DiffFeatures         : all units (d, h, m, s) for column_pairs and reference_dates
@@ -25,6 +27,12 @@ TimeBinFeatures      : part_of_day, rush_hour, season, time_of_month, time_of_ye
 Not supported (require calendar arithmetic beyond 1970 boundary)
 -----------------------------------------------------------------
 TimeWindowFeatures
+
+Not supported (time zones)
+--------------------------
+Component extraction is done on the UTC epoch value. Columns zoned in another
+zone, and OrdinalFeatures with a non-UTC ``time_zone``/``source_time_zone``,
+raise OnnxNotSupportedError: ONNX has no time-zone (DST) rules.
 """
 from __future__ import annotations
 
@@ -82,6 +90,8 @@ _EASY_COMPONENTS = frozenset({
     "century", "year", "semester", "quarter", "month", "week",
     "day_of_week", "day_of_month", "day_of_year", "weekend", "leap_year",
     "hour", "minute", "second",
+    "month_start", "month_end", "quarter_start", "quarter_end",
+    "year_start", "year_end", "days_in_month",
 })
 # Cyclic components supported in ONNX
 _EASY_CYCLIC = frozenset({
@@ -92,7 +102,42 @@ _EASY_CYCLIC = frozenset({
 _CAL_COMPONENTS = frozenset({
     "century", "year", "semester", "quarter", "month", "week",
     "day_of_month", "day_of_year", "leap_year",
+    "month_start", "month_end", "quarter_start", "quarter_end",
+    "year_start", "year_end", "days_in_month",
 })
+# Components that need the number of days in the month
+_DIM_COMPONENTS = frozenset({"month_end", "quarter_end", "days_in_month"})
+
+
+def _check_utc_extraction(transformer: object, cols: list[str], name: str) -> None:
+    """Raise when datetime components would be computed in a zone other than UTC.
+
+    The graph derives every component from the int64 epoch value, which is the
+    UTC wall-clock time. Columns zoned in another zone, or a transformer that
+    converts or localises to another zone (``time_zone``/``source_time_zone``),
+    would silently give different values in ONNX than in Polars.
+    """
+    # Inside a pipeline export, _input_dtypes holds ONNX-derived types; the fitted
+    # Polars dtypes (with their zones) are kept in _onnx_orig_input_dtypes.
+    dtypes = (transformer.__dict__.get("_onnx_orig_input_dtypes")
+              or getattr(transformer, "_input_dtypes", {}))
+    time_zone = getattr(transformer, "time_zone", None)
+    source_tz = getattr(transformer, "source_time_zone", None)
+    bad = []
+    for col in cols:
+        dtype = dtypes.get(col)
+        if dtype == pl.Date:
+            continue
+        col_tz = getattr(dtype, "time_zone", None)
+        zones = {col_tz if col_tz is not None else source_tz, time_zone}
+        if zones - {None, "UTC"}:
+            bad.append(col)
+    if bad:
+        raise OnnxNotSupportedError(
+            f"{name} cannot be exported to ONNX for columns {bad}: components would be "
+            "extracted in a time zone other than UTC, which needs time-zone rules (offsets, "
+            "daylight saving time) that ONNX cannot express. Convert the columns to UTC first."
+        )
 
 
 # ── schema hooks ──────────────────────────────────────────────────────────────
@@ -149,6 +194,7 @@ def _btf_to_onnx_nodes(
     hour    = (ts // US_PER_HOUR) % 24
     weekday = (ts // US_PER_DAY + 3) % 7        # 0=Mon, epoch was Thu=3
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "BusinessTimeFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
@@ -404,6 +450,7 @@ def _of_to_onnx_nodes(
     errors: str = "raise",
 ) -> tuple[list, list]:
     """Extract all ordinal components via integer arithmetic and the Richards calendar algorithm."""
+    _check_utc_extraction(transformer, list(transformer._subset or []), "OrdinalFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     subset_set = set(transformer._subset or [])
@@ -436,7 +483,7 @@ def _of_to_onnx_nodes(
         # Extract calendar components (Richards algorithm) when requested
         cal_needed = any(c in _CAL_COMPONENTS for c in transformer.components)
         cal: dict = {}
-        is_leap = doy = None
+        is_leap = doy = dim = None
         if cal_needed:
             date_days = _get_date_days(ts_in, p, unit, nodes, initializers)
             cal = _extract_calendar(date_days, p, nodes, initializers)
@@ -445,11 +492,15 @@ def _of_to_onnx_nodes(
             need_leap = any(c in {"leap_year", "day_of_year"} for c in transformer.components)
             need_doy  = "day_of_year" in transformer.components
             need_week = "week" in transformer.components
-            if need_leap or need_doy or need_week:
+            need_dim  = any(c in _DIM_COMPONENTS for c in transformer.components)
+            if need_leap or need_doy or need_week or need_dim:
                 is_leap = _compute_leap_year(year, p, nodes, initializers)
             if need_doy or need_week:
                 assert is_leap is not None
                 doy = _compute_day_of_year(month, day, is_leap, p, nodes, initializers)
+            if need_dim:
+                assert is_leap is not None
+                dim = _compute_days_in_month(month, is_leap, p, nodes, initializers)
 
         for comp in transformer.components:
             out_name = output_names.get(f"{col}__{comp}", f"{col}__{comp}")
@@ -509,7 +560,61 @@ def _of_to_onnx_nodes(
                 week = _compute_week(jdn, p, nodes, initializers)
                 nodes.append(oh.make_node("Cast", inputs=[week], outputs=[out_name], to=TensorProto.DOUBLE))
 
+            # ── Period boundaries ─────────────────────────────────────────────
+            elif comp == "days_in_month":
+                assert dim is not None
+                nodes.append(oh.make_node("Cast", inputs=[dim], outputs=[out_name], to=TensorProto.DOUBLE))
+            elif comp in _BOUNDARY_COMPONENTS:
+                flag = _period_boundary(comp, month, day, dim, p, nodes, initializers)
+                nodes.append(oh.make_node("Cast", inputs=[flag], outputs=[out_name], to=TensorProto.DOUBLE))
+
     return nodes, initializers
+
+
+_BOUNDARY_COMPONENTS = frozenset({
+    "month_start", "month_end", "quarter_start", "quarter_end", "year_start", "year_end",
+})
+
+
+def _period_boundary(comp: str, month: str, day: str, dim: str | None,
+                     p: str, nodes: list, initializers: list) -> str:
+    """Return a BOOL tensor: is the date the first/last day of its month/quarter/year."""
+    def c(name: str, val: int) -> str:
+        initializers.append(onnx.numpy_helper.from_array(np.array([val], dtype=np.int64), name=name))
+        return name
+
+    def eq(a: str, b: str, out: str) -> str:
+        nodes.append(oh.make_node("Equal", [a, b], [out]))
+        return out
+
+    def both(a: str, b: str, out: str) -> str:
+        nodes.append(oh.make_node("And", [a, b], [out]))
+        return out
+
+    q = f"{p}__{comp}"
+    if comp in ("month_start", "quarter_start", "year_start"):
+        first = eq(day, c(f"{q}_c1", 1), f"{q}_first")
+        if comp == "month_start":
+            return first
+        if comp == "year_start":
+            return both(first, eq(month, c(f"{q}_c1m", 1), f"{q}_jan"), f"{q}_flag")
+        # quarter_start: (month - 1) % 3 == 0
+        m1 = f"{q}_m1"
+        mod = f"{q}_mod"
+        nodes.append(oh.make_node("Sub", [month, c(f"{q}_c1s", 1)], [m1]))
+        nodes.append(oh.make_node("Mod", [m1, c(f"{q}_c3", 3)], [mod]))
+        return both(first, eq(mod, c(f"{q}_c0", 0), f"{q}_qmon"), f"{q}_flag")
+    if comp == "year_end":
+        dec = eq(month, c(f"{q}_c12", 12), f"{q}_dec")
+        return both(dec, eq(day, c(f"{q}_c31", 31), f"{q}_d31"), f"{q}_flag")
+    assert dim is not None
+    last = eq(day, dim, f"{q}_last")
+    if comp == "month_end":
+        return last
+    # quarter_end: month % 3 == 0
+    mod = f"{q}_mod"
+    nodes.append(oh.make_node("Mod", [month, c(f"{q}_c3", 3)], [mod]))
+    return both(last, eq(mod, c(f"{q}_c0", 0), f"{q}_qmon"), f"{q}_flag")
 
 
 # ── CyclicFeatures ────────────────────────────────────────────────────────────
@@ -568,6 +673,7 @@ def _cf_to_onnx_nodes(
     For day_of_month the factor is 2π / days_in_month (row-level), computed
     from the Richards algorithm + leap year correction.
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "CyclicFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     subset_set = set(transformer._subset or [])
@@ -1071,6 +1177,7 @@ def _tbf_to_onnx_nodes(
     season / time_of_month / time_of_year: month + day via Richards algorithm
       (Unix days → Gregorian calendar using only Add / Mul / Div / Sub).
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "TimeBinFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     subset_set = set(transformer._subset or [])
@@ -1501,6 +1608,7 @@ def _hf_to_onnx_nodes(
         days_to_holiday          = ReduceMin(Where(neg_diff < 0, BIG, neg_diff), axis=1);  -1 if BIG
         days_from_holiday        = ReduceMin(Where(diff < 0, BIG, diff), axis=1);           -1 if BIG
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "HolidayFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
