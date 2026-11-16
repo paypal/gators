@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import polars as pl
-from pydantic import PositiveInt, PrivateAttr, field_validator
+from pydantic import NonNegativeInt, PositiveInt, PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._window_utils import shift_suffix
 
 _VALID_FUNCS = frozenset({"mean", "std", "min", "max", "sum"})
 
@@ -76,6 +77,11 @@ class RollingStatisticsFeatures(_BaseTransformer):
     drop_columns : bool, default=False
         When ``True``, drop the original ``subset`` columns after appending
         the new features.
+    shift : int, default=0
+        Number of rows the window ends before the current row. The default
+        ``0`` includes the current row; ``1`` uses only earlier rows, so the
+        feature does not leak the row's own value. When ``shift > 0`` the
+        column names gain a ``'_shift{shift}'`` suffix.
 
     Attributes
     ----------
@@ -97,7 +103,7 @@ class RollingStatisticsFeatures(_BaseTransformer):
     ...     func=["mean", "sum"],
     ... )
     >>> transformer.fit(X)
-    RollingStatisticsFeatures(subset=['amount', 'count'], window_size=3, func=['mean', 'sum'], by=None, min_periods=None, drop_columns=False)
+    RollingStatisticsFeatures(subset=['amount', 'count'], window_size=3, func=['mean', 'sum'], by=None, min_periods=None, drop_columns=False, shift=0)
     >>> transformer.transform(X)
     shape: (5, 6)
     ┌────────┬───────┬──────────────────────────┬───────────────────────────┬──────────────────────────┬───────────────────────────┐
@@ -119,6 +125,7 @@ class RollingStatisticsFeatures(_BaseTransformer):
     by: list[str] | None = None
     min_periods: PositiveInt | None = None
     drop_columns: bool = False
+    shift: NonNegativeInt = 0
 
     _new_column_names: list[str] = PrivateAttr(default_factory=list)
 
@@ -153,7 +160,9 @@ class RollingStatisticsFeatures(_BaseTransformer):
             The fitted transformer instance.
         """
         self._new_column_names = [
-            f"{col}__rolling_{fn}_{self.window_size}" for col in self._subset for fn in self.func
+            f"{col}__rolling_{fn}_{self.window_size}{shift_suffix(self.shift)}"
+            for col in self._subset
+            for fn in self.func
         ]
         self._output_dtypes = dict.fromkeys(self._new_column_names, pl.Float64)
         return self
@@ -176,8 +185,10 @@ class RollingStatisticsFeatures(_BaseTransformer):
         transformations = []
         for col in self._subset:
             for fn in self.func:
-                new_col = f"{col}__rolling_{fn}_{self.window_size}"
+                new_col = f"{col}__rolling_{fn}_{self.window_size}{shift_suffix(self.shift)}"
                 base = _rolling_expr(pl.col(col), fn, self.window_size, min_samples)
+                if self.shift:
+                    base = base.shift(self.shift)
                 if self.by:
                     expr = base.over(self.by).alias(new_col)
                 else:
