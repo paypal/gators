@@ -21,6 +21,7 @@ Quality Filters
 * :class:`~gators.data_cleaning.drop_near_constant_columns.DropNearConstantColumns` - Drop near-constant columns
 * :class:`~gators.data_cleaning.high_cardinality_filter.HighCardinalityFilter` - Filter high cardinality features
 * :class:`~gators.data_cleaning.replace.Replace` - Replace values in columns
+* :class:`~gators.data_cleaning.sentinel_to_null.SentinelToNull` - Convert sentinel values (-999, "N/A", inf, ...) to null
 * :class:`~gators.data_cleaning.round_digits.RoundDigits` - Round numeric columns to a fixed number of decimal places
 * :class:`~gators.data_cleaning.round_significant_digits.RoundSignificantDigits` - Round numeric columns to a fixed number of significant figures
 * :class:`~gators.data_cleaning.variance_filter.VarianceFilter` - Remove low variance features
