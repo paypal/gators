@@ -6,7 +6,13 @@ import polars as pl
 from pydantic import PositiveFloat, PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
-from ._base_encoder import HandleMissing, HandleUnknown, _validate_categories
+from ._base_encoder import (
+    OUTPUT_DTYPES,
+    HandleMissing,
+    HandleUnknown,
+    OutputDType,
+    _validate_categories,
+)
 
 _norm_col = re.compile(r'_{3,}')
 _MISSING = "MISSING__"
@@ -43,6 +49,10 @@ class OneHotEncoder(_BaseTransformer):
     missing_value : float or None, default=None
         Indicator value for nulls when ``handle_missing="value"``. ``None`` uses the
         ``handle_unknown="value"`` encoding.
+    dtype : str, default="float64"
+        Data type of the indicator columns: "float64", "float32", "int8", "int16",
+        "int32", "int64", "uint8", "uint16", "uint32", "uint64" or "boolean".
+        ``"uint8"`` or ``"boolean"`` cut memory on wide frames.
 
     Examples
     --------
@@ -120,6 +130,7 @@ class OneHotEncoder(_BaseTransformer):
     unknown_value: float | None = None
     handle_missing: HandleMissing = "category"
     missing_value: float | None = None
+    dtype: OutputDType = "float64"
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
     # Categories used by transform: a copy of ``column_categories`` when given, otherwise
     # learned by fit. Kept apart from the parameter so a refit learns them again.
@@ -190,11 +201,13 @@ class OneHotEncoder(_BaseTransformer):
         return self
 
     def _set_output_dtypes(self) -> None:
-        """Declare Float64 for every generated one-hot indicator column."""
+        """Declare ``dtype`` for every generated one-hot indicator column."""
         # Reuses the names already normalized in _column_mapping instead of
         # recomputing the same regex substitution a second time.
         self._output_dtypes = {
-            name: pl.Float64 for names in (self._column_mapping or {}).values() for name in names
+            name: OUTPUT_DTYPES[self.dtype]
+            for names in (self._column_mapping or {}).values()
+            for name in names
         }
 
     def _unknown_fill(self) -> float | None:
@@ -288,7 +301,8 @@ class OneHotEncoder(_BaseTransformer):
         # call rather than one pl.col(c).cast(...) expression per category, which
         # profiling showed was a meaningful share of Python-side overhead at high
         # cardinality (building/parsing 1,000+ expression objects vs. one cast call).
-        dummies = dummies.select(expected_cols).cast(pl.Float64)
+        dtype = OUTPUT_DTYPES[self.dtype]
+        dummies = dummies.select(expected_cols).cast(dtype)
 
         overrides = self._override_exprs(X_str.columns)
         if overrides:
@@ -315,6 +329,7 @@ class OneHotEncoder(_BaseTransformer):
         if not (override_unknown or override_missing):
             return []
         missing_as_category = self.handle_missing == "category"
+        dtype = OUTPUT_DTYPES[self.dtype]
         exprs: list[pl.Expr] = []
         for col in columns:
             cats = self._column_categories[col]
@@ -330,8 +345,8 @@ class OneHotEncoder(_BaseTransformer):
                 conditions.append((is_unknown, unknown_fill))
             (first_cond, first_value), *rest = conditions
             for name in self._column_mapping[col]:
-                chain: Any = pl.when(first_cond).then(pl.lit(first_value, pl.Float64))
+                chain: Any = pl.when(first_cond).then(pl.lit(first_value).cast(dtype))
                 for cond, value in rest:
-                    chain = chain.when(cond).then(pl.lit(value, pl.Float64))
+                    chain = chain.when(cond).then(pl.lit(value).cast(dtype))
                 exprs.append(chain.otherwise(pl.col(name)).alias(name))
         return exprs

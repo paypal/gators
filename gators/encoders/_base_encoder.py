@@ -10,6 +10,24 @@ from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 HandleUnknown = Literal["value", "error", "null"]
 HandleMissing = Literal["category", "value", "error", "null"]
+OutputDType = Literal[
+    "float64", "float32", "int8", "int16", "int32", "int64",
+    "uint8", "uint16", "uint32", "uint64", "boolean",
+]
+# Polars dtype of each ``dtype`` option of the encoders and indicator transformers.
+OUTPUT_DTYPES: dict[str, Any] = {
+    "float64": pl.Float64,
+    "float32": pl.Float32,
+    "int8": pl.Int8,
+    "int16": pl.Int16,
+    "int32": pl.Int32,
+    "int64": pl.Int64,
+    "uint8": pl.UInt8,
+    "uint16": pl.UInt16,
+    "uint32": pl.UInt32,
+    "uint64": pl.UInt64,
+    "boolean": pl.Boolean,
+}
 
 
 def _validate_categories(
@@ -112,6 +130,12 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
     missing_value : float or None, default=None
         Encoding of nulls when ``handle_missing="value"``. ``None`` uses the encoding of
         unknown categories under ``handle_unknown="value"``.
+    dtype : str, default="float64"
+        Data type of the encoded columns: "float64", "float32", "int8", "int16",
+        "int32", "int64", "uint8", "uint16", "uint32", "uint64" or "boolean".
+        Integer and boolean types suit encoders whose values are whole numbers
+        (ordinal, count, binary); an encoding that does not fit the type raises in
+        ``transform``.
 
     Note
     ----
@@ -137,6 +161,7 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
     unknown_value: float | None = None
     handle_missing: HandleMissing = "category"
     missing_value: float | None = None
+    dtype: OutputDType = "float64"
 
     _CAT_DTYPES: set = {pl.String, pl.Categorical, pl.Enum}
 
@@ -175,8 +200,12 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
         return pl.col(col).replace_strict(
             self._effective_mapping(mapping),
             default=self._unknown_fill(),
-            return_dtype=pl.Float64,
+            return_dtype=OUTPUT_DTYPES[self.dtype],
         )
+
+    def _declare_output_dtypes(self, columns: Collection[str]) -> None:
+        """Declare ``dtype`` as the output type of ``columns`` in ``_output_dtypes``."""
+        self._output_dtypes = dict.fromkeys(columns, OUTPUT_DTYPES[self.dtype])
 
     def _validate(self, X: pl.DataFrame, known: Mapping[str, Collection[Any]]) -> None:
         """Apply ``handle_unknown="error"`` and ``handle_missing="error"`` to ``X``."""

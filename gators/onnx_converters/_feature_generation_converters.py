@@ -75,6 +75,7 @@ from ._converters import (
     get_output_onnx_type,
     to_onnx_nodes,
 )
+from ._encoder_converters import dtype_onnx_type
 from ._exceptions import OnnxNotSupportedError
 
 try:
@@ -205,7 +206,7 @@ def _isnull_output_onnx_type(transformer: IsNull, col: str) -> int:
     # Not using _output_dtypes here: null indicators are hardcoded to FLOAT (0.0/1.0)
     # regardless of float_datatype, while _output_dtypes declares Float64.
     if col in {name for names in transformer._column_mapping.values() for name in names}:
-        return TensorProto.FLOAT
+        return dtype_onnx_type(transformer.dtype)
     return _isnull_input_onnx_type(transformer, col)
 
 
@@ -247,7 +248,7 @@ def _isnull_to_onnx(
             nodes.append(oh.make_node("Cast", inputs=[in_name], outputs=[float_name], to=TensorProto.FLOAT))
             nodes.append(oh.make_node("IsNaN", inputs=[float_name], outputs=[bool_name]))
         # null indicator is always FLOAT (0/1); cast_type must never be STRING or DOUBLE
-        nodes.append(_cast_numeric(bool_name, out_name, TensorProto.FLOAT))
+        nodes.append(_cast_numeric(bool_name, out_name, dtype_onnx_type(transformer.dtype)))
     return nodes, []
 
 

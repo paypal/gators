@@ -494,6 +494,31 @@ def test_binary_encoder_unknown_missing_parity():
     assert_onnx_close(run_onnx(to_onnx_graph(enc), B2_TEST), enc.transform(B2_TEST))
 
 
+@pytest.mark.parametrize("dtype", ["float32", "uint8", "boolean"])
+def test_encoder_dtype_parity(dtype):
+    from gators.encoders import BinaryEncoder
+    from gators.feature_generation import IsNull
+    from onnx import TensorProto
+
+    expected_type = {"float32": TensorProto.FLOAT, "uint8": TensorProto.INT64, "boolean": TensorProto.BOOL}
+    X = B2_TRAIN.drop_nulls()
+    for enc in (
+        OrdinalEncoder(dtype=dtype),
+        OrdinalEncoder(dtype=dtype, inplace=False),
+        OneHotEncoder(dtype=dtype),
+        BinaryEncoder(dtype=dtype),
+        IsNull(dtype=dtype),
+    ):
+        enc.fit(X)
+        model = to_onnx_graph(enc)
+        out_types = {o.name: o.type.tensor_type.elem_type for o in model.graph.output}
+        expected = enc.transform(X)
+        for col in expected.columns:
+            if col != "cat":
+                assert out_types[col] == expected_type[dtype], (enc, col)
+        assert_onnx_close(run_onnx(model, X), expected.drop("cat", strict=False))
+
+
 def test_woe_encoder_default_used_for_unknown(target):
     X = pl.DataFrame({"cat": ["foo", "bar", "foo", "baz", "bar"]})
     enc = WOEEncoder(subset=["cat"], default=-3.0).fit(X, target)

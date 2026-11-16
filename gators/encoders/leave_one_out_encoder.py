@@ -207,7 +207,7 @@ class LeaveOneOutEncoder(_BaseEncoder):
             if self.inplace
             else [name for names in self._column_mapping.values() for name in names]
         )
-        self._output_dtypes = dict.fromkeys(targeted, pl.Float64)
+        self._declare_output_dtypes(targeted)
 
         return self
 

@@ -148,9 +148,9 @@ class BinaryEncoder(_BaseEncoder):
             col: [f"{col}__binary_enc_{bit_idx}" for bit_idx in range(n_bits)]
             for col, n_bits in self.n_bits_.items()
         }
-        self._output_dtypes = {
-            new: pl.Float64 for names in self._column_mapping.values() for new in names
-        }
+        self._declare_output_dtypes(
+            [new for names in self._column_mapping.values() for new in names]
+        )
 
         return self
 
