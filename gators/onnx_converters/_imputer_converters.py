@@ -58,7 +58,7 @@ def _make_init(name: str, value: float, onnx_type: int) -> onnx.TensorProto:
 
 
 # Strategies that compute fill values from the batch at transform time — not storable as ONNX initializers.
-_IMPUTER_UNFIXED_STRATEGIES = frozenset({"forward", "backward"})
+_IMPUTER_UNFIXED_STRATEGIES = frozenset({"forward", "backward", "interpolate"})
 
 
 def _imputer_output_cols(transformer: Any, input_columns: list[str]) -> list[str]:
@@ -87,7 +87,7 @@ def _numeric_imputer_to_onnx_nodes(
 ) -> tuple[list, list]:
     """Supported strategies: 'constant', 'median', 'most_frequent', 'mean', 'min', 'max', 'zero', 'one'.
 
-    Unsupported strategies ('forward', 'backward') depend on batch ordering and cannot be
+    Unsupported strategies ('forward', 'backward', 'interpolate') depend on batch ordering and cannot be
     frozen into a static ONNX graph.  errors='coerce' emits Identity nodes; errors='raise'
     raises.  Missing values replaced via: Where(IsNaN(input), fill_constant, input).
     """

@@ -457,3 +457,67 @@ def test_tail_fold_must_be_positive():
 def test_tail_fit_does_not_change_params(tail_X):
     imputer = NumericImputer(strategy="gaussian_tail").fit(tail_X)
     assert imputer.fold is None and imputer.tail == "right" and imputer.subset is None
+
+
+# ── F6: interpolation ─────────────────────────────────────────────────────────
+
+def test_interpolate_linear_keeps_dtypes():
+    X = pl.DataFrame({
+        "A": [None, 1.0, None, float("nan"), 4.0, None],
+        "B": [0, None, None, 3, None, 5],
+    })
+    result = NumericImputer(strategy="interpolate").fit_transform(X)
+    expected = pl.DataFrame({
+        "A": [None, 1.0, 2.0, 3.0, 4.0, None],
+        "B": [0, 1, 2, 3, 4, 5],
+    })
+    assert_frame_equal(result, expected)
+
+
+def test_interpolate_nearest():
+    X = pl.DataFrame({"A": [1.0, None, None, 4.0]})
+    result = NumericImputer(strategy="interpolate", interpolation="nearest").fit_transform(X)
+    assert result["A"].to_list() == [1.0, 1.0, 4.0, 4.0]
+
+
+def test_interpolate_by_column_not_imputed_and_unsorted():
+    X = pl.DataFrame({"t": [0, 1, 4, 3], "A": [0.0, None, 4.0, None]})
+    imputer = NumericImputer(strategy="interpolate", by="t").fit(X)
+    assert imputer.subset_ == ["A"]
+    result = imputer.transform(X)
+    assert result["A"].to_list() == [0.0, 1.0, 4.0, 3.0]
+    assert_frame_equal(result.select("t"), X.select("t"))
+
+
+def test_interpolate_by_datetime_inplace_false():
+    import datetime as dt
+
+    X = pl.DataFrame({
+        "t": [dt.datetime(2020, 1, 1), dt.datetime(2020, 1, 2), dt.datetime(2020, 1, 5)],
+        "A": [0.0, None, 4.0],
+    })
+    result = NumericImputer(strategy="interpolate", by="t", inplace=False).fit_transform(X)
+    assert result.columns == ["t", "A__impute_interpolate"]
+    assert result["A__impute_interpolate"].to_list() == [0.0, 1.0, 4.0]
+
+
+def test_interpolate_date_column_row_order():
+    import datetime as dt
+
+    X = pl.DataFrame({"d": [dt.date(2020, 1, 1), None, dt.date(2020, 1, 5)]})
+    result = NumericImputer(strategy="interpolate", subset=["d"]).fit_transform(X)
+    assert result["d"].to_list() == [dt.date(2020, 1, 1), dt.date(2020, 1, 3), dt.date(2020, 1, 5)]
+
+
+def test_interpolate_by_invalid_settings():
+    X = pl.DataFrame({"t": [0, 1, 2], "A": [0.0, None, 2.0]})
+    with pytest.raises(ValueError, match="not in the input"):
+        NumericImputer(strategy="interpolate", by="missing").fit(X)
+    with pytest.raises(ValueError, match="linear"):
+        NumericImputer(strategy="interpolate", by="t", interpolation="nearest").fit(X)
+
+
+def test_interpolate_depends_on_transform_batch():
+    imputer = NumericImputer(strategy="interpolate").fit(pl.DataFrame({"A": [1.0, 2.0]}))
+    result = imputer.transform(pl.DataFrame({"A": [10.0, None, 30.0]}))
+    assert result["A"].to_list() == [10.0, 20.0, 30.0]

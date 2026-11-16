@@ -45,6 +45,11 @@ class NumericImputer(_BaseTransformer):
         - 'max': Fill with the maximum value in each column
         - 'forward': Fill with the previous non-null value (forward fill)
         - 'backward': Fill with the next non-null value (backward fill)
+        - 'interpolate': Fill by interpolating between the neighbouring non-null
+          values, in row order or along the column ``by``. Leading and trailing
+          missing values have only one neighbour and stay null; chain another
+          imputer to fill them. Like 'forward' and 'backward', the fill depends on
+          the other rows of the batch being transformed.
         - 'zero': Fill missing values with 0
         - 'one': Fill missing values with 1
         - 'gaussian_tail': Fill with a value at the end of the distribution,
@@ -62,6 +67,15 @@ class NumericImputer(_BaseTransformer):
         'constant', 'zero' and 'one'.
     value : int | float, default=0
         Value to use when strategy is 'constant'.
+    interpolation : Literal['linear', 'nearest'], default='linear'
+        Interpolation method for the 'interpolate' strategy. Integer columns are
+        rounded back to their dtype after linear interpolation.
+    by : str or None, default=None
+        Column giving the x-axis for the 'interpolate' strategy (for example a
+        timestamp), so gaps are filled in proportion to the distance between rows.
+        It need not be sorted. Only linear interpolation of non-temporal columns is
+        supported along ``by``. When ``subset=None`` this column is not imputed.
+        Ignored by the other strategies.
     tail : Literal['right', 'left'], default='right'
         Which end of the distribution the tail strategies fill with.
     fold : float or None, default=None
@@ -90,7 +104,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute using the mean strategy
     >>> imputer = NumericImputer(strategy='mean', inplace=False)
     >>> imputer.fit(X)
-    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, tail='right', fold=None, drop_columns=True, inplace=False)
+    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
     >>> transformed_X = imputer.transform(X)
     >>> print(transformed_X)
     shape: (4, 3)
@@ -108,7 +122,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute using a constant value
     >>> imputer_constant = NumericImputer(strategy='constant', value=0, inplace=False)
     >>> imputer_constant.fit(X)
-    NumericImputer(strategy='constant', subset=['A', 'B', 'C'], value=0, tail='right', fold=None, drop_columns=True, inplace=False)
+    NumericImputer(strategy='constant', subset=['A', 'B', 'C'], value=0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
     >>> transformed_X_constant = imputer_constant.transform(X)
     >>> print(transformed_X_constant)
     shape: (4, 3)
@@ -126,7 +140,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute with drop_columns=False
     >>> imputer_no_drop = NumericImputer(strategy='mean', drop_columns=False, inplace=False)
     >>> imputer_no_drop.fit(X)
-    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, tail='right', fold=None, drop_columns=False, inplace=False)
+    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=False, inplace=False)
     >>> transformed_X_no_drop = imputer_no_drop.transform(X)
     >>> print(transformed_X_no_drop)
     shape: (4, 6)
@@ -144,7 +158,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute with a subset of columns
     >>> imputer_subset = NumericImputer(strategy='mean', subset=['A'], inplace=False)
     >>> imputer_subset.fit(X)
-    NumericImputer(strategy='mean', subset=['A'], value=0.0, tail='right', fold=None, drop_columns=True, inplace=False)
+    NumericImputer(strategy='mean', subset=['A'], value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
     >>> transformed_X_subset = imputer_subset.transform(X)
     >>> print(transformed_X_subset)
     shape: (4, 3)
@@ -169,6 +183,7 @@ class NumericImputer(_BaseTransformer):
         "max",
         "forward",
         "backward",
+        "interpolate",
         "zero",
         "one",
         "gaussian_tail",
@@ -178,6 +193,8 @@ class NumericImputer(_BaseTransformer):
     value: int | float = 0.0
     tail: Literal["right", "left"] = "right"
     fold: Annotated[float, Field(gt=0)] | None = None
+    interpolation: Literal["linear", "nearest"] = "linear"
+    by: str | None = None
     drop_columns: bool = True
     inplace: bool = True
     _statistics: dict[str, Any] = PrivateAttr(default_factory=dict)
@@ -198,14 +215,26 @@ class NumericImputer(_BaseTransformer):
         NumericImputer
             The fitted transformer instance.
         """
+        interpolate_by = self.strategy == "interpolate" and self.by is not None
+        if interpolate_by and self.by not in X.columns:
+            raise ValueError(f"NumericImputer: `by` column '{self.by}' is not in the input frame.")
         if not self._subset:
-            self._subset = [col for col, dtype in X.schema.items() if dtype.is_numeric()]
+            self._subset = [
+                col
+                for col, dtype in X.schema.items()
+                if dtype.is_numeric() and not (interpolate_by and col == self.by)
+            ]
         temporal = [col for col in self._subset if X.schema[col].is_temporal()]
+        if interpolate_by and (self.interpolation != "linear" or temporal):
+            raise ValueError(
+                "NumericImputer: interpolation along `by` supports only "
+                "interpolation='linear' on non-temporal columns."
+            )
         if temporal and self.strategy in _NO_TEMPORAL_STRATEGIES:
             raise ValueError(
                 f"NumericImputer: strategy='{self.strategy}' cannot fill the temporal "
                 f"columns {temporal}. Use 'median', 'mean', 'min', 'max', 'most_frequent', "
-                f"'forward' or 'backward' for them."
+                f"'forward', 'backward' or 'interpolate' for them."
             )
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
@@ -248,6 +277,21 @@ class NumericImputer(_BaseTransformer):
         # No statistics needed for forward, backward, zero, one
 
         return self
+
+    def _interpolate_expr(self, col: str, dtype: pl.DataType) -> pl.Expr:
+        """Interpolate ``col`` and cast the result back to its original dtype."""
+        expr = pl.col(col)
+        if dtype.is_float():
+            expr = expr.fill_nan(None)
+        elif dtype.is_integer():
+            expr = expr.cast(pl.Float64)
+        if self.by is not None:
+            expr = expr.interpolate_by(self.by)
+        else:
+            expr = expr.interpolate(method=self.interpolation)
+        if dtype.is_integer():
+            expr = expr.round()
+        return expr.cast(dtype)
 
     def _tail_statistics(self, X: pl.DataFrame) -> dict[str, Any]:
         """Compute the end-of-tail fill value of every column in a single pass."""
@@ -296,7 +340,14 @@ class NumericImputer(_BaseTransformer):
             return X  # pragma: no cover
         _float_dtypes = {pl.Float32, pl.Float64}
         # Build all transformations at once based on strategy
-        if self.strategy in ["forward", "backward", "zero", "one"]:
+        if self.strategy == "interpolate":
+            columns = self._subset if self.inplace else list(self._column_mapping)
+            aliases = columns if self.inplace else [new for [new] in self._column_mapping.values()]
+            transformations = [
+                self._interpolate_expr(col, X.schema[col]).alias(alias)
+                for col, alias in zip(columns, aliases, strict=True)
+            ]
+        elif self.strategy in ["forward", "backward", "zero", "one"]:
             if self.inplace:
                 transformations = [
                     (pl.col(col).fill_nan(None) if X.schema[col] in _float_dtypes else pl.col(col)).fill_null(strategy=self.strategy)  # type: ignore[arg-type]

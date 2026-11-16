@@ -247,3 +247,11 @@ def test_numeric_imputer_tail(df, strategy, tail, inplace):
     expected = imputer.transform(df)
 
     assert_onnx_close(onnx_out, expected)
+
+
+# ── strategy: interpolate (F6) — depends on other rows, not exportable ────────
+
+def test_numeric_imputer_interpolate_raises(df):
+    imputer = NumericImputer(strategy="interpolate").fit(df)
+    with pytest.raises(OnnxNotSupportedError):
+        to_onnx_graph(imputer)
