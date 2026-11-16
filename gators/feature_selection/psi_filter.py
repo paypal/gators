@@ -5,7 +5,8 @@ import numpy as np
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection
+from ._base_selector import _BaseSelector
 
 
 def _compute_psi(reference: pl.Series, current: pl.Series, n_bins: int = 10) -> float:
@@ -57,7 +58,7 @@ def _compute_psi(reference: pl.Series, current: pl.Series, n_bins: int = 10) -> 
     return float(np.sum((cur_pct - ref_pct) * np.log(cur_pct / ref_pct)))
 
 
-class PSIFilter(_BaseTransformer):
+class PSIFilter(_BaseSelector):
     """Drop columns whose Population Stability Index exceeds a threshold.
 
     PSI quantifies how much a feature's distribution has shifted between a
@@ -120,20 +121,10 @@ class PSIFilter(_BaseTransformer):
     subset: ColumnSelection | None = None
 
     _psi_scores: dict[str, float] = PrivateAttr(default_factory=dict)
-    _columns_to_drop: list[str] = PrivateAttr(default_factory=list)
-    _selected_features: list[str] = PrivateAttr(default_factory=list)
 
     @property
     def psi_scores_(self) -> dict[str, float]:
         return self._psi_scores
-
-    @property
-    def columns_to_drop_(self) -> list[str]:
-        return self._columns_to_drop
-
-    @property
-    def selected_features_(self) -> list[str]:
-        return self._selected_features
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "PSIFilter":
         """Compute PSI for each numeric column against the reference DataFrame.
@@ -171,20 +162,3 @@ class PSIFilter(_BaseTransformer):
         ]
         self._selected_features = [col for col in X.columns if col not in self._columns_to_drop]
         return self
-
-    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
-        """Drop high-PSI columns from the DataFrame.
-
-        Parameters
-        ----------
-        X : pl.DataFrame
-            Input DataFrame to transform.
-
-        Returns
-        -------
-        pl.DataFrame
-            DataFrame with high-PSI columns removed.
-        """
-        if not self._columns_to_drop:
-            return X
-        return X.drop(self._columns_to_drop)

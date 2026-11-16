@@ -542,3 +542,172 @@ def _rsd_to_onnx_nodes(
         ]
 
     return nodes, initializers
+
+
+# ── DropLowCardinality, HighCardinalityFilter, Replace (ROADMAP G1) ───────────
+# These supersede the "Not supported" notes in the module docstring for these three.
+# The imports sit here so this block can be appended without touching the header.
+
+from ..data_cleaning.drop_low_cardinality import DropLowCardinality  # noqa: E402
+from ..data_cleaning.high_cardinality_filter import HighCardinalityFilter  # noqa: E402
+from ..data_cleaning.replace import Replace  # noqa: E402
+
+
+@get_output_columns.register(DropLowCardinality)
+def _drop_low_cardinality_output_cols(
+    transformer: DropLowCardinality, input_columns: list[str]
+) -> list[str]:
+    return _drop_output_cols(input_columns, transformer._to_drop)
+
+
+@to_onnx_nodes.register(DropLowCardinality)
+def _drop_low_cardinality_to_onnx_nodes(
+    transformer: DropLowCardinality, input_names, output_names, errors="coerce"
+):
+    return _identity_passthrough(input_names, output_names)
+
+
+@get_output_columns.register(HighCardinalityFilter)
+def _high_cardinality_filter_output_cols(
+    transformer: HighCardinalityFilter, input_columns: list[str]
+) -> list[str]:
+    return _drop_output_cols(input_columns, transformer._to_drop)
+
+
+@to_onnx_nodes.register(HighCardinalityFilter)
+def _high_cardinality_filter_to_onnx_nodes(
+    transformer: HighCardinalityFilter, input_names, output_names, errors="coerce"
+):
+    return _identity_passthrough(input_names, output_names)
+
+
+# Characters with a meaning in a Rust regex pattern (Polars ``str.replace_all`` is
+# regex-based by default); a pattern without any of them is matched literally.
+_REGEX_META = frozenset("\\.+*?()|[]{}^$#&-~")
+
+
+def _replace_literal_supported(old: str, new: str) -> bool:
+    """Return True when Polars' regex ``replace_all(old, new)`` equals a literal replace."""
+    return bool(old) and not (set(old) & _REGEX_META) and "$" not in new
+
+
+def _literal_replace_nodes(
+    in_name: str, out_name: str, old: str, new: str, prefix: str
+) -> tuple[list[onnx.NodeProto], list[onnx.TensorProto]]:
+    """Replace every non-overlapping occurrence of ``old`` in ``in_name`` by ``new``.
+
+    ``StringSplit`` (opset 20) cuts each string at ``old`` like Python's
+    ``str.split``; a ``Loop`` then joins the pieces back with ``new``. The split
+    output is padded with one empty column so it is at least one column wide,
+    and pieces beyond each row's own split count are skipped.
+    """
+    def _str_init(name: str, value: str) -> onnx.TensorProto:
+        return oh.make_tensor(name, TensorProto.STRING, [], [value.encode("utf-8")])
+
+    def _i64_init(name: str, values: list[int], dims: list[int]) -> onnx.TensorProto:
+        return oh.make_tensor(name, TensorProto.INT64, dims, values)
+
+    p = prefix
+    inits = [
+        _str_init(f"{p}__empty", ""),
+        _str_init(f"{p}__new", new),
+        onnx.numpy_helper.from_array(np.array(False), name=f"{p}__false"),
+        _i64_init(f"{p}__axis1", [1], [1]),
+        _i64_init(f"{p}__zero", [0], []),
+        _i64_init(f"{p}__one", [1], []),
+        _i64_init(f"{p}__flat", [-1], [1]),
+    ]
+    nodes = [
+        oh.make_node("StringSplit", [in_name], [f"{p}__parts", f"{p}__nsplit"], delimiter=old),
+        # [N] column of "" (same length as the input), unsqueezed to [N, 1] as padding
+        oh.make_node("Where", [f"{p}__false", in_name, f"{p}__empty"], [f"{p}__pad1d"]),
+        oh.make_node("Unsqueeze", [f"{p}__pad1d", f"{p}__axis1"], [f"{p}__pad"]),
+        oh.make_node("Concat", [f"{p}__parts", f"{p}__pad"], [f"{p}__padded"], axis=1),
+        oh.make_node("Gather", [f"{p}__padded", f"{p}__zero"], [f"{p}__head"], axis=1),
+        # trip count = padded width - 1 (as an int64 scalar)
+        oh.make_node("Shape", [f"{p}__padded"], [f"{p}__shape"]),
+        oh.make_node("Gather", [f"{p}__shape", f"{p}__one"], [f"{p}__width"], axis=0),
+        oh.make_node("Sub", [f"{p}__width", f"{p}__one"], [f"{p}__trips"]),
+    ]
+    body = oh.make_graph(
+        [
+            oh.make_node("Add", [f"{p}__iter", f"{p}__one"], [f"{p}__k"]),
+            oh.make_node("Gather", [f"{p}__padded", f"{p}__k"], [f"{p}__piece"], axis=1),
+            oh.make_node("Less", [f"{p}__k", f"{p}__nsplit"], [f"{p}__valid"]),
+            oh.make_node("StringConcat", [f"{p}__new", f"{p}__piece"], [f"{p}__joined"]),
+            oh.make_node("Where", [f"{p}__valid", f"{p}__joined", f"{p}__empty"], [f"{p}__addition"]),
+            oh.make_node("StringConcat", [f"{p}__acc_in", f"{p}__addition"], [f"{p}__acc_out"]),
+            oh.make_node("Identity", [f"{p}__cond_in"], [f"{p}__cond_out"]),
+        ],
+        f"{p}__body",
+        [
+            oh.make_tensor_value_info(f"{p}__iter", TensorProto.INT64, []),
+            oh.make_tensor_value_info(f"{p}__cond_in", TensorProto.BOOL, []),
+            oh.make_tensor_value_info(f"{p}__acc_in", TensorProto.STRING, [None]),
+        ],
+        [
+            oh.make_tensor_value_info(f"{p}__cond_out", TensorProto.BOOL, []),
+            oh.make_tensor_value_info(f"{p}__acc_out", TensorProto.STRING, [None]),
+        ],
+    )
+    nodes += [
+        oh.make_node("Loop", [f"{p}__trips", "", f"{p}__head"], [f"{p}__looped"], body=body),
+        # Shape inference loses the rank of a Loop output; Reshape restores it so a
+        # following StringSplit (next replacement pair) can be type-checked.
+        oh.make_node("Reshape", [f"{p}__looped", f"{p}__flat"], [out_name]),
+    ]
+    return nodes, inits
+
+
+@to_onnx_nodes.register(Replace)
+def _replace_to_onnx_nodes(
+    transformer: Replace,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "raise",
+) -> tuple[list[onnx.NodeProto], list[onnx.TensorProto]]:
+    """Literal substring replacement via ``StringSplit`` + ``Loop`` + ``StringConcat``.
+
+    Each ``(old, new)`` pair of a column is applied in order, like the chained
+    ``str.replace_all`` calls of ``transform``. Polars treats ``old`` as a regex,
+    so a pattern holding a regex metacharacter (or a ``new`` holding ``$``) cannot
+    be reproduced: it raises ``OnnxNotSupportedError`` with ``errors='raise'`` and
+    is passed through unchanged with ``errors='coerce'``. Null strings are fed as
+    ``""``, the convention of the other string converters.
+    """
+    nodes: list[onnx.NodeProto] = []
+    initializers: list[onnx.TensorProto] = []
+    columns = set(transformer._columns)
+    for col, in_name in input_names.items():
+        if col in output_names and (col not in columns or not transformer.inplace):
+            nodes.append(oh.make_node("Identity", [in_name], [output_names[col]]))
+
+    for col in transformer._columns:
+        if col not in input_names:  # pragma: no cover
+            continue
+        target = col if transformer.inplace else transformer._column_mapping[col][0]
+        out_name = output_names.get(target, target)
+        pairs = list(transformer.to_replace[col].items())
+        unsupported = [old for old, new in pairs if not _replace_literal_supported(old, new)]
+        if unsupported:
+            if errors == "raise":
+                raise OnnxNotSupportedError(
+                    f"Replace: column '{col}' uses the pattern(s) {unsupported}, which Polars "
+                    f"reads as regular expressions (or a replacement holding '$'). ONNX has no "
+                    f"regex replace; only literal patterns can be exported. "
+                    f"Use errors='coerce' to pass the column through unchanged."
+                )
+            nodes.append(oh.make_node("Identity", [input_names[col]], [out_name]))
+            continue
+        current = input_names[col]
+        for i, (old, new) in enumerate(pairs):
+            step_out = out_name if i == len(pairs) - 1 else f"{input_names[col]}__Replace{i}"
+            step_nodes, step_inits = _literal_replace_nodes(
+                current, step_out, old, new, prefix=f"{input_names[col]}__Replace{i}"
+            )
+            nodes += step_nodes
+            initializers += step_inits
+            current = step_out
+        if not pairs:
+            nodes.append(oh.make_node("Identity", [input_names[col]], [out_name]))
+    return nodes, initializers

@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 from gators.imputers import NumericImputer
+from gators.transformer._base_transformer import _BaseTransformer
 from gators.onnx_converters import OnnxNotSupportedError, to_onnx_graph
 from .conftest import assert_onnx_close, run_onnx
 
@@ -146,11 +147,20 @@ def test_numeric_imputer_unfixed_strategy_raise(df, strategy):
 
 # ── unregistered transformer ──────────────────────────────────────────────────
 
+class _UnregisteredTransformer(_BaseTransformer):
+    """A transformer with no ONNX converter registered."""
+
+    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "_UnregisteredTransformer":
+        return self
+
+    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        return X
+
+
 def test_unregistered_transformer_raise():
-    from gators.imputers import KNNImputer
     from gators.onnx_converters._converters import to_onnx_nodes
 
-    imputer = KNNImputer()
+    imputer = _UnregisteredTransformer()
     X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     imputer.fit(X)
 
@@ -159,10 +169,9 @@ def test_unregistered_transformer_raise():
 
 
 def test_unregistered_transformer_coerce():
-    from gators.imputers import KNNImputer
     from gators.onnx_converters._converters import to_onnx_nodes
 
-    imputer = KNNImputer()
+    imputer = _UnregisteredTransformer()
     X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     imputer.fit(X)
 
@@ -174,10 +183,9 @@ def test_unregistered_transformer_coerce():
 
 
 def test_unregistered_transformer_coerce():
-    from gators.imputers import KNNImputer
     from gators.onnx_converters._converters import to_onnx_nodes
 
-    imputer = KNNImputer()
+    imputer = _UnregisteredTransformer()
     X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     imputer.fit(X)
 
