@@ -6,6 +6,7 @@ import numpy as np
 import polars as pl
 import pytest
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 from gators.discretizers import QuantileDiscretizer
@@ -16,6 +17,7 @@ from gators.feature_selection import (
     MutualInformationSelector,
     PermutationImportanceSelector,
     PSIFilter,
+    SelectFromModel,
     SelectKBest,
     SelectPercentile,
 )
@@ -67,6 +69,7 @@ def _selectors(X: pl.DataFrame) -> dict[str, _BaseSelector]:
         "psi": PSIFilter(reference_df=shifted, threshold=0.2),
         "k_best": SelectKBest(k=2),
         "percentile": SelectPercentile(percentile=50, score_func="f_regression"),
+        "from_model": SelectFromModel(estimator=LogisticRegression()),
     }
 
 
@@ -79,6 +82,7 @@ SELECTOR_NAMES = [
     "psi",
     "k_best",
     "percentile",
+    "from_model",
 ]
 
 
