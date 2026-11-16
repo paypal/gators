@@ -2,7 +2,8 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._power_lambda import estimate_lambdas, resolve_power_columns
 
 
 class BoxCox(_BaseTransformer):
@@ -18,11 +19,20 @@ class BoxCox(_BaseTransformer):
     - If lambda != 0: (x^lambda - 1) / lambda
     - If lambda == 0: log(x)
 
+    Lambdas that are not given are estimated in ``fit`` by maximum likelihood,
+    as ``sklearn.preprocessing.PowerTransformer(method="box-cox")`` does. The
+    lambdas used are available after fitting as ``lambdas_``.
+
     Parameters
     ----------
-    lambdas : dict[str, int | float]
-        Dictionary mapping column names to their lambda (power) parameters.
-        Lambda values typically range from -2 to 2.
+    lambdas : dict[str, int | float] or None, default=None
+        Fixed lambda (power) per column. Lambda values typically range from -2 to 2.
+        Columns listed here keep the given lambda; every other column to transform
+        gets a lambda estimated from the data.
+    subset : list[str], polars selector or None, default=None
+        Columns to transform. If None, the keys of ``lambdas`` are used, or all
+        numeric columns when ``lambdas`` is also None. Columns of ``lambdas`` that are
+        not in ``subset`` are transformed too.
     inplace : bool, default=True
         If True, transform values in the original columns (keep original column names).
         If False, create new columns with suffix ``__boxcox``.
@@ -57,21 +67,30 @@ class BoxCox(_BaseTransformer):
     │ ...             ┆ ...             │
     └─────────────────┴─────────────────┘
 
+    Estimate the lambdas from the data instead:
+
+    >>> transformer = BoxCox().fit(X)
+    >>> sorted(transformer.lambdas_)
+    ['price', 'sales']
+
     Notes
     -----
     All input values must be strictly positive (> 0). Negative or zero values
-    will produce invalid results. Use Yeo-Johnson transformation if you need
-    to handle zero or negative values.
+    will produce invalid results, and ``fit`` raises a ``ValueError`` when it has
+    to estimate a lambda for such a column. Use Yeo-Johnson transformation if you
+    need to handle zero or negative values. A column with fewer than two distinct
+    non-null values gets an estimated lambda of 1.
     """
 
-    lambdas: dict[str, int | float]
+    lambdas: dict[str, int | float] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
-    _columns: list[str] = PrivateAttr(default_factory=list)
+    _lambdas: dict[str, float] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "BoxCox":
-        """Fit the transformer by storing column names.
+        """Fit the transformer by resolving the columns and estimating missing lambdas.
 
         Parameters
         ----------
@@ -85,11 +104,38 @@ class BoxCox(_BaseTransformer):
         BoxCox
             The fitted transformer instance.
         """
-        self._columns = list(self.lambdas.keys())
+        self._subset = resolve_power_columns(X, self._subset, self.lambdas)
+        fixed = self.lambdas or {}
+        to_estimate = [col for col in self._subset if col not in fixed]
+        if to_estimate:
+            minima = X.select([pl.col(c).min() for c in to_estimate]).row(0)
+            bad = [c for c, m in zip(to_estimate, minima, strict=True) if m is not None and m <= 0]
+            if bad:
+                raise ValueError(
+                    f"BoxCox: cannot estimate lambda for columns with non-positive values: {bad}. "
+                    "Use YeoJohnson or pass their lambdas explicitly."
+                )
+        estimated = estimate_lambdas(X, to_estimate, method="box-cox")
+        self._lambdas = {
+            col: float(fixed[col]) if col in fixed else estimated[col] for col in self._subset
+        }
+        self._column_mapping = {}
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__boxcox"] for col in self._columns}
+            self._column_mapping = {col: [f"{col}__boxcox"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
         return self
+
+    @property
+    def lambdas_(self) -> dict[str, float]:
+        """Lambda used for each column: the given one, or the one estimated by ``fit``.
+
+        Raises
+        ------
+        NotFittedError
+            If the transformer has not been fitted yet.
+        """
+        self.check_is_fitted()
+        return dict(self._lambdas)
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Transform the input DataFrame by applying Box-Cox transformation.
@@ -112,7 +158,7 @@ class BoxCox(_BaseTransformer):
                     if lmbda == 0
                     else ((pl.col(col) ** lmbda - 1) / lmbda).alias(col)
                 )
-                for col, lmbda in self.lambdas.items()
+                for col, lmbda in self._lambdas.items()
             ]
             return X.with_columns(exprs)
 
@@ -123,11 +169,11 @@ class BoxCox(_BaseTransformer):
                 if lmbda == 0
                 else ((pl.col(col) ** lmbda - 1) / lmbda).alias(self._column_mapping[col][0])
             )
-            for col, lmbda in self.lambdas.items()
+            for col, lmbda in self._lambdas.items()
         ]
         X = X.with_columns(exprs)
         if self.drop_columns:
-            return X.drop(self._columns)
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -145,7 +191,7 @@ class BoxCox(_BaseTransformer):
         """
         if self.inplace:
             exprs = []
-            for col, lmbda in self.lambdas.items():
+            for col, lmbda in self._lambdas.items():
                 if col not in X.columns:
                     continue
                 if lmbda == 0:
@@ -159,7 +205,7 @@ class BoxCox(_BaseTransformer):
         for new_col, orig_col in reverse_map.items():
             if new_col not in X.columns:
                 continue
-            lmbda = self.lambdas[orig_col]
+            lmbda = self._lambdas[orig_col]
             if lmbda == 0:
                 expr = pl.col(new_col).exp().alias(orig_col)
             else:

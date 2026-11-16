@@ -292,12 +292,12 @@ def _boxcox_to_onnx_nodes(
     errors: str = "coerce",
 ) -> tuple[list, list]:
     """(X^λ - 1) / λ  (or Log(X) when λ≈0).  λ is fixed at fit time."""
-    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer.lambdas))
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer._lambdas))
     initializers: list = []
-    for col in transformer.lambdas:
+    for col in transformer._lambdas:
         if col not in input_names:  # pragma: no cover
             continue
-        lam = transformer.lambdas[col]
+        lam = transformer._lambdas[col]
         in_name = input_names[col]
         out_name = col_out_name(transformer, col, output_names)
         p = f"{in_name}__BoxCox"
@@ -336,12 +336,12 @@ def _yeo_johnson_to_onnx_nodes(
         λ≠2: -((-X+1)^(2-λ) - 1) / (2-λ)
         λ=2: -log(-X+1)
     """
-    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer.lambdas))
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer._lambdas))
     initializers: list = []
-    for col in transformer.lambdas:
+    for col in transformer._lambdas:
         if col not in input_names:  # pragma: no cover
             continue
-        lam = transformer.lambdas[col]
+        lam = transformer._lambdas[col]
         in_name = input_names[col]
         out_name = col_out_name(transformer, col, output_names)
         p = f"{in_name}__YeoJohnson"

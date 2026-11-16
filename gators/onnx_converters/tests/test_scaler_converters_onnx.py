@@ -115,3 +115,12 @@ def test_scaler_passthrough_float_int_bool():
     np.testing.assert_array_equal(onnx_out["float64_pass"], X["float64_pass"].to_numpy(allow_copy=True))
     np.testing.assert_array_equal(onnx_out["int_pass"].astype(np.int64),  X["int_pass"].to_numpy(allow_copy=True))
     np.testing.assert_array_equal(onnx_out["bool_pass"].astype(bool),     X["bool_pass"].to_numpy(allow_copy=True))
+
+
+def test_boxcox_estimated_lambdas(df):
+    _compare(BoxCox(), df)
+
+
+def test_yeo_johnson_estimated_lambdas():
+    X = pl.DataFrame({"A": [-2.0, -0.5, 0.3, 1.0, 4.0], "B": [0.1, 0.2, 0.4, 1.5, 9.0]})
+    _compare(YeoJohnson(), X)
