@@ -13,50 +13,13 @@ from typing import Any
 import polars as pl
 
 from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import _source_columns as _transformer_source_columns
 
 
 def _step_stats(X: pl.DataFrame) -> str:
     """Return a compact stats string for a DataFrame (used by verbose mode)."""
     n_nulls = sum(X.null_count().row(0))
     return f"rows={len(X)}  cols={len(X.columns)}  nulls={n_nulls}"
-
-
-def _transformer_source_columns(transformer: Any) -> list[str]:
-    """Return every column name a transformer reads from.
-
-    Most transformers expose their inputs via ``subset``, but feature generators
-    such as ``GeneralizedRatioFeatures``, ``HHIFeatures`` and
-    ``RowStatisticsFeatures`` key their source columns under different attribute
-    names (``column_groups``, ``numerator_columns``/``denominator_columns``)
-    instead. Both lineage tracing (``get_initial_features``) and step pruning
-    (``trim_to``) need this full set to avoid dropping/ignoring columns those
-    generators still depend on.
-    """
-    cols: list[str] = list(getattr(transformer, "_subset", None) or [])
-    for op in getattr(transformer, "operations", None) or []:
-        if isinstance(op, dict) and "column" in op:
-            cols.append(op["column"])
-    for pair in getattr(transformer, "column_pairs", None) or []:
-        cols.extend(pair)
-    for col in getattr(transformer, "by", None) or []:
-        cols.append(col)
-    group_by = getattr(transformer, "group_by_column", None)
-    if group_by:
-        cols.append(group_by)
-
-    column_groups = getattr(transformer, "column_groups", None)
-    if isinstance(column_groups, dict):
-        for group in column_groups.values():
-            cols.extend(group)
-    elif column_groups:
-        for group in column_groups:
-            cols.extend(group)
-
-    for attr in ("numerator_columns", "denominator_columns"):
-        for group in getattr(transformer, attr, None) or []:
-            cols.extend(group)
-
-    return cols
 
 
 class Pipeline(_BaseTransformer):
@@ -160,6 +123,10 @@ class Pipeline(_BaseTransformer):
             return self.__class__(steps=self.steps[ind], verbose=self.verbose)
         name, transformer = self.steps[ind]
         return transformer
+
+    def _required_columns(self) -> list[str] | None:
+        """Return no columns: each step checks the columns it reads at transform."""
+        return []
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "Pipeline":
         """Fit all transformers in the pipeline.
@@ -629,6 +596,13 @@ class Pipeline(_BaseTransformer):
 
             if getattr(t, "_subset", None):
                 t._subset = [c for c in t._subset if c in available]
+            # The step now receives only the trimmed pipeline's columns at this point,
+            # so its fitted schema (checked at transform) is narrowed to match.
+            if isinstance(t, _BaseTransformer):
+                t._input_columns = [c for c in t._input_columns if c in available]
+                t._input_dtypes = {
+                    c: d for c, d in t._input_dtypes.items() if c in available
+                }
             new_subset = set(getattr(t, "_subset", None) or [])
 
             # Restrict column-keyed fitted dicts to available columns — but only when
