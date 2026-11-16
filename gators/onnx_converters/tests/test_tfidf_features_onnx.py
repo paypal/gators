@@ -112,3 +112,72 @@ def test_pipeline_string_passthrough(X):
     out = run_onnx(pipeline_to_onnx(pipe), X_extra)
     exp = pipe.transform(X_extra)
     _check(out, exp)
+
+
+# ── E7 options: n-gram range, stop words, max_df, output mode ─────────────────
+
+E7_DOCS = pl.DataFrame({
+    "text": [
+        "The cat sat on the mat",
+        "the dog  sat on the log",       # double space → empty token in the middle
+        "the cat and the dog",
+        "a cat and a dog sat on a cat",
+        "",
+        None,
+        "the the the",                    # only stop words with 'english'
+    ],
+})
+
+
+def _check_generated(t, X, atol=1e-5):
+    out = run_onnx(to_onnx_graph(t), X)
+    exp = t.transform(X)
+    generated = [c for names in t._column_mapping.values() for c in names]
+    assert generated
+    for col in generated:
+        np.testing.assert_allclose(
+            out[col].astype(float), exp[col].to_numpy(allow_copy=True), atol=atol,
+            err_msg=f"Mismatch for {col}",
+        )
+
+
+@pytest.mark.parametrize("mode", ["tfidf", "tf", "count", "binary"])
+@pytest.mark.parametrize("ngram_range", [(1, 1), (1, 2), (2, 3)])
+@pytest.mark.parametrize("stop_words", [None, "english", ["on", "a"]])
+def test_e7_options(mode, ngram_range, stop_words):
+    t = TfidfFeatures(
+        subset=["text"], mode=mode, ngram_range=ngram_range, stop_words=stop_words,
+        max_features=50,
+    ).fit(E7_DOCS)
+    _check_generated(t, E7_DOCS)
+
+
+def test_e7_max_df():
+    t = TfidfFeatures(subset=["text"], max_df=0.5, ngram_range=(1, 2)).fit(E7_DOCS)
+    _check_generated(t, E7_DOCS)
+
+
+def test_e7_ngram_custom_separator():
+    X = pl.DataFrame({"text": ["a|b|c", "a||b", "c|d|a|b"]})
+    t = TfidfFeatures(subset=["text"], separator="|", ngram_range=(1, 3), mode="count").fit(X)
+    _check_generated(t, X)
+
+
+def test_e7_ngram_all_empty_batch():
+    t = TfidfFeatures(subset=["text"], ngram_range=(1, 2), stop_words=["x"]).fit(E7_DOCS)
+    X = pl.DataFrame({"text": ["", "", None]})
+    _check_generated(t, X)
+
+
+def test_e7_in_pipeline_drop_columns():
+    pipe = Pipeline(steps=[
+        ("tfidf", TfidfFeatures(subset=["text"], ngram_range=(1, 2), stop_words="english",
+                                mode="count", drop_columns=True)),
+    ])
+    X = E7_DOCS.with_columns(pl.Series("val", [float(i) for i in range(E7_DOCS.height)]))
+    pipe.fit(X)
+    out = run_onnx(pipeline_to_onnx(pipe), X)
+    exp = pipe.transform(X)
+    assert "text" not in out
+    for col in exp.columns:
+        np.testing.assert_allclose(out[col].astype(float), exp[col].to_numpy(allow_copy=True), atol=1e-5)

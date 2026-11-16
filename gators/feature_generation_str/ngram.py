@@ -66,6 +66,15 @@ class NGram(_BaseTransformer):
         Minimum number of occurrences for an n-gram to be included.
     drop_columns : bool, default=False
         Whether to drop the original string columns after feature extraction.
+    ngram_range : tuple[int, int] or None, default=None
+        Lower and upper bound of the n-gram sizes to extract. When set, it
+        overrides ``n`` and the top ``max_features`` n-grams are chosen across
+        all sizes in the range. ``None`` uses the single size ``n``.
+
+    Attributes
+    ----------
+    top_ngrams_ : dict[str, list[str]]
+        Selected n-grams per column (set after ``fit``).
 
     Examples
     --------
@@ -123,6 +132,11 @@ class NGram(_BaseTransformer):
     ...     drop_columns=True
     ... )
     >>> result = transformer.fit_transform(X)
+
+    **Example 5: Word unigrams and bigrams together**
+
+    >>> transformer = NGram(subset=['text'], ngram_type='word', ngram_range=(1, 2))
+    >>> result = transformer.fit_transform(X)
     """
 
     subset: ColumnSelection | None = None
@@ -131,10 +145,16 @@ class NGram(_BaseTransformer):
     max_features: int = 10
     min_count: int = 1
     drop_columns: bool = False
+    ngram_range: tuple[int, int] | None = None
 
     # Fitted attributes (not part of initialization)
-    top_ngrams_: dict[str, list[str]] = {}
+    _top_ngrams: dict[str, list[str]] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+
+    @property
+    def top_ngrams_(self) -> dict[str, list[str]]:
+        """Selected n-grams per column."""
+        return self._top_ngrams
 
     @field_validator("n")
     def check_n(cls, n):
@@ -143,6 +163,13 @@ class NGram(_BaseTransformer):
         if n > 10:
             raise ValueError("n should not exceed 10 for practical purposes")
         return n
+
+    @field_validator("ngram_range")
+    @classmethod
+    def check_ngram_range(cls, ngram_range: tuple[int, int] | None) -> tuple[int, int] | None:
+        if ngram_range is not None and not 1 <= ngram_range[0] <= ngram_range[1] <= 10:
+            raise ValueError("ngram_range must satisfy 1 <= min_n <= max_n <= 10")
+        return ngram_range
 
     @field_validator("ngram_type")
     def check_ngram_type(cls, ngram_type):
@@ -182,7 +209,8 @@ class NGram(_BaseTransformer):
                 col for col, dtype in X.schema.items() if dtype == pl.String or dtype == pl.Utf8
             ]
 
-        self.top_ngrams_ = {}
+        self._top_ngrams = {}
+        sizes = range(self.ngram_range[0], self.ngram_range[1] + 1) if self.ngram_range else [self.n]
 
         for col in self._subset:
             # Get non-null values
@@ -192,16 +220,16 @@ class NGram(_BaseTransformer):
             ngrams_list = []
             for text in col_data:
                 text = str(text)
-                if self.ngram_type == "char":
-                    # Character n-grams
-                    for i in range(len(text) - self.n + 1):
-                        ngrams_list.append(text[i : i + self.n])
-                else:
-                    # Word n-grams
-                    words = text.split()
-                    for i in range(len(words) - self.n + 1):
-                        ngram = " ".join(words[i : i + self.n])
-                        ngrams_list.append(ngram)
+                words = text.split()
+                for n in sizes:
+                    if self.ngram_type == "char":
+                        # Character n-grams
+                        for i in range(len(text) - n + 1):
+                            ngrams_list.append(text[i : i + n])
+                    else:
+                        # Word n-grams
+                        for i in range(len(words) - n + 1):
+                            ngrams_list.append(" ".join(words[i : i + n]))
 
             # Count n-grams
             if ngrams_list:
@@ -223,13 +251,13 @@ class NGram(_BaseTransformer):
                     .to_list()
                 )
 
-                self.top_ngrams_[col] = top_ngrams
+                self._top_ngrams[col] = top_ngrams
             else:
-                self.top_ngrams_[col] = []
+                self._top_ngrams[col] = []
 
         self._column_mapping = {
             col: [f"{col}__ng_{_safe_ngram_name(ngram)}" for ngram in ngrams]
-            for col, ngrams in self.top_ngrams_.items()
+            for col, ngrams in self._top_ngrams.items()
             if ngrams
         }
         self._output_dtypes = {
@@ -256,12 +284,12 @@ class NGram(_BaseTransformer):
         new_columns = []
 
         for col in self._subset:
-            if col not in self.top_ngrams_ or not self.top_ngrams_[col]:
+            if col not in self._top_ngrams or not self._top_ngrams[col]:
                 continue
 
             col_expr = pl.col(col).fill_null("")
 
-            for ngram in self.top_ngrams_[col]:
+            for ngram in self._top_ngrams[col]:
                 # Create safe feature name by replacing special chars
                 safe_ngram = _safe_ngram_name(ngram)
 
