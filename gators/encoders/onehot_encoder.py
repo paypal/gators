@@ -232,7 +232,7 @@ class OneHotEncoder(_BaseTransformer):
         dummies = dummies.select(expected_cols).cast(pl.Float64)
 
         # Concatenate with original dataframe
-        X = pl.concat([X, dummies], how="horizontal_extend")
+        X = X.hstack(dummies)
 
         # Drop original columns if requested
         if self.drop_columns and self._subset:
