@@ -728,6 +728,7 @@ def _replace_to_onnx_nodes(
             current = step_out
         if not pairs:
             nodes.append(oh.make_node("Identity", [input_names[col]], [out_name]))
+    return nodes, initializers
 
 
 # ── SentinelToNull ────────────────────────────────────────────────────────────

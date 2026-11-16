@@ -232,14 +232,3 @@ class FunctionTransformer(_BaseTransformer):
             Transformed DataFrame.
         """
         return X.with_columns(self._expressions())
-
-    def get_feature_names_out(self) -> list[str]:
-        """Return the column names of the transformed DataFrame.
-
-        Returns
-        -------
-        list[str]
-            Output column names, as recorded by ``fit``.
-        """
-        self.check_is_fitted()
-        return list(self._feature_names_out)

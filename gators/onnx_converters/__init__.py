@@ -6,6 +6,7 @@ try:
     from . import (
         _clipper_converters,  # noqa: F401
         _data_cleaning_converters,  # noqa: F401
+        _decomposition_converters,  # noqa: F401
         _discretizer_converters,  # noqa: F401
         _encoder_converters,  # noqa: F401
         _feature_generation_converters,  # noqa: F401
