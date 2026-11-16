@@ -193,3 +193,23 @@ def test_quantile_transformer_single_row():
     t = QuantileTransformer().fit(pl.DataFrame({"A": [2.0]}))
     X = pl.DataFrame({"A": [1.0, 2.0, 3.0]})
     assert_onnx_close(run_onnx(to_onnx_graph(t), X), t.transform(X), atol=1e-9)
+
+
+# ── Normalizer ────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("norm", ["l1", "l2", "max"])
+def test_normalizer(norm):
+    from gators.scalers import Normalizer
+
+    X = pl.DataFrame({"A": [3.0, -1.0, 0.0, 2.0], "B": [4.0, 1.0, 0.0, -7.0], "C": [1.0, 2.0, 3.0, 4.0]})
+    _compare(Normalizer(norm=norm, subset=["A", "B"]), X)
+    _compare(Normalizer(norm=norm, inplace=False), X)
+
+
+def test_normalizer_float32_and_int():
+    from gators.scalers import Normalizer
+
+    X32 = pl.DataFrame({"A": [3.0, 1.0], "B": [4.0, 2.0]}).cast(pl.Float32)
+    _compare(Normalizer(), X32, float_datatype="float32")
+    _compare(Normalizer(norm="l1"), pl.DataFrame({"A": [3, 1], "B": [4, 2]}), atol=1e-9)

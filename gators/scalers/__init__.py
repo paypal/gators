@@ -5,6 +5,7 @@ from .box_cox import BoxCox
 from .log1p_scaler import Log1pScaler
 from .max_abs_scaler import MaxAbsScaler
 from .minmax_scaler import MinmaxScaler
+from .normalizer import Normalizer
 from .power_scaler import PowerScaler
 from .quantile_transformer import QuantileTransformer
 from .robust_scaler import RobustScaler
@@ -18,6 +19,7 @@ __all__ = [
     "Log1pScaler",
     "MaxAbsScaler",
     "MinmaxScaler",
+    "Normalizer",
     "PowerScaler",
     "QuantileTransformer",
     "RobustScaler",

@@ -12,6 +12,7 @@ Feature Scalers
 * :class:`~gators.scalers.quantile_transformer.QuantileTransformer` - Quantile mapping to a uniform or normal distribution
 * :class:`~gators.scalers.robust_scaler.RobustScaler` - Robust scaling using median and IQR
 * :class:`~gators.scalers.minmax_scaler.MinmaxScaler` - Min-max normalization to a given range
+* :class:`~gators.scalers.normalizer.Normalizer` - Row-wise scaling to unit norm (l1, l2 or max)
 * :class:`~gators.scalers.power_scaler.PowerScaler` - Power transformation
 * :class:`~gators.scalers.standard_scaler.StandardScaler` - Z-score standardization
 * :class:`~gators.scalers.yeo_johnson.YeoJohnson` - Yeo-Johnson power transformation, with given or estimated lambdas

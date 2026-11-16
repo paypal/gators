@@ -12,6 +12,7 @@ RobustScaler           : (X - median) * scale
 Log1pScaler            : log1p(X)  —  base e, 2, or 10
 ArcSinhScaler          : Asinh(X)
 ArcSinSquareRootScaler : Asin(Sqrt(X))
+Normalizer             : X / row norm (l1, l2 or max)
 PowerScaler            : Pow(X, power)
 BoxCox                 : (X^λ - 1) / λ  (or Log(X) when λ=0)
 QuantileTransformer    : interpolation over the stored quantiles (+ normal ppf, Acklam approximation)
@@ -28,6 +29,7 @@ from ..scalers.box_cox import BoxCox
 from ..scalers.log1p_scaler import Log1pScaler
 from ..scalers.max_abs_scaler import MaxAbsScaler
 from ..scalers.minmax_scaler import MinmaxScaler
+from ..scalers.normalizer import Normalizer
 from ..scalers.power_scaler import PowerScaler
 from ..scalers.quantile_transformer import BOUNDS_THRESHOLD, QuantileTransformer
 from ..scalers.robust_scaler import RobustScaler
@@ -603,3 +605,45 @@ def _quantile_transformer_to_onnx_nodes(
         nodes += g.nodes
         initializers += g.initializers
     return nodes, initializers
+
+
+# ── Normalizer ────────────────────────────────────────────────────────────────
+
+@to_onnx_nodes.register(Normalizer)
+def _normalizer_to_onnx_nodes(
+    transformer: Normalizer,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "coerce",
+) -> tuple[list, list]:
+    """X / norm(row) with norm = Sum(|x|), Sqrt(Sum(x*x)) or Max(|x|); zero norm -> 1.
+
+    NaN (how nulls reach ONNX) counts as 0 in the norm and stays NaN in the output.
+    Integer inputs are cast to double.
+    """
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
+    cols = [c for c in (transformer._subset or []) if c in input_names]
+    if not cols:
+        return nodes, []
+    types = {get_input_onnx_type(transformer, c) for c in cols}
+    float_type = types.pop() if len(types) == 1 and types <= {TensorProto.FLOAT, TensorProto.DOUBLE} else TensorProto.DOUBLE
+    g = _GraphBuilder(f"{input_names[cols[0]]}__Normalizer", float_type)
+    zero, one = g.const([0.0]), g.const([1.0])
+    xs, terms = {}, []
+    for col in cols:
+        x = input_names[col]
+        if get_input_onnx_type(transformer, col) != float_type:
+            x = g.op("Cast", x, to=float_type)
+        xs[col] = x
+        clean = g.op("Where", g.op("IsNaN", x), zero, x)
+        terms.append(g.op("Mul", clean, clean) if transformer.norm == "l2" else g.op("Abs", clean))
+    if transformer.norm == "max":
+        norm = g.op("Max", *terms)
+    else:
+        norm = g.op("Sum", *terms)
+        if transformer.norm == "l2":
+            norm = g.op("Sqrt", norm)
+    norm = g.op("Where", g.op("Equal", norm, zero), one, norm)
+    for col in cols:
+        g.op("Div", xs[col], norm, out=col_out_name(transformer, col, output_names))
+    return nodes + g.nodes, g.initializers
