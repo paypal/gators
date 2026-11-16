@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import re
-from typing import Any
+from typing import Any, Literal
 
 import polars as pl
 from pydantic import PositiveFloat, PositiveInt, PrivateAttr
@@ -53,6 +53,17 @@ class OneHotEncoder(_BaseTransformer):
         Data type of the indicator columns: "float64", "float32", "int8", "int16",
         "int32", "int64", "uint8", "uint16", "uint32", "uint64" or "boolean".
         ``"uint8"`` or ``"boolean"`` cut memory on wide frames.
+    drop : {"first", "if_binary"}, dict[str, str] or None, default=None
+        Category whose indicator column is left out, so a row of that category is
+        all zeros. ``"first"`` drops the first category of every column (the most
+        frequent one when learned, the first listed when given in
+        ``column_categories``), ``"if_binary"`` does the same only for columns with
+        exactly two categories, and a dict maps a column to the category to drop.
+        Use it to avoid collinear indicators in linear models.
+    max_categories : PositiveInt or None, default=None
+        Keep at most this many categories per column, the most frequent ones (ties
+        broken by category). Other categories are encoded as unknown. Applies after
+        ``min_count`` and only to learned categories, not to ``column_categories``.
 
     Examples
     --------
@@ -131,10 +142,14 @@ class OneHotEncoder(_BaseTransformer):
     handle_missing: HandleMissing = "category"
     missing_value: float | None = None
     dtype: OutputDType = "float64"
+    drop: Literal["first", "if_binary"] | dict[str, str] | None = None
+    max_categories: PositiveInt | None = None
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
     # Categories used by transform: a copy of ``column_categories`` when given, otherwise
     # learned by fit. Kept apart from the parameter so a refit learns them again.
     _column_categories: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+    # Category left without an indicator column, per column (``drop``).
+    _dropped_categories: dict[str, str] = PrivateAttr(default_factory=dict)
 
     _CAT_DTYPES = {pl.String, pl.Categorical, pl.Enum}
 
@@ -143,6 +158,39 @@ class OneHotEncoder(_BaseTransformer):
         """Categories encoded for each column, as given or learned by ``fit``."""
         self.check_is_fitted()
         return {col: list(cats) for col, cats in self._column_categories.items()}
+
+    @property
+    def dropped_categories_(self) -> dict[str, str]:
+        """Category without an indicator column for each column that has one (``drop``)."""
+        self.check_is_fitted()
+        return dict(self._dropped_categories)
+
+    def _set_column_mapping(self) -> None:
+        """Resolve ``drop`` and name the indicator column of every kept category."""
+        self._dropped_categories = {}
+        if isinstance(self.drop, dict):
+            for col, cat in self.drop.items():
+                if cat not in self._column_categories.get(col, []):
+                    raise ValueError(
+                        f"drop: category {cat!r} is not among the categories of column {col!r}."
+                    )
+            self._dropped_categories = dict(self.drop)
+        elif self.drop is not None:
+            self._dropped_categories = {
+                col: cats[0]
+                for col, cats in self._column_categories.items()
+                if cats and (self.drop == "first" or len(cats) == 2)
+            }
+        self._column_mapping = {
+            col: [_norm_col.sub("__", f"{col}__{cat}") for cat in self._indicator_categories(col)]
+            for col in self._column_categories
+        }
+        self._set_output_dtypes()
+
+    def _indicator_categories(self, col: str) -> list[str]:
+        """Return the categories of ``col`` that have an indicator column, in order."""
+        dropped = self._dropped_categories.get(col)
+        return [cat for cat in self._column_categories[col] if cat != dropped]
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "OneHotEncoder":
         """Fit the transformer by identifying categories for one-hot encoding.
@@ -166,11 +214,7 @@ class OneHotEncoder(_BaseTransformer):
             # dict preserves insertion order; a set here would make column order (and
             # therefore output column order) nondeterministic across runs.
             self._subset = list(self._column_categories.keys())
-            self._column_mapping = {
-                col: [_norm_col.sub("__", f"{col}__{cat}") for cat in cats]
-                for col, cats in self._column_categories.items()
-            }
-            self._set_output_dtypes()
+            self._set_column_mapping()
             return self
 
         if not self._subset:
@@ -191,13 +235,13 @@ class OneHotEncoder(_BaseTransformer):
             valid_categories = counts.filter(pl.col("count") >= threshold)
             if not missing_as_category:
                 valid_categories = valid_categories.filter(pl.col(col).is_not_null())
+            if self.max_categories is not None:
+                valid_categories = valid_categories.sort(
+                    ["count", col], descending=[True, False], nulls_last=True
+                ).head(self.max_categories)
             self._column_categories[col] = valid_categories[col].to_list()
 
-        self._column_mapping = {
-            col: [_norm_col.sub("__", f"{col}__{cat}") for cat in cats]
-            for col, cats in self._column_categories.items()
-        }
-        self._set_output_dtypes()
+        self._set_column_mapping()
         return self
 
     def _set_output_dtypes(self) -> None:

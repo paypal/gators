@@ -519,6 +519,20 @@ def test_encoder_dtype_parity(dtype):
         assert_onnx_close(run_onnx(model, X), expected.drop("cat", strict=False))
 
 
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"drop": "first"},
+        {"drop": "if_binary", "max_categories": 2},
+        {"drop": {"cat": "bar"}, "unknown_value": -1.0, "handle_missing": "null"},
+        {"max_categories": 1, "dtype": "uint8"},
+    ],
+)
+def test_ohe_drop_max_categories_parity(params):
+    enc = OneHotEncoder(**params).fit(B2_TRAIN)
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), B2_TEST), enc.transform(B2_TEST))
+
+
 def test_woe_encoder_default_used_for_unknown(target):
     X = pl.DataFrame({"cat": ["foo", "bar", "foo", "baz", "bar"]})
     enc = WOEEncoder(subset=["cat"], default=-3.0).fit(X, target)

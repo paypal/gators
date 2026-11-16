@@ -286,14 +286,16 @@ def _ohe_to_onnx_nodes(
             continue
         in_name = input_names[col]
         ohe_cols = transformer._column_mapping.get(col, [])
+        kept = transformer._indicator_categories(col)
         # Null strings are fed to ONNX as "": they belong to the MISSING__ category.
         aliases = {c: [c, ""] if missing_as_category and c == _MISSING else [c] for c in cats}
-        for cat, ohe_col in zip(cats, ohe_cols, strict=False):
+        for cat, ohe_col in zip(kept, ohe_cols, strict=True):
             out_name, cast_nodes = _float_then_cast(
                 output_names.get(ohe_col, ohe_col), transformer.dtype
             )
             # Default path: only this category is listed and everything else is 0.0.
-            # Otherwise every known category is listed so the default only hits unknowns.
+            # Otherwise every known category (dropped ones included) is listed so the
+            # default only hits unknowns.
             listed = cats if override_unknown else [cat]
             values = {key: 1.0 if c == cat else 0.0 for c in listed for key in aliases[c]}
             if override_missing:
