@@ -483,3 +483,29 @@ def test_groupby_imputer_float32():
     t.fit(X)
     out = run_onnx(to_onnx_graph(t), X)
     assert not np.isnan(float(out["val"][1]))
+
+
+# ── F5: Categorical / Enum StringImputer, temporal NumericImputer ─────────────
+
+@pytest.mark.parametrize("inplace", [True, False])
+def test_string_imputer_categorical_and_enum(inplace):
+    X = pl.DataFrame({
+        "cat": pl.Series(["z", None, "a", "z"], dtype=pl.Categorical),
+        "enum": pl.Series(["x", None, "y", "y"], dtype=pl.Enum(["x", "y"])),
+    })
+    imputer = StringImputer(strategy="most_frequent", inplace=inplace).fit(X)
+    # ONNX takes these columns as strings with null fed as "" (an Enum cannot hold "").
+    out = run_onnx(to_onnx_graph(imputer), X.cast(pl.String))
+    expected = imputer.transform(X)
+    for col in expected.columns:
+        assert list(out[col]) == expected[col].cast(pl.String).to_list()
+
+
+def test_numeric_imputer_date_column_passes_through():
+    import datetime as dt
+
+    X = pl.DataFrame({"A": [1.0, None, 3.0], "D": [dt.date(2020, 1, 1), None, dt.date(2020, 1, 3)]})
+    imputer = NumericImputer(strategy="median", subset=["A", "D"], inplace=False).fit(X)
+    out = run_onnx(to_onnx_graph(imputer), X)
+    assert list(out["A__impute_median"]) == [1.0, 2.0, 3.0]
+    assert "D__impute_median" in out

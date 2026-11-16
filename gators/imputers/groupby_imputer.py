@@ -112,8 +112,8 @@ class GroupByImputer(_BaseTransformer):
             # Auto-detect numeric columns
             self._subset = [
                 col
-                for col, dtype in zip(X.columns, X.dtypes, strict=False)
-                if dtype not in [pl.String, pl.Boolean] and col != self.group_by_column
+                for col, dtype in X.schema.items()
+                if dtype.is_numeric() and col != self.group_by_column
             ]
 
         if not self.inplace:

@@ -710,4 +710,97 @@ def _replace_to_onnx_nodes(
             current = step_out
         if not pairs:
             nodes.append(oh.make_node("Identity", [input_names[col]], [out_name]))
+
+
+# ── SentinelToNull ────────────────────────────────────────────────────────────
+# Float columns : Where(Or(Equal(x, s1), Equal(x, s2), ...), NaN, x)
+# String columns: Where(LabelEncoder(x, keys=sentinels) == 1, "", x)
+#                 (Polars null strings are "" at the ONNX boundary.)
+# Integer columns with sentinels have no null representation in ONNX: raise, or
+# pass through with errors='coerce'. NaN sentinels need no node (NaN is the null).
+
+from ..data_cleaning.sentinel_to_null import SentinelToNull  # noqa: E402
+
+
+@get_input_onnx_type.register(SentinelToNull)
+def _sentinel_to_null_input_type(transformer: SentinelToNull, col: str) -> int:
+    if col in transformer._string_columns:
+        return TensorProto.STRING
+    return get_input_onnx_type.dispatch(object)(transformer, col)
+
+
+@get_output_onnx_type.register(SentinelToNull)
+def _sentinel_to_null_output_type(transformer: SentinelToNull, col: str) -> int:
+    if col in transformer._string_columns:
+        return TensorProto.STRING
+    return get_output_onnx_type.dispatch(object)(transformer, col)
+
+
+@to_onnx_nodes.register(SentinelToNull)
+def _sentinel_to_null_to_onnx_nodes(
+    transformer: SentinelToNull,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "raise",
+) -> tuple[list, list]:
+    """Replace sentinel values with NaN (float columns) or "" (string columns)."""
+    nodes: list[onnx.NodeProto] = []
+    initializers: list[onnx.TensorProto] = []
+
+    for col, in_name in input_names.items():
+        if col not in output_names:  # pragma: no cover
+            continue
+        out_name = output_names[col]
+        sentinels = transformer._sentinels.get(col)
+        onnx_type = get_input_onnx_type(transformer, col)
+        if not sentinels:
+            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[out_name]))
+            continue
+
+        prefix = f"{in_name}__SentinelToNull"
+        if onnx_type == TensorProto.STRING:
+            fill_init = f"{prefix}__fill"
+            mask_i64 = f"{prefix}__mask_i64"
+            mask_bool = f"{prefix}__mask_bool"
+            # make_tensor's stub types vals as int|float; STRING tensors take bytes at runtime.
+            initializers.append(oh.make_tensor(fill_init, TensorProto.STRING, [1], [b""]))  # type: ignore[list-item]
+            nodes += [
+                oh.make_node(
+                    "LabelEncoder", domain="ai.onnx.ml",
+                    inputs=[in_name], outputs=[mask_i64],
+                    keys_strings=[str(s) for s in sentinels],
+                    values_int64s=[1] * len(sentinels), default_int64=0,
+                ),
+                oh.make_node("Cast", inputs=[mask_i64], outputs=[mask_bool], to=TensorProto.BOOL),
+                oh.make_node("Where", inputs=[mask_bool, fill_init, in_name], outputs=[out_name]),
+            ]
+        elif onnx_type in (TensorProto.FLOAT, TensorProto.DOUBLE):
+            np_dtype = _onnx_type_to_numpy(onnx_type)
+            nan_init = f"{prefix}__nan"
+            initializers.append(onnx.numpy_helper.from_array(np.array([np.nan], dtype=np_dtype), name=nan_init))
+            mask = ""
+            for i, value in enumerate(sentinels):
+                value_init = f"{prefix}__value{i}"
+                eq_out = f"{prefix}__eq{i}"
+                initializers.append(
+                    onnx.numpy_helper.from_array(np.array([value], dtype=np_dtype), name=value_init)
+                )
+                nodes.append(oh.make_node("Equal", inputs=[in_name, value_init], outputs=[eq_out]))
+                if mask:
+                    or_out = f"{prefix}__or{i}"
+                    nodes.append(oh.make_node("Or", inputs=[mask, eq_out], outputs=[or_out]))
+                    mask = or_out
+                else:
+                    mask = eq_out
+            nodes.append(oh.make_node("Where", inputs=[mask, nan_init, in_name], outputs=[out_name]))
+        else:
+            if errors == "raise":
+                raise OnnxNotSupportedError(
+                    f"SentinelToNull: column '{col}' is not a float or string column, so it "
+                    f"has no null representation in ONNX and its sentinels cannot be "
+                    f"converted. Cast it to a float dtype before SentinelToNull, or use "
+                    f"errors='coerce' to pass it through unchanged."
+                )
+            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[out_name]))
+
     return nodes, initializers

@@ -20,6 +20,7 @@ KNNImputer       : requires nearest-neighbour search over training data.
 """
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from ..imputers.boolean_imputer import BooleanImputer
@@ -57,7 +58,7 @@ def _make_init(name: str, value: float, onnx_type: int) -> onnx.TensorProto:
 
 
 # Strategies that compute fill values from the batch at transform time — not storable as ONNX initializers.
-_IMPUTER_UNFIXED_STRATEGIES = frozenset({"forward", "backward"})
+_IMPUTER_UNFIXED_STRATEGIES = frozenset({"forward", "backward", "interpolate"})
 
 
 def _imputer_output_cols(transformer: Any, input_columns: list[str]) -> list[str]:
@@ -86,7 +87,7 @@ def _numeric_imputer_to_onnx_nodes(
 ) -> tuple[list, list]:
     """Supported strategies: 'constant', 'median', 'most_frequent', 'mean', 'min', 'max', 'zero', 'one'.
 
-    Unsupported strategies ('forward', 'backward') depend on batch ordering and cannot be
+    Unsupported strategies ('forward', 'backward', 'interpolate') depend on batch ordering and cannot be
     frozen into a static ONNX graph.  errors='coerce' emits Identity nodes; errors='raise'
     raises.  Missing values replaced via: Where(IsNaN(input), fill_constant, input).
     """
@@ -119,11 +120,13 @@ def _numeric_imputer_to_onnx_nodes(
     elif transformer.strategy == "one":
         col_fills = {col: 1.0 for col in subset if col in input_names}
     else:
-        # constant / median / most_frequent: use _statistics (authoritative fitted values)
+        # constant / median / most_frequent: use _statistics (authoritative fitted values).
+        # Temporal statistics (dates, datetimes) are not numbers: those columns are INT64
+        # in ONNX and pass through unchanged below, like integer columns.
         col_fills = {
-            col: float(transformer._statistics[col])
-            for col in transformer._statistics
-            if col in input_names
+            col: float(stat)
+            for col, stat in transformer._statistics.items()
+            if col in input_names and isinstance(stat, (int, float, Decimal))
         }
 
     for col, fill_val in col_fills.items():
@@ -149,10 +152,21 @@ def _numeric_imputer_to_onnx_nodes(
         nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[isnan_out]))
         nodes.append(oh.make_node("Where", inputs=[isnan_out, fill_init, in_name], outputs=[out_name]))
 
-    # Subset columns with no fitted statistic (e.g. all-null column) pass through unchanged
+    # Subset columns with no numeric statistic (temporal columns) pass through unchanged
     for col in subset:
-        if col not in col_fills and col in input_names and col in output_names:
-            nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))  # pragma: no cover
+        if col in col_fills or col not in input_names:
+            continue
+        in_name = input_names[col]
+        if transformer.inplace or col not in transformer._column_mapping:
+            if col in output_names:
+                nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+            continue
+        actual_out = transformer._column_mapping[col][0]
+        if not transformer.drop_columns and col in output_names:
+            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+        nodes.append(
+            oh.make_node("Identity", inputs=[in_name], outputs=[output_names.get(actual_out, actual_out)])
+        )
 
     return nodes, initializers
 
@@ -400,6 +414,11 @@ def _string_imputer_input_type(transformer: StringImputer, col: str) -> int:
 
 @get_output_onnx_type.register(StringImputer)
 def _string_imputer_output_type(transformer: StringImputer, col: str) -> int:
+    # Imputed columns are strings in ONNX even when the Polars dtype is Categorical or Enum.
+    imputed = set(transformer._subset or [])
+    imputed.update(name for names in transformer._column_mapping.values() for name in names)
+    if col in imputed:
+        return TensorProto.STRING
     declared = resolve_declared_output_dtype(transformer, col)
     if declared is not None:
         return declared

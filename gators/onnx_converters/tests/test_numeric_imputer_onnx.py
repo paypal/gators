@@ -239,3 +239,27 @@ def test_numeric_imputer_int_column_in_subset_is_noop():
     onnx_out = run_onnx(model, X)
     np.testing.assert_array_equal(onnx_out["A"].astype(np.int64), X["A"].to_numpy(allow_copy=True))
 
+
+
+# ── strategy: gaussian_tail / iqr_tail (F3) ───────────────────────────────────
+
+@pytest.mark.parametrize("strategy", ["gaussian_tail", "iqr_tail"])
+@pytest.mark.parametrize("tail", ["right", "left"])
+@pytest.mark.parametrize("inplace", [True, False])
+def test_numeric_imputer_tail(df, strategy, tail, inplace):
+    imputer = NumericImputer(strategy=strategy, tail=tail, inplace=inplace)
+    imputer.fit(df)
+    model = to_onnx_graph(imputer)
+
+    onnx_out = run_onnx(model, df)
+    expected = imputer.transform(df)
+
+    assert_onnx_close(onnx_out, expected)
+
+
+# ── strategy: interpolate (F6) — depends on other rows, not exportable ────────
+
+def test_numeric_imputer_interpolate_raises(df):
+    imputer = NumericImputer(strategy="interpolate").fit(df)
+    with pytest.raises(OnnxNotSupportedError):
+        to_onnx_graph(imputer)

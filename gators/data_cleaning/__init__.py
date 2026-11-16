@@ -14,6 +14,7 @@ from .replace import Replace
 from .round_digits import RoundDigits
 from .round_significant_digits import RoundSignificantDigits
 from .select_columns import SelectColumns
+from .sentinel_to_null import SentinelToNull
 from .variance_filter import VarianceFilter
 
 __all__ = [
@@ -33,4 +34,5 @@ __all__ = [
     "RoundSignificantDigits",
     "RoundDigits",
     "SelectColumns",
+    "SentinelToNull",
 ]

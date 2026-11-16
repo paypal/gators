@@ -127,3 +127,44 @@ def test_transform_inplace_true():
     assert result["B"].null_count() == 0
     assert result["A"][1] == "__NULL__"
     assert result["B"][2] == "__NULL__"
+
+
+# ── F5: Categorical and Enum columns ──────────────────────────────────────────
+
+@pytest.fixture
+def cat_X():
+    return pl.DataFrame({
+        "s": ["a", None, "b", "b"],
+        "cat": pl.Series(["z", None, "a", "z"], dtype=pl.Categorical),
+        "enum": pl.Series(["x", None, "y", "y"], dtype=pl.Enum(["x", "y"])),
+        "num": [1.0, None, 2.0, 3.0],
+    })
+
+
+def test_auto_detect_categorical_and_enum(cat_X):
+    imputer = StringImputer(strategy="most_frequent").fit(cat_X)
+    assert imputer.subset_ == ["s", "cat", "enum"]
+    result = imputer.transform(cat_X)
+    assert result["s"].to_list() == ["a", "b", "b", "b"]
+    assert result["cat"].to_list() == ["z", "z", "a", "z"]
+    assert result["enum"].to_list() == ["x", "y", "y", "y"]
+    assert result.schema == cat_X.schema
+    assert result["num"].null_count() == 1
+
+
+def test_most_frequent_tie_on_categorical_is_alphabetical():
+    X = pl.DataFrame({"cat": pl.Series(["z", "a", None], dtype=pl.Categorical)})
+    assert StringImputer(strategy="most_frequent").fit(X)._statistics == {"cat": "a"}
+
+
+def test_constant_on_categorical_keeps_dtype(cat_X):
+    result = StringImputer(strategy="constant", subset=["cat"]).fit_transform(cat_X)
+    assert result["cat"].to_list() == ["z", "__NULL__", "a", "z"]
+    assert result.schema["cat"] == pl.Categorical
+
+
+def test_constant_on_enum_requires_a_category(cat_X):
+    with pytest.raises(ValueError, match="Enum"):
+        StringImputer(strategy="constant").fit(cat_X)
+    result = StringImputer(strategy="constant", value="x", subset=["enum"]).fit_transform(cat_X)
+    assert result["enum"].to_list() == ["x", "x", "y", "y"]
