@@ -146,6 +146,10 @@ class WOEEncoder(_BaseEncoder):
     min_count: PositiveInt | PositiveFloat = 1
     drop_columns: bool = True
 
+    def _default_fill_value(self) -> float:
+        """Encode unknown categories as ``default`` unless ``unknown_value`` is set."""
+        return self.default
+
     def fit(self, X: pl.DataFrame, y: pl.Series) -> "WOEEncoder":
         """Fit the transformer by computing Weight of Evidence values for each category.
 
@@ -202,5 +206,5 @@ class WOEEncoder(_BaseEncoder):
             if self.inplace
             else [name for names in self._column_mapping.values() for name in names]
         )
-        self._output_dtypes = dict.fromkeys(targeted, pl.Float64)
+        self._declare_output_dtypes(targeted)
         return self

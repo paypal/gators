@@ -2,6 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
+from ..encoders._base_encoder import OUTPUT_DTYPES, OutputDType
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
@@ -14,6 +15,9 @@ class IsNull(_BaseTransformer):
     subset : list[str], polars selector or None, default=None
         List of column names to check for null values.
         If None, all columns in the DataFrame are used.
+    dtype : str, default="float64"
+        Data type of the indicator columns: "float64", "float32", "int8", "int16",
+        "int32", "int64", "uint8", "uint16", "uint32", "uint64" or "boolean".
 
     Examples
     --------
@@ -25,9 +29,9 @@ class IsNull(_BaseTransformer):
     ...         'C': [1, 2, 1, 2]}
     >>> X = pl.DataFrame(X)
 
-    >>> transformer = IsNull(subset=['A', 'B'])
+    >>> transformer = IsNull(subset=['A', 'B'], dtype='boolean')
     >>> transformer.fit(X)
-    IsNull(subset=['A', 'B'])
+    IsNull(subset=['A', 'B'], dtype='boolean')
     >>> result = transformer.transform(X)
     >>> result
     shape: (4, 5)
@@ -43,6 +47,7 @@ class IsNull(_BaseTransformer):
     """
 
     subset: ColumnSelection | None = None
+    dtype: OutputDType = "float64"
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "IsNull":
@@ -65,7 +70,7 @@ class IsNull(_BaseTransformer):
 
         self._column_mapping = {col: [f"{col}__is_null"] for col in self._subset}
         self._output_dtypes = {
-            new: pl.Float64 for names in self._column_mapping.values() for new in names
+            new: OUTPUT_DTYPES[self.dtype] for names in self._column_mapping.values() for new in names
         }
         return self
 
@@ -84,8 +89,9 @@ class IsNull(_BaseTransformer):
         """
         if self._subset is None:
             return X  # pragma: no cover
+        dtype = OUTPUT_DTYPES[self.dtype]
         new_columns = [
-            pl.col(col).is_null().cast(pl.Float64).alias(self._column_mapping[col][0])
+            pl.col(col).is_null().cast(dtype).alias(self._column_mapping[col][0])
             for col in self._subset
         ]
         return X.with_columns(new_columns)

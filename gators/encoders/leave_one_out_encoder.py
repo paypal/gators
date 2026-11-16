@@ -89,6 +89,10 @@ class LeaveOneOutEncoder(_BaseEncoder):
     smoothing: float = Field(default=0.0, ge=0.0)
     global_mean_: float = 0.0
 
+    def _default_fill_value(self) -> float:
+        """Encode unknown categories as the target mean unless ``unknown_value`` is set."""
+        return self.global_mean_
+
     def fit(self, X: pl.DataFrame, y: pl.Series) -> "LeaveOneOutEncoder":
         """Fit the transformer by computing leave-one-out target statistics.
 
@@ -203,7 +207,7 @@ class LeaveOneOutEncoder(_BaseEncoder):
             if self.inplace
             else [name for names in self._column_mapping.values() for name in names]
         )
-        self._output_dtypes = dict.fromkeys(targeted, pl.Float64)
+        self._declare_output_dtypes(targeted)
 
         return self
 
@@ -220,13 +224,9 @@ class LeaveOneOutEncoder(_BaseEncoder):
         pl.DataFrame
             Transformed DataFrame with leave-one-out encoded columns.
         """
-        # Use global mean as default for unseen categories
-        default_value = self.global_mean_
-
+        self._validate(X, self.mapping_)
         expressions = [
-            pl.col(col)
-            .replace_strict(mapping, default=default_value, return_dtype=pl.Float64)
-            .alias(self._column_mapping[col][0])
+            self._encode_expr(col, mapping).alias(self._column_mapping[col][0])
             for col, mapping in self.mapping_.items()
         ]
 
