@@ -460,3 +460,42 @@ def test_hash_encoder_in_pipeline(df_str):
     out = run_onnx(pipeline_to_onnx(pipe), df_str)
     exp = pipe.transform(df_str)
     assert_onnx_close({"cat": out["cat"]}, exp.select(["cat"]), atol=1e-5)
+
+
+# ── handle_unknown / handle_missing (ROADMAP B2) ─────────────────────────────
+
+B2_TRAIN = pl.DataFrame({"cat": ["foo", "bar", "foo", None, "baz"]})
+B2_TEST = pl.DataFrame({"cat": ["foo", "UNSEEN", None, "bar"]})
+B2_PARAMS = [
+    {"unknown_value": -1.0},
+    {"handle_unknown": "null"},
+    {"handle_missing": "value", "missing_value": -2.0},
+    {"handle_missing": "null", "unknown_value": 7.0},
+    {"handle_missing": "category"},
+]
+
+
+@pytest.mark.parametrize("params", B2_PARAMS)
+def test_ordinal_encoder_unknown_missing_parity(params):
+    enc = OrdinalEncoder(**params).fit(B2_TRAIN)
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), B2_TEST), enc.transform(B2_TEST))
+
+
+@pytest.mark.parametrize("params", B2_PARAMS)
+def test_ohe_unknown_missing_parity(params):
+    enc = OneHotEncoder(**params).fit(B2_TRAIN)
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), B2_TEST), enc.transform(B2_TEST))
+
+
+def test_binary_encoder_unknown_missing_parity():
+    from gators.encoders import BinaryEncoder
+
+    enc = BinaryEncoder(unknown_value=-1.0, handle_missing="null").fit(B2_TRAIN)
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), B2_TEST), enc.transform(B2_TEST))
+
+
+def test_woe_encoder_default_used_for_unknown(target):
+    X = pl.DataFrame({"cat": ["foo", "bar", "foo", "baz", "bar"]})
+    enc = WOEEncoder(subset=["cat"], default=-3.0).fit(X, target)
+    X_new = pl.DataFrame({"cat": ["foo", "UNSEEN"]})
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), X_new), enc.transform(X_new))

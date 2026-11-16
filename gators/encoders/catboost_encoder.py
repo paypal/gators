@@ -65,6 +65,10 @@ class CatBoostEncoder(_BaseEncoder):
     smoothing: PositiveFloat = Field(default=1.0)
     global_mean_: float = 0.0
 
+    def _default_fill_value(self) -> float:
+        """Encode unknown categories as the target mean unless ``unknown_value`` is set."""
+        return self.global_mean_
+
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "CatBoostEncoder":
         """Fit the transformer by computing CatBoost ordered target statistics.
 
@@ -184,13 +188,9 @@ class CatBoostEncoder(_BaseEncoder):
         pl.DataFrame
             Transformed DataFrame with CatBoost encoded columns.
         """
-        # Use global mean as default for unseen categories
-        default_value = self.global_mean_
-
+        self._validate(X, self.mapping_)
         expressions = [
-            pl.col(col)
-            .replace_strict(mapping, default=default_value, return_dtype=pl.Float64)
-            .alias(self._column_mapping[col][0])
+            self._encode_expr(col, mapping).alias(self._column_mapping[col][0])
             for col, mapping in self.mapping_.items()
         ]
 

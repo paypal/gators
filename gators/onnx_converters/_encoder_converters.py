@@ -7,6 +7,8 @@ Supported
 ---------
 _BaseEncoder subclasses (OrdinalEncoder, TargetEncoder, WOEEncoder, CountEncoder, …):
     ai.onnx.ml.LabelEncoder — string→float or float→float (boolean) lookup from mapping_.
+    handle_unknown/handle_missing set the default and the "" (null) key; "error" cannot
+    raise in ONNX and exports as the "value" encoding, "null" exports as NaN.
 OneHotEncoder:
     One ai.onnx.ml.LabelEncoder node per category: cat→1.0, others→0.0.
 BinaryEncoder:
@@ -25,7 +27,7 @@ import polars as pl
 from ..encoders._base_encoder import _BaseEncoder
 from ..encoders.binary_encoder import BinaryEncoder
 from ..encoders.hash_encoder import HashEncoder
-from ..encoders.onehot_encoder import OneHotEncoder
+from ..encoders.onehot_encoder import _MISSING, OneHotEncoder
 from ..encoders.rare_category_encoder import RareCategoryEncoder
 from ._converters import (
     get_input_onnx_type,
@@ -46,6 +48,11 @@ except ImportError as exc:  # pragma: no cover
     ) from exc
 
 
+def _nan_if_none(value: float | None) -> float:
+    """Return ``value`` as a float, with ``None`` (a Polars null) as NaN."""
+    return float("nan") if value is None else float(value)
+
+
 # ── _BaseEncoder: input/output type hooks ─────────────────────────────────────
 
 @get_output_columns.register(_BaseEncoder)
@@ -62,7 +69,7 @@ def _encoder_output_columns(transformer: _BaseEncoder, input_columns: list[str])
 def _encoder_input_onnx_type(transformer: _BaseEncoder, col: str) -> int:
     if col not in transformer.mapping_:
         return TensorProto.FLOAT
-    first_key = next(iter(transformer.mapping_[col]), None)
+    first_key = next((k for k in transformer.mapping_[col] if k is not None), None)
     if isinstance(first_key, str):
         # 'true'/'false' keys from a Boolean Polars column → FLOAT (0.0/1.0 in ONNX).
         # But if _input_dtypes says the column is actually String, keep STRING.
@@ -133,16 +140,18 @@ def _base_encoder_to_onnx_nodes(
     Boolean-keyed columns use keys_floats (False=0.0, True=1.0).
     Numeric-keyed columns (float/int, non-bool) use keys_floats with actual values.
     String-keyed columns use keys_strings.
-    Unknown categories → 0.0 (matching replace_strict default=0.0).
+    Unknown categories get the ``handle_unknown`` encoding (NaN for "null"); for
+    string keys a null (fed as "") gets the ``handle_missing`` encoding.
     """
     nodes: list[onnx.NodeProto] = []
     targeted = set(transformer.mapping_)
+    default = _nan_if_none(transformer._unknown_fill())
 
     for col, in_name in input_names.items():
         if col not in targeted and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for col, mapping in transformer.mapping_.items():
+    for col, learned in transformer.mapping_.items():
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -155,7 +164,8 @@ def _base_encoder_to_onnx_nodes(
             if not transformer.drop_columns and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
         out_name = output_names.get(actual_out, actual_out)
-        first_key = next(iter(mapping), None)
+        mapping = transformer._effective_mapping(learned)
+        first_key = next((k for k in mapping if k is not None), None)
         col_dtype = (transformer._input_dtypes or {}).get(col)
         # is_bool_str: keys 'true'/'false' from a Boolean column → FLOAT input; not for String columns
         is_bool_str = isinstance(first_key, str) and first_key.lower() in ('true', 'false') and col_dtype != pl.String
@@ -167,14 +177,14 @@ def _base_encoder_to_onnx_nodes(
                     outputs=[out_name],
                     domain="ai.onnx.ml",
                     keys_floats=[0.0, 1.0],
-                    values_floats=[float(mapping.get(False, 0.0)), float(mapping.get(True, 0.0))],
-                    default_float=0.0,
+                    values_floats=[_nan_if_none(mapping.get(False, default)), _nan_if_none(mapping.get(True, default))],
+                    default_float=default,
                 )
             )
         elif is_bool_str:
             # Boolean Polars column encoded as 'false'/'true' strings; ONNX tensor is FLOAT 0.0/1.0
             # Keys may be title-cased (str(True)/str(False)) or lowercase - match case-insensitively.
-            lower_mapping = {str(k).lower(): v for k, v in mapping.items()}
+            lower_mapping = {str(k).lower(): v for k, v in mapping.items() if k is not None}
             nodes.append(
                 oh.make_node(
                     "LabelEncoder",
@@ -182,8 +192,8 @@ def _base_encoder_to_onnx_nodes(
                     outputs=[out_name],
                     domain="ai.onnx.ml",
                     keys_floats=[0.0, 1.0],
-                    values_floats=[float(lower_mapping.get('false', 0.0)), float(lower_mapping.get('true', 0.0))],
-                    default_float=0.0,
+                    values_floats=[_nan_if_none(lower_mapping.get('false', default)), _nan_if_none(lower_mapping.get('true', default))],
+                    default_float=default,
                 )
             )
         elif isinstance(first_key, str):
@@ -193,9 +203,10 @@ def _base_encoder_to_onnx_nodes(
                     inputs=[in_name],
                     outputs=[out_name],
                     domain="ai.onnx.ml",
-                    keys_strings=[str(k) for k in mapping],
-                    values_floats=[float(v) for v in mapping.values()],
-                    default_float=0.0,
+                    # A null category is fed to ONNX as "" (see the string input convention).
+                    keys_strings=["" if k is None else str(k) for k in mapping],
+                    values_floats=[_nan_if_none(v) for v in mapping.values()],
+                    default_float=default,
                 )
             )
         else:
@@ -206,9 +217,9 @@ def _base_encoder_to_onnx_nodes(
                     inputs=[in_name],
                     outputs=[out_name],
                     domain="ai.onnx.ml",
-                    keys_floats=[float(k) for k in mapping],
-                    values_floats=[float(v) for v in mapping.values()],
-                    default_float=0.0,
+                    keys_floats=[float(k) for k in mapping if k is not None],
+                    values_floats=[_nan_if_none(v) for k, v in mapping.items() if k is not None],
+                    default_float=default,
                 )
             )
 
@@ -238,22 +249,34 @@ def _ohe_to_onnx_nodes(
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
+    unknown_fill = transformer._unknown_fill()
+    override_unknown = unknown_fill != 0.0
+    override_missing = transformer.handle_missing in ("value", "null")
+    missing_as_category = transformer.handle_missing == "category"
     for col, cats in (transformer._column_categories or {}).items():
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
         ohe_cols = transformer._column_mapping.get(col, [])
+        # Null strings are fed to ONNX as "": they belong to the MISSING__ category.
+        aliases = {c: [c, ""] if missing_as_category and c == _MISSING else [c] for c in cats}
         for cat, ohe_col in zip(cats, ohe_cols, strict=False):
             out_name = output_names.get(ohe_col, ohe_col)
+            # Default path: only this category is listed and everything else is 0.0.
+            # Otherwise every known category is listed so the default only hits unknowns.
+            listed = cats if override_unknown else [cat]
+            values = {key: 1.0 if c == cat else 0.0 for c in listed for key in aliases[c]}
+            if override_missing:
+                values[""] = _nan_if_none(transformer._missing_fill())
             nodes.append(
                 oh.make_node(
                     "LabelEncoder",
                     inputs=[in_name],
                     outputs=[out_name],
                     domain="ai.onnx.ml",
-                    keys_strings=[cat],
-                    values_floats=[1.0],
-                    default_float=0.0,
+                    keys_strings=list(values),
+                    values_floats=list(values.values()),
+                    default_float=_nan_if_none(unknown_fill) if override_unknown else 0.0,
                 )
             )
 
@@ -490,14 +513,14 @@ def _binary_encoder_to_onnx_nodes(
         n_bits = transformer.n_bits_.get(col, 0)
         for bit_idx in range(n_bits):
             bit_col = f"{col}__binary_enc_{bit_idx}"
-            mapping = transformer.mapping_.get(bit_col, {})
+            mapping = transformer._effective_mapping(transformer.mapping_.get(bit_col, {}))
             out_name = output_names.get(bit_col, bit_col)
             nodes.append(oh.make_node(
                 "LabelEncoder", domain="ai.onnx.ml",
                 inputs=[in_name], outputs=[out_name],
-                keys_strings=[str(k) for k in mapping],
-                values_floats=[float(v) for v in mapping.values()],
-                default_float=0.0,
+                keys_strings=["" if k is None else str(k) for k in mapping],
+                values_floats=[_nan_if_none(v) for v in mapping.values()],
+                default_float=_nan_if_none(transformer._unknown_fill()),
             ))
 
     return nodes, []

@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 import re
+from typing import Any
 
 import polars as pl
 from pydantic import PositiveFloat, PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._base_encoder import HandleMissing, HandleUnknown, _validate_categories
 
 _norm_col = re.compile(r'_{3,}')
+_MISSING = "MISSING__"
 
 
 class OneHotEncoder(_BaseTransformer):
-    _CAT_DTYPES = {pl.String, pl.Categorical, pl.Enum}
-
     """
     One-hot encodes categorical values.
 
@@ -19,12 +20,29 @@ class OneHotEncoder(_BaseTransformer):
     ----------
     subset : list[str], polars selector or None, default=None
         List of string columns to encode. If None, all string columns are selected.
-    categories : dict[str, list[str]], default=None
+    column_categories : dict[str, list[str]], default=None
         Pre-defined categories for each column. If None, categories are inferred from data during fit.
     min_count : PositiveInt | PositiveFloat, default=1
         Minimum count threshold for encoding categories. If >= 1, treated as absolute count; if < 1, treated as frequency.
     drop_columns : bool, default=True
         Whether to drop the original columns after encoding.
+    handle_unknown : {"value", "error", "null"}, default="value"
+        How to encode categories without an indicator column: categories not seen
+        during ``fit`` and categories dropped by ``min_count``. ``"value"`` sets every
+        indicator of the row to ``unknown_value``, ``"error"`` raises a ``ValueError``
+        in ``transform`` and ``"null"`` sets them to null.
+    unknown_value : float or None, default=None
+        Indicator value for unknown categories when ``handle_unknown="value"``. ``None``
+        means ``0.0`` (all indicators off).
+    handle_missing : {"category", "value", "error", "null"}, default="category"
+        How to encode nulls. ``"category"`` encodes null as the category
+        ``MISSING__``, with its own indicator column. ``"value"`` sets every indicator
+        of the row to ``missing_value``, ``"error"`` raises a ``ValueError`` in
+        ``transform`` and ``"null"`` sets them to null. Except with ``"category"``,
+        nulls are not learned as a category.
+    missing_value : float or None, default=None
+        Indicator value for nulls when ``handle_missing="value"``. ``None`` uses the
+        ``handle_unknown="value"`` encoding.
 
     Examples
     --------
@@ -93,21 +111,27 @@ class OneHotEncoder(_BaseTransformer):
 
     """
 
+
     subset: ColumnSelection | None = None
     column_categories: dict[str, list[str]] | None = None
     min_count: PositiveInt | PositiveFloat = 1
     drop_columns: bool = True
+    handle_unknown: HandleUnknown = "value"
+    unknown_value: float | None = None
+    handle_missing: HandleMissing = "category"
+    missing_value: float | None = None
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
     # Categories used by transform: a copy of ``column_categories`` when given, otherwise
     # learned by fit. Kept apart from the parameter so a refit learns them again.
     _column_categories: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+
+    _CAT_DTYPES = {pl.String, pl.Categorical, pl.Enum}
 
     @property
     def column_categories_(self) -> dict[str, list[str]]:
         """Categories encoded for each column, as given or learned by ``fit``."""
         self.check_is_fitted()
         return {col: list(cats) for col, cats in self._column_categories.items()}
-
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "OneHotEncoder":
         """Fit the transformer by identifying categories for one-hot encoding.
@@ -143,15 +167,19 @@ class OneHotEncoder(_BaseTransformer):
                 col for col, dtype in X.schema.items() if dtype.base_type() in self._CAT_DTYPES
             ]
 
-        X_filled = X.with_columns([pl.col(col).fill_null("MISSING__") for col in self._subset])
+        missing_as_category = self.handle_missing == "category"
+        if missing_as_category:
+            X = X.with_columns([pl.col(col).fill_null(_MISSING) for col in self._subset])
 
         self._column_categories = {}
         n = len(X)
         threshold = self.min_count if self.min_count >= 1 else self.min_count * n
 
         for col in self._subset:
-            counts = X_filled[col].value_counts(sort=True)
+            counts = X[col].value_counts(sort=True)
             valid_categories = counts.filter(pl.col("count") >= threshold)
+            if not missing_as_category:
+                valid_categories = valid_categories.filter(pl.col(col).is_not_null())
             self._column_categories[col] = valid_categories[col].to_list()
 
         self._column_mapping = {
@@ -169,6 +197,20 @@ class OneHotEncoder(_BaseTransformer):
             name: pl.Float64 for names in (self._column_mapping or {}).values() for name in names
         }
 
+    def _unknown_fill(self) -> float | None:
+        """Return the indicator value of unknown categories (``None`` for null)."""
+        if self.handle_unknown == "null":
+            return None
+        return 0.0 if self.unknown_value is None else self.unknown_value
+
+    def _missing_fill(self) -> float | None:
+        """Return the indicator value of nulls under ``handle_missing`` "value" or "null"."""
+        if self.handle_missing == "null":
+            return None
+        if self.missing_value is not None:
+            return self.missing_value
+        return 0.0 if self.unknown_value is None else self.unknown_value
+
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Transform the input DataFrame by applying one-hot encoding to categorical columns.
 
@@ -181,9 +223,27 @@ class OneHotEncoder(_BaseTransformer):
         -------
         pl.DataFrame
             DataFrame with one-hot encoded columns (one binary column per category).
+
+        Raises
+        ------
+        ValueError
+            If ``handle_unknown="error"`` and ``X`` has unknown categories, or
+            ``handle_missing="error"`` and ``X`` has nulls in an encoded column.
         """
         if not self._column_categories:
             return X  # pragma: no cover
+
+        missing_as_category = self.handle_missing == "category"
+        _validate_categories(
+            type(self).__name__,
+            X,
+            {
+                col: [None if missing_as_category and c == _MISSING else c for c in cats]
+                for col, cats in self._column_categories.items()
+            },
+            self.handle_unknown,
+            self.handle_missing,
+        )
 
         # Use native Polars to_dummies - single efficient call
         cols_to_encode = list(self._column_categories.keys())
@@ -193,16 +253,15 @@ class OneHotEncoder(_BaseTransformer):
         needs_string_cast = {
             col for col in cols_to_encode if X[col].dtype.base_type() in (pl.Categorical, pl.Enum)
         }
-        # Nulls must map to the "MISSING__" category learned in fit(), not Polars' own null
-        # handling. Cast (where needed) and fill_null are combined into one with_columns pass
-        # instead of two, to avoid a second full-frame materialization.
-        X_encode = X.select(cols_to_encode).with_columns(
-            [
-                (pl.col(c).cast(pl.String) if c in needs_string_cast else pl.col(c)).fill_null(
-                    "MISSING__"
-                )
-                for c in cols_to_encode
-            ]
+        X_str = X.select(
+            [pl.col(c).cast(pl.String) if c in needs_string_cast else pl.col(c) for c in cols_to_encode]
+        )
+        # With handle_missing="category", nulls map to the "MISSING__" category learned in
+        # fit(), not Polars' own null handling.
+        X_encode = (
+            X_str.with_columns([pl.col(c).fill_null(_MISSING) for c in cols_to_encode])
+            if missing_as_category
+            else X_str
         )
         dummies = X_encode.to_dummies(separator="__")
         # Normalize 3+ consecutive underscores to __ (e.g. col____MISSING__ → col____MISSING__ → col__MISSING__)
@@ -231,7 +290,10 @@ class OneHotEncoder(_BaseTransformer):
         # cardinality (building/parsing 1,000+ expression objects vs. one cast call).
         dummies = dummies.select(expected_cols).cast(pl.Float64)
 
-        # Concatenate with original dataframe
+        overrides = self._override_exprs(X_str.columns)
+        if overrides:
+            dummies = X_str.hstack(dummies).select(overrides)
+
         X = X.hstack(dummies)
 
         # Drop original columns if requested
@@ -239,3 +301,37 @@ class OneHotEncoder(_BaseTransformer):
             X = X.drop(self._subset)
 
         return X
+
+    def _override_exprs(self, columns: list[str]) -> list[pl.Expr]:
+        """Return indicator expressions for unknown and missing rows, or [] if none differ.
+
+        Each expression reads the source column (as String) and its indicator column.
+        Without overrides, ``to_dummies`` already encodes unknown categories as all
+        zeros, which is the default ``handle_unknown="value"`` encoding.
+        """
+        unknown_fill = self._unknown_fill()
+        override_unknown = unknown_fill != 0.0
+        override_missing = self.handle_missing in ("value", "null")
+        if not (override_unknown or override_missing):
+            return []
+        missing_as_category = self.handle_missing == "category"
+        exprs: list[pl.Expr] = []
+        for col in columns:
+            cats = self._column_categories[col]
+            src = pl.col(col)
+            known = [c for c in cats if not (missing_as_category and c == _MISSING)]
+            is_unknown = src.is_not_null() & ~src.is_in(known)
+            if missing_as_category and _MISSING not in cats:
+                is_unknown = is_unknown | src.is_null()
+            conditions: list[tuple[pl.Expr, float | None]] = []
+            if override_missing:
+                conditions.append((src.is_null(), self._missing_fill()))
+            if override_unknown:
+                conditions.append((is_unknown, unknown_fill))
+            (first_cond, first_value), *rest = conditions
+            for name in self._column_mapping[col]:
+                chain: Any = pl.when(first_cond).then(pl.lit(first_value, pl.Float64))
+                for cond, value in rest:
+                    chain = chain.when(cond).then(pl.lit(value, pl.Float64))
+                exprs.append(chain.otherwise(pl.col(name)).alias(name))
+        return exprs

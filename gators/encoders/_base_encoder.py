@@ -1,10 +1,83 @@
 # SPDX-License-Identifier: Apache-2.0
 from abc import ABCMeta
+from collections.abc import Collection, Mapping
+from typing import Any, Literal
 
 import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+
+HandleUnknown = Literal["value", "error", "null"]
+HandleMissing = Literal["category", "value", "error", "null"]
+
+
+def _validate_categories(
+    name: str,
+    X: pl.DataFrame,
+    known: Mapping[str, Collection[Any]],
+    handle_unknown: str,
+    handle_missing: str,
+) -> None:
+    """Raise if ``X`` has unseen or missing values that the encoder is set to reject.
+
+    Parameters
+    ----------
+    name : str
+        Encoder name used in the error message.
+    X : pl.DataFrame
+        Data to check.
+    known : dict[str, Collection]
+        Encoded categories per column. ``None`` in a collection means a null is a
+        known category.
+    handle_unknown : str
+        The encoder's ``handle_unknown``. Only ``"error"`` triggers a check.
+    handle_missing : str
+        The encoder's ``handle_missing``. ``"error"`` rejects any null; with
+        ``"category"`` a null not in ``known`` counts as an unseen category.
+
+    Raises
+    ------
+    ValueError
+        If a rejected value is found.
+    """
+    if handle_unknown != "error" and handle_missing != "error":
+        return
+    exprs: list[pl.Expr] = []
+    labels: list[tuple[str, str]] = []
+    for col, cats in known.items():
+        if col not in X.columns:
+            continue
+        dtype = X.schema[col]
+        expr = pl.col(col)
+        if dtype.base_type() in (pl.Categorical, pl.Enum):
+            expr = expr.cast(pl.String)
+        if handle_missing == "error":
+            exprs.append(expr.is_null().any().alias(str(len(exprs))))
+            labels.append(("missing", col))
+        if handle_unknown == "error":
+            keys = [c for c in cats if c is not None]
+            unseen = expr.is_not_null() & ~expr.is_in(keys)
+            if handle_missing == "category" and None not in cats:
+                unseen = unseen | expr.is_null()
+            exprs.append(unseen.any().alias(str(len(exprs))))
+            labels.append(("unknown", col))
+    if not exprs:
+        return
+    flags = X.select(exprs).row(0)
+    found = [(kind, col) for (kind, col), flag in zip(labels, flags, strict=True) if flag]
+    missing = [col for kind, col in found if kind == "missing"]
+    unknown = [col for kind, col in found if kind == "unknown"]
+    if missing:
+        raise ValueError(
+            f"{name} found missing values in columns {missing} and handle_missing='error'. "
+            "Set handle_missing to 'category', 'value' or 'null' to encode them."
+        )
+    if unknown:
+        raise ValueError(
+            f"{name} found categories not seen during fit in columns {unknown} and "
+            "handle_unknown='error'. Set handle_unknown to 'value' or 'null' to encode them."
+        )
 
 
 class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
@@ -21,6 +94,24 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
         If True, the original columns are dropped after encoding.
     inplace : bool, default=True
         If True, replaces column values in-place. If False, creates new columns with suffix.
+    handle_unknown : {"value", "error", "null"}, default="value"
+        How to encode categories that have no learned encoding: categories not seen
+        during ``fit`` and categories dropped by ``min_count``. ``"value"`` encodes them
+        as ``unknown_value``, ``"error"`` raises a ``ValueError`` in ``transform`` and
+        ``"null"`` returns a null.
+    unknown_value : float or None, default=None
+        Encoding of unknown categories when ``handle_unknown="value"``. ``None`` uses
+        the encoder's own default: ``0.0``, the target mean for ``CatBoostEncoder`` and
+        ``LeaveOneOutEncoder``, and ``default`` for ``WOEEncoder``.
+    handle_missing : {"category", "value", "error", "null"}, default="category"
+        How to encode nulls. ``"category"`` treats null as a category: it gets its
+        learned encoding if nulls were seen during ``fit`` and is otherwise handled as
+        an unknown category. ``"value"`` encodes nulls as ``missing_value``,
+        ``"error"`` raises a ``ValueError`` in ``transform`` and ``"null"`` keeps them
+        null.
+    missing_value : float or None, default=None
+        Encoding of nulls when ``handle_missing="value"``. ``None`` uses the encoding of
+        unknown categories under ``handle_unknown="value"``.
 
     Note
     ----
@@ -30,6 +121,10 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
     Boolean columns are not treated as categorical - cast them to String first
     (e.g. ``CastColumns(dtype=pl.String)``) if you want them encoded.
 
+    In an ONNX export, ``"error"`` cannot raise: unknown categories get the
+    ``handle_unknown="value"`` encoding and nulls (fed as ``""``) are handled like
+    other strings. ``"null"`` becomes NaN.
+
     """
 
     subset: ColumnSelection | None = None
@@ -38,11 +133,59 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
     min_count: PositiveInt | PositiveFloat = 1
     drop_columns: bool = True
     inplace: bool = True
+    handle_unknown: HandleUnknown = "value"
+    unknown_value: float | None = None
+    handle_missing: HandleMissing = "category"
+    missing_value: float | None = None
 
     _CAT_DTYPES: set = {pl.String, pl.Categorical, pl.Enum}
 
+    def _default_fill_value(self) -> float:
+        """Return the encoder's built-in encoding of unknown categories."""
+        return 0.0
+
+    def _value_fill(self) -> float:
+        """Return the encoding of unknown categories under ``handle_unknown="value"``."""
+        return self._default_fill_value() if self.unknown_value is None else self.unknown_value
+
+    def _unknown_fill(self) -> float | None:
+        """Return the encoding of unknown categories (``None`` encodes them as null).
+
+        ``handle_unknown="error"`` rejects them in ``transform``; the value returned
+        then is what an ONNX export, which cannot raise, uses instead.
+        """
+        return None if self.handle_unknown == "null" else self._value_fill()
+
+    def _missing_fill(self) -> float | None:
+        """Return the encoding of nulls under ``handle_missing`` "value" or "null"."""
+        if self.handle_missing == "null":
+            return None
+        return self._value_fill() if self.missing_value is None else self.missing_value
+
+    def _effective_mapping(self, mapping: dict[Any, float]) -> dict[Any, float | None]:
+        """Return ``mapping`` with its null key set by ``handle_missing``."""
+        if self.handle_missing in ("value", "null"):
+            # float() keeps the values one dtype when an encoder learned integers (counts).
+            known = {k: float(v) for k, v in mapping.items() if k is not None}
+            return {**known, None: self._missing_fill()}
+        return dict(mapping)
+
+    def _encode_expr(self, col: str, mapping: dict[Any, float]) -> pl.Expr:
+        """Return the expression encoding ``col`` with ``mapping``."""
+        return pl.col(col).replace_strict(
+            self._effective_mapping(mapping),
+            default=self._unknown_fill(),
+            return_dtype=pl.Float64,
+        )
+
+    def _validate(self, X: pl.DataFrame, known: Mapping[str, Collection[Any]]) -> None:
+        """Apply ``handle_unknown="error"`` and ``handle_missing="error"`` to ``X``."""
+        _validate_categories(
+            type(self).__name__, X, known, self.handle_unknown, self.handle_missing
+        )
+
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
-        """Transform the input DataFrame by extracting specified components.
+        """Transform the input DataFrame by encoding the categorical columns.
 
         Parameters
         ----------
@@ -53,32 +196,26 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
         -------
         pl.DataFrame
             Transformed DataFrame.
-        """
-        default_value = 0.0
 
-        expressions = []
+        Raises
+        ------
+        ValueError
+            If ``handle_unknown="error"`` and ``X`` has unknown categories, or
+            ``handle_missing="error"`` and ``X`` has nulls in an encoded column.
+        """
+        self._validate(X, self.mapping_)
 
         if self.inplace:
-            for col in self.mapping_:
-                expr = pl.col(col).replace_strict(
-                    self.mapping_[col],
-                    default=default_value,
-                    return_dtype=pl.Float64,
-                )
-                expressions.append(expr)
-            return X.with_columns(expressions)
-
-        for col in self.mapping_:
-            new_col_name = self._column_mapping[col][0]
-
-            expr = (
-                pl.col(col)
-                .replace_strict(self.mapping_[col], default=default_value, return_dtype=pl.Float64)
-                .alias(new_col_name)
+            return X.with_columns(
+                [self._encode_expr(col, mapping) for col, mapping in self.mapping_.items()]
             )
-            expressions.append(expr)
 
-        X = X.with_columns(expressions)
+        X = X.with_columns(
+            [
+                self._encode_expr(col, mapping).alias(self._column_mapping[col][0])
+                for col, mapping in self.mapping_.items()
+            ]
+        )
 
         if self.drop_columns and self._subset:
             X = X.drop(self._subset)

@@ -167,10 +167,13 @@ class BinaryEncoder(_BaseEncoder):
         pl.DataFrame
             DataFrame with binary encoded columns (each bit as a separate column).
         """
-        default_value = 0.0
         expressions = []
         if self._subset is None:
             return X  # pragma: no cover
+        # Every bit mapping of a column holds the same categories, so bit 0 lists them.
+        self._validate(
+            X, {col: self.mapping_[f"{col}__binary_enc_0"] for col in self.n_bits_}
+        )
         for col in self._subset:
             if col not in self.n_bits_:
                 continue
@@ -178,16 +181,9 @@ class BinaryEncoder(_BaseEncoder):
             for bit_idx in range(self.n_bits_[col]):
                 bit_col = f"{col}__binary_enc_{bit_idx}"
                 if bit_col in self.mapping_:
-                    expr = (
-                        pl.col(col)
-                        .replace_strict(
-                            self.mapping_[bit_col],
-                            default=default_value,
-                            return_dtype=pl.Float64,
-                        )
-                        .alias(bit_col)
+                    expressions.append(
+                        self._encode_expr(col, self.mapping_[bit_col]).alias(bit_col)
                     )
-                    expressions.append(expr)
 
         X = X.with_columns(expressions)
 
