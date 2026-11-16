@@ -111,5 +111,15 @@ def test_invalid_parameter_names():
     assert "Extra inputs are not permitted" in str(exc_info.value)
 
 
+def test_normalize_frequency(sample_X):
+    enc = CountEncoder(subset=["category"], normalize=True, min_count=3).fit(sample_X)
+    assert enc.mapping_ == {"category": {"A": 3 / 7}}
+    out = enc.transform(pl.DataFrame({"category": ["A", "B", "Z"]}))
+    assert out["category"].to_list() == [3 / 7, 0.0, 0.0]
+    raw = CountEncoder(subset=["other"]).fit(sample_X).transform(sample_X)
+    freq = CountEncoder(subset=["other"], normalize=True).fit(sample_X).transform(sample_X)
+    assert abs(freq["other"] * 7 - raw["other"]).max() < 1e-10
+
+
 if __name__ == "__main__":
     pytest.main()

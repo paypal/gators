@@ -541,6 +541,12 @@ def test_ordinal_encoder_explicit_and_ordered_parity(df_str, target):
     assert_onnx_close(run_onnx(to_onnx_graph(enc), X_new), enc.transform(X_new))
 
 
+def test_count_encoder_normalize_parity(df_str):
+    enc = CountEncoder(subset=["cat"], normalize=True).fit(df_str)
+    X_new = pl.DataFrame({"cat": ["foo", "UNSEEN", "baz"], "num": [1.0, 2.0, 3.0]})
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), X_new), enc.transform(X_new))
+
+
 def test_woe_encoder_default_used_for_unknown(target):
     X = pl.DataFrame({"cat": ["foo", "bar", "foo", "baz", "bar"]})
     enc = WOEEncoder(subset=["cat"], default=-3.0).fit(X, target)
