@@ -545,3 +545,167 @@ def _groupby_imputer_to_onnx_nodes(
         nodes.append(oh.make_node("Where", inputs=[isnan_name, fill_name, in_name], outputs=[out_name]))
 
     return nodes, initializers
+
+
+# ── KNNImputer (ROADMAP G1) ───────────────────────────────────────────────────
+# Supersedes the "Not supported" note in the module docstring. The import sits here
+# so this block can be appended without touching the header.
+
+from ..imputers.knn_imputer import _INT_DTYPES, KNNImputer  # noqa: E402
+
+
+@get_output_columns.register(KNNImputer)
+def _knn_imputer_output_cols(transformer: KNNImputer, input_columns: list[str]) -> list[str]:
+    # KNNImputer always fills in place, whatever ``inplace``/``drop_columns`` say.
+    return list(input_columns)
+
+
+@to_onnx_nodes.register(KNNImputer)
+def _knn_imputer_to_onnx_nodes(
+    transformer: KNNImputer,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "raise",
+) -> tuple[list, list]:
+    """Brute-force nearest-neighbour search against the stored training pool.
+
+    For each row, with the feature columns that are not NaN in that row:
+
+        dist[i, j] = sqrt(sum_f (x[i, f] - pool[j, f])^2 / n_available[i])
+        idx        = TopK(dist, k=min(n_neighbors, n_pool), smallest, sorted)
+        estimate   = mean(pool[idx, col])                      ('uniform')
+                   = sum(w * pool[idx, col]) / sum(w),
+                     w = 1 / (dist + 1e-10)                    ('distance')
+        col_out    = Where(IsNaN(col), estimate, col)
+
+    A row with no available feature (or an empty pool) gets the fitted median.
+    Integer-typed source columns are rounded, as in ``transform``. Ties in
+    distance keep the earlier pool row, matching the ordinal ranking of
+    ``transform``.
+
+    Accuracy note: ``transform`` groups rows by their missing pattern in the
+    subset columns and uses the feature columns that are non-null in the whole
+    group; this graph decides per row. The two agree whenever the feature
+    columns have no nulls, or every row of a group misses the same features.
+    Integer inputs carry no null once exported, so they pass through unchanged.
+    """
+    nodes: list[onnx.NodeProto] = []
+    initializers: list[onnx.TensorProto] = []
+    subset = list(transformer._subset or [])
+    subset_set = set(subset)
+
+    for col, in_name in input_names.items():
+        if col not in subset_set and col in output_names:
+            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+
+    float_types = (TensorProto.FLOAT, TensorProto.DOUBLE)
+    fill_cols = [
+        c for c in subset
+        if c in input_names and get_input_onnx_type(transformer, c) in float_types
+    ]
+    for col in subset:
+        if col in input_names and col not in fill_cols:
+            nodes.append(
+                oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names.get(col, col)])
+            )
+    if not fill_cols:
+        return nodes, initializers
+
+    # Shared tensors are named after the first filled input so that two KNNImputer
+    # steps in one pipeline do not collide.
+    p = f"{input_names[fill_cols[0]]}__KNNImputer"
+    pool = transformer._train_df_
+    features = [c for c in transformer._feature_cols_ if c in input_names]
+    n_pool = len(pool)
+    use_knn = bool(features) and n_pool > 0
+
+    def _const(name: str, value: Any, dtype: Any = np.float64) -> str:
+        initializers.append(onnx.numpy_helper.from_array(np.asarray(value, dtype=dtype), name=name))
+        return name
+
+    one_axis = _const(f"{p}__axis1", [1], np.int64)
+    zero = _const(f"{p}__zero", 0.0)
+
+    if use_knn:
+        # Feature matrix [N, f] (double), NaN mask, and NaN-zeroed copy
+        unsq = []
+        for c in features:
+            cast = f"{input_names[c]}{p}__f64"
+            nodes.append(oh.make_node("Cast", [input_names[c]], [cast], to=TensorProto.DOUBLE))
+            nodes.append(oh.make_node("Unsqueeze", [cast, one_axis], [f"{cast}__2d"]))
+            unsq.append(f"{cast}__2d")
+        pool_feats = _const(f"{p}__pool_features", pool.select(features).to_numpy().astype(np.float64))
+        axis2 = _const(f"{p}__axis2", [2], np.int64)
+        k = min(transformer.n_neighbors, n_pool)
+        k_init = _const(f"{p}__k", [k], np.int64)
+        one = _const(f"{p}__one", 1.0)
+        nodes += [
+            oh.make_node("Concat", unsq, [f"{p}__X"], axis=1),
+            oh.make_node("IsNaN", [f"{p}__X"], [f"{p}__nan"]),
+            oh.make_node("Where", [f"{p}__nan", zero, f"{p}__X"], [f"{p}__Xz"]),
+            oh.make_node("Unsqueeze", [f"{p}__Xz", one_axis], [f"{p}__X3"]),  # [N, 1, f]
+            oh.make_node("Sub", [f"{p}__X3", pool_feats], [f"{p}__diff"]),  # [N, n_pool, f]
+            oh.make_node("Mul", [f"{p}__diff", f"{p}__diff"], [f"{p}__sq"]),
+            oh.make_node("Unsqueeze", [f"{p}__nan", one_axis], [f"{p}__nan3"]),
+            oh.make_node("Where", [f"{p}__nan3", zero, f"{p}__sq"], [f"{p}__sq_masked"]),
+            oh.make_node("ReduceSum", [f"{p}__sq_masked", axis2], [f"{p}__ssum"], keepdims=0),
+            oh.make_node("Not", [f"{p}__nan"], [f"{p}__avail"]),
+            oh.make_node("Cast", [f"{p}__avail"], [f"{p}__avail_f"], to=TensorProto.DOUBLE),
+            oh.make_node("ReduceSum", [f"{p}__avail_f", one_axis], [f"{p}__n_avail"], keepdims=1),
+            oh.make_node("Max", [f"{p}__n_avail", one], [f"{p}__denom"]),
+            oh.make_node("Div", [f"{p}__ssum", f"{p}__denom"], [f"{p}__msq"]),
+            oh.make_node("Sqrt", [f"{p}__msq"], [f"{p}__dist"]),
+            oh.make_node(
+                "TopK", [f"{p}__dist", k_init], [f"{p}__nn_dist", f"{p}__nn_idx"],
+                axis=1, largest=0, sorted=1,
+            ),
+            oh.make_node("ReduceSum", [f"{p}__avail_f", one_axis], [f"{p}__n_avail1d"], keepdims=0),
+            oh.make_node("Equal", [f"{p}__n_avail1d", zero], [f"{p}__no_feature"]),
+        ]
+        if transformer.weights == "distance":
+            eps = _const(f"{p}__eps", 1e-10)
+            nodes += [
+                oh.make_node("Add", [f"{p}__nn_dist", eps], [f"{p}__nn_dist_eps"]),
+                oh.make_node("Div", [one, f"{p}__nn_dist_eps"], [f"{p}__w"]),
+                oh.make_node("ReduceSum", [f"{p}__w", one_axis], [f"{p}__wsum"], keepdims=0),
+            ]
+        else:
+            _const(f"{p}__k_f", float(k))
+
+    for col in fill_cols:
+        in_name = input_names[col]
+        out_name = output_names.get(col, col)
+        c = f"{in_name}__KNNImputer"
+        in_type = get_input_onnx_type(transformer, col)
+        median = _const(f"{c}__median", float(transformer._global_stats_[col]))
+        nodes.append(oh.make_node("Cast", [in_name], [f"{c}__f64"], to=TensorProto.DOUBLE))
+        if use_knn:
+            pool_col = _const(f"{c}__pool", pool[col].to_numpy().astype(np.float64))
+            nodes.append(oh.make_node("Gather", [pool_col, f"{p}__nn_idx"], [f"{c}__nn"]))
+            if transformer.weights == "distance":
+                nodes += [
+                    oh.make_node("Mul", [f"{c}__nn", f"{p}__w"], [f"{c}__wv"]),
+                    oh.make_node("ReduceSum", [f"{c}__wv", one_axis], [f"{c}__wvsum"], keepdims=0),
+                    oh.make_node("Div", [f"{c}__wvsum", f"{p}__wsum"], [f"{c}__est_raw"]),
+                ]
+            else:
+                # ReduceSum / k rather than ReduceMean: ReduceMean's axes moved from attribute
+                # to input at opset 18, and the export may run at opset 17 or 20.
+                nodes += [
+                    oh.make_node("ReduceSum", [f"{c}__nn", one_axis], [f"{c}__vsum"], keepdims=0),
+                    oh.make_node("Div", [f"{c}__vsum", f"{p}__k_f"], [f"{c}__est_raw"]),
+                ]
+            est = f"{c}__est_raw"
+            if transformer._orig_dtypes_.get(col) in _INT_DTYPES:
+                nodes.append(oh.make_node("Round", [est], [f"{c}__est_round"]))
+                est = f"{c}__est_round"
+            nodes.append(oh.make_node("Where", [f"{p}__no_feature", median, est], [f"{c}__est"]))
+            fill = f"{c}__est"
+        else:
+            fill = median
+        nodes += [
+            oh.make_node("IsNaN", [f"{c}__f64"], [f"{c}__isnan"]),
+            oh.make_node("Where", [f"{c}__isnan", fill, f"{c}__f64"], [f"{c}__filled"]),
+            oh.make_node("Cast", [f"{c}__filled"], [out_name], to=in_type),
+        ]
+    return nodes, initializers

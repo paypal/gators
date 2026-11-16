@@ -50,6 +50,61 @@ def _opsets(nodes: list[onnx.NodeProto]) -> list[onnx.OperatorSetIdProto]:
     return base
 
 
+def _flatten_steps(pipeline: Pipeline, prefix: str = "") -> list[tuple[str, Any]]:
+    """Return the steps of ``pipeline`` with every nested ``Pipeline`` expanded in place.
+
+    A nested pipeline's steps are named ``"{outer}__{inner}"``.
+    """
+    flat: list[tuple[str, Any]] = []
+    for name, step in pipeline.steps:
+        if isinstance(step, Pipeline):
+            flat += _flatten_steps(step, prefix=f"{prefix}{name}__")
+        else:
+            flat.append((f"{prefix}{name}", step))
+    return flat
+
+
+@get_output_columns.register(Pipeline)
+def _pipeline_output_columns(pipeline: Pipeline, input_columns: list[str]) -> list[str]:
+    """Chain ``get_output_columns`` through the steps of a (nested) pipeline."""
+    columns = list(input_columns)
+    for _, step in _flatten_steps(pipeline):
+        columns = get_output_columns(step, columns)
+    return columns
+
+
+@to_onnx_nodes.register(Pipeline)
+def _pipeline_to_onnx_nodes(
+    pipeline: Pipeline,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "raise",
+) -> tuple[list[onnx.NodeProto], list[onnx.TensorProto]]:
+    """Chain the converters of a pipeline used as a step (or exported with ``to_onnx_graph``).
+
+    ``pipeline_to_onnx`` flattens nested pipelines itself so that it can track
+    the ONNX type of every column between steps; this converter covers the other
+    entry points. Intermediate tensors are named after the step's output names.
+    """
+    tag = next(iter(output_names.values()), "out")
+    columns = list(input_names)
+    current = dict(input_names)
+    nodes: list[onnx.NodeProto] = []
+    initializers: list[onnx.TensorProto] = []
+    steps = _flatten_steps(pipeline)
+    for idx, (_, step) in enumerate(steps):
+        out_cols = get_output_columns(step, columns)
+        if idx == len(steps) - 1:
+            step_out = {col: output_names.get(col, col) for col in out_cols}
+        else:
+            step_out = {col: f"{col}__{tag}__nested{idx}" for col in out_cols}
+        step_nodes, step_inits = to_onnx_nodes(step, current, step_out, errors=errors)
+        nodes += step_nodes
+        initializers += step_inits
+        current, columns = step_out, out_cols
+    return nodes, initializers
+
+
 def to_onnx_graph(
     transformer: _BaseTransformer,
     errors: str = "raise",
@@ -140,6 +195,7 @@ def pipeline_to_onnx(
     Each pipeline step contributes its nodes to the same graph, chained via
     intermediate tensor names.  Column additions (IsNull, MathFeatures, …),
     column drops (DropColumns, …), and renames (RenameColumns) are all supported.
+    A ``Pipeline`` used as a step is expanded into its own steps.
 
     Steps with ``inplace=False`` **and** ``drop_columns=True`` are rejected
     (``errors='raise'``) or skipped with Identity pass-throughs
@@ -179,7 +235,10 @@ def pipeline_to_onnx(
     """
     pipeline.check_is_fitted()
     columns = pipeline._input_columns
-    n_steps = len(pipeline.steps)
+    # A Pipeline nested as a step is expanded in place, so each inner step gets the
+    # same per-step type tracking as a top-level step.
+    steps = _flatten_steps(pipeline)
+    n_steps = len(steps)
 
     # Apply float_datatype to initial types BEFORE the promotion loop so that BOOL columns
     # stay BOOL (unaffected by apply_float_dtype) and are promoted to FLOAT later, not DOUBLE.
@@ -187,7 +246,7 @@ def pipeline_to_onnx(
         col: apply_float_dtype(get_input_onnx_type(pipeline, col), float_datatype)
         for col in columns
     }
-    for _, transformer in pipeline.steps:
+    for _, transformer in steps:
         for col in columns:
             step_type = get_input_onnx_type(transformer, col)
             # Only promote to STRING if not already a known concrete type (BOOL, INT64, etc.);
@@ -223,7 +282,7 @@ def pipeline_to_onnx(
     all_nodes: list = []
     all_initializers: list = []
 
-    for step_idx, (_, transformer) in enumerate(pipeline.steps):
+    for step_idx, (_, transformer) in enumerate(steps):
         is_last = step_idx == n_steps - 1
         output_cols = get_output_columns(transformer, current_columns)
         if is_last:
