@@ -16,6 +16,7 @@ Complete reference for all Gators transformers, organized by functionality.
    api/imputers
    api/discretizers
    api/scalers
+   api/decomposition
    api/pipeline
    api/feature_selection
    api/onnx_converters
@@ -89,6 +90,13 @@ Scalers
 Normalize and transform features: Standard, MinMax, Robust, BoxCox, Yeo-Johnson, Log1p, and more. **(9 transformers)**
 
 :doc:`View Scalers API <api/scalers>`
+
+Decomposition
+~~~~~~~~~~~~~
+
+Linear dimensionality reduction: PCA (with whitening) and truncated SVD, fitted with NumPy and exported to ONNX as a single matrix product. **(2 transformers)**
+
+:doc:`View Decomposition API <api/decomposition>`
 
 Pipeline
 ~~~~~~~~
