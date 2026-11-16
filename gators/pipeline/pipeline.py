@@ -202,6 +202,52 @@ class Pipeline(_BaseTransformer):
 
         return X_transformed
 
+    def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Apply each step's ``inverse_transform`` in reverse order.
+
+        Parameters
+        ----------
+        X : pl.DataFrame
+            Output of ``transform``.
+
+        Returns
+        -------
+        pl.DataFrame
+            Frame mapped back through every step.
+
+        Raises
+        ------
+        NotImplementedError
+            If a step does not support ``inverse_transform``; the message names it.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.pipeline import Pipeline
+        >>> from gators.scalers import MinmaxScaler, StandardScaler
+        >>> X = pl.DataFrame({"A": [1.0, 2.0, 3.0]})
+        >>> pipe = Pipeline(steps=[("mm", MinmaxScaler()), ("std", StandardScaler())]).fit(X)
+        >>> pipe.inverse_transform(pipe.transform(X))["A"].round(6).to_list()
+        [1.0, 2.0, 3.0]
+        """
+        if isinstance(X, pl.LazyFrame):
+            X = X.collect()
+        for name, transformer in reversed(self.steps):
+            inverse = getattr(transformer, "inverse_transform", None)
+            if inverse is None:
+                raise NotImplementedError(
+                    f"Pipeline step {name!r} ({type(transformer).__name__}) does not "
+                    "support inverse_transform."
+                )
+            try:
+                X = inverse(X)
+            except NotImplementedError as exc:
+                raise NotImplementedError(
+                    f"Pipeline step {name!r} ({type(transformer).__name__}) does not "
+                    f"support inverse_transform: {exc}"
+                ) from exc
+        return X
+
     def fit_transform(self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None) -> pl.DataFrame:
         """Fit all transformers and transform the data.
 
