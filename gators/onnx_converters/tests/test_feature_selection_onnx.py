@@ -11,6 +11,8 @@ from sklearn.model_selection import StratifiedKFold
 
 from gators.discretizers import QuantileDiscretizer
 from gators.feature_selection import (
+    RFE,
+    RFECV,
     CorrelationSelector,
     FeatureStabilitySelector,
     InformationValueSelector,
@@ -70,6 +72,8 @@ def _selectors(X: pl.DataFrame) -> dict[str, _BaseSelector]:
         "k_best": SelectKBest(k=2),
         "percentile": SelectPercentile(percentile=50, score_func="f_regression"),
         "from_model": SelectFromModel(estimator=LogisticRegression()),
+        "rfe": RFE(estimator=LogisticRegression(), n_features_to_select=2),
+        "rfecv": RFECV(estimator=LogisticRegression(), cv=3),
     }
 
 
@@ -83,6 +87,8 @@ SELECTOR_NAMES = [
     "k_best",
     "percentile",
     "from_model",
+    "rfe",
+    "rfecv",
 ]
 
 
