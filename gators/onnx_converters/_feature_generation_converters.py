@@ -27,6 +27,8 @@ HHIFeatures              : sum of squared market-share terms
 EntropyFeatures          : -sum(share * ln(share)), 0*ln(0):=0 (Shannon entropy)
 FunctionTransformer      : named functions only (abs, exp, log, log1p, log2, log10, sqrt,
                            cbrt, square, reciprocal, sign, sin, cos, tanh)
+SplineFeatures           : B-spline basis as per-interval Horner polynomials + Where chain
+                           ('error' extrapolation evaluates like 'continue')
 GroupStatisticsFeatures  : LabelEncoder(group->int64 index) + Gather(float64 table) lookup,
                            then arithmetic for mean/std/median/min/max/sum/count/count_null/
                            range/mean_ratio/median_ratio/zscore/minmax. Uses training-time
@@ -36,6 +38,7 @@ Not supported (require window/partition ops absent from ONNX)
 ------------------------------------------------------------
 GroupLagFeatures, RollingStatisticsFeatures
 FunctionTransformer with a Python callable or ``exprs`` (arbitrary Polars expressions)
+ExpandingWindowFeatures, EWMFeatures (window ops over previous rows)
 
 Partial support
 ---------------
@@ -70,6 +73,7 @@ from ..feature_generation.ratio_features import RatioFeatures
 from ..feature_generation.row_statistics_features import RowStatisticsFeatures
 from ..feature_generation.rule_features import RuleFeatures
 from ..feature_generation.scalar_math_features import ScalarMathFeatures
+from ..feature_generation.spline_features import SplineFeatures
 from ..feature_generation.weighted_sum_features import WeightedSumFeatures
 from ._converters import (
     _POLARS_TO_ONNX,
@@ -1853,10 +1857,14 @@ def _ft_output_cols(transformer: FunctionTransformer, input_columns: list[str]) 
 @get_output_onnx_type.register(FunctionTransformer)
 def _ft_output_onnx_type(transformer: FunctionTransformer, col: str) -> int:
     if isinstance(transformer.func, str):
-        sources = {v: k for k, v in transformer._new_column_names.items()}
-        src = sources.get(col, col)
-        if src in (transformer._subset or []):
-            return _compute_float_type(transformer, src)
+        # Generated (or overwritten) columns only; with inplace=False the sources pass through.
+        sources = (
+            {c: c for c in transformer._subset or []}
+            if not transformer._new_column_names
+            else {v: k for k, v in transformer._new_column_names.items()}
+        )
+        if col in sources:
+            return _compute_float_type(transformer, sources[col])
     declared = transformer._output_dtypes.get(col)
     if declared is not None:
         return _POLARS_TO_ONNX.get(declared, TensorProto.UNDEFINED)
@@ -1934,4 +1942,94 @@ def _ft_to_onnx(
         prefix = f"{input_names[col]}__Function_{func}"
         x, float_type = _to_float(transformer, col, input_names[col], prefix, nodes)
         _emit_named_function(func, x, out_name, prefix, float_type, nodes, initializers)
+    return nodes, initializers
+
+
+# ── SplineFeatures ────────────────────────────────────────────────────────────
+
+@get_output_onnx_type.register(SplineFeatures)
+def _spline_output_onnx_type(transformer: SplineFeatures, col: str) -> int:
+    for src, names in transformer._column_mapping.items():
+        if col in names:
+            return _compute_float_type(transformer, src)
+    return get_input_onnx_type(transformer, col)
+
+
+@to_onnx_nodes.register(SplineFeatures)
+def _spline_to_onnx(
+    transformer: SplineFeatures,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "raise",
+) -> tuple[list, list]:
+    """Piecewise polynomials: Horner per knot interval, selected by a Where chain on Less.
+
+    ``extrapolation='error'`` cannot raise inside a graph and evaluates like ``'continue'``.
+    """
+    nodes = _passthrough(input_names, output_names)
+    initializers: list[onnx.TensorProto] = []
+
+    for col in transformer._subset:
+        if col not in input_names:  # pragma: no cover
+            continue
+        p = f"{input_names[col]}__Spline"
+        x, ft = _to_float(transformer, col, input_names[col], p, nodes)
+        base, coef = transformer._knots[col], transformer._coef[col]
+        n_intervals = len(base) - 1
+
+        def const(name: str, value: float) -> str:
+            initializers.append(_make_init(name, float(value), ft))
+            return name
+
+        def node(op: str, inputs: list[str], out: str) -> str:
+            nodes.append(oh.make_node(op, inputs=inputs, outputs=[out]))
+            return out
+
+        knot = [const(f"{p}__k{j}", b) for j, b in enumerate(base)]
+        if transformer.extrapolation == "periodic":
+            # x <- b0 + (x - b0) - floor((x - b0) / period) * period  (floored modulo)
+            period = const(f"{p}__period", base[-1] - base[0])
+            shifted = node("Sub", [x, knot[0]], f"{p}__px")
+            floor = node("Floor", [node("Div", [shifted, period], f"{p}__pdiv")], f"{p}__pfloor")
+            offset = node("Mul", [floor, period], f"{p}__pmul")
+            wrapped = node("Sub", [shifted, offset], f"{p}__pmod")
+            x = node("Add", [wrapped, knot[0]], f"{p}__x")
+        below = [node("Less", [x, knot[j]], f"{p}__lt{j}") for j in range(1, n_intervals)]
+        local = [node("Sub", [x, knot[j]], f"{p}__u{j}") for j in range(n_intervals)]
+        if col in transformer._extrapolation_values:
+            lo_mask = node("Less", [x, knot[0]], f"{p}__lo")
+            hi_mask = node("Greater", [x, knot[-1]], f"{p}__hi")
+            hi_dist = node("Sub", [x, knot[-1]], f"{p}__uhi")
+
+        for i, name in enumerate(transformer._column_mapping[col]):
+            q = f"{p}{i}"
+            pieces = []
+            for j in range(n_intervals):
+                c = coef[j, i]
+                # Start from u * c_top so every piece is a full-length tensor (zero pieces too).
+                top = const(f"{q}__c{j}_top", c[-1] if len(c) > 1 else 0.0)
+                acc = node("Mul", [local[j], top], f"{q}__h{j}_top")
+                for power in range(len(c) - 2, -1, -1):
+                    acc = node("Add", [acc, const(f"{q}__c{j}_{power}", c[power])], f"{q}__h{j}_a{power}")
+                    if power:
+                        acc = node("Mul", [acc, local[j]], f"{q}__h{j}_m{power}")
+                if len(c) == 1:
+                    acc = node("Add", [acc, const(f"{q}__c{j}_0", c[0])], f"{q}__h{j}_a0")
+                pieces.append(acc)
+            out = output_names.get(name, name)
+            has_ext = col in transformer._extrapolation_values
+            result = pieces[-1]
+            for j in range(n_intervals - 2, -1, -1):
+                target = out if (j == 0 and not has_ext) else f"{q}__w{j}"
+                result = node("Where", [below[j], pieces[j], result], target)
+            if has_ext:
+                lo, lo_s, hi, hi_s = transformer._extrapolation_values[col][:, i]
+                lo_m = node("Mul", [local[0], const(f"{q}__los", lo_s)], f"{q}__lom")
+                lo_v = node("Add", [lo_m, const(f"{q}__lo", lo)], f"{q}__lov")
+                hi_m = node("Mul", [hi_dist, const(f"{q}__his", hi_s)], f"{q}__him")
+                hi_v = node("Add", [hi_m, const(f"{q}__hi", hi)], f"{q}__hiv")
+                result = node("Where", [hi_mask, hi_v, result], f"{q}__wh")
+                result = node("Where", [lo_mask, lo_v, result], out)
+            elif n_intervals == 1:
+                node("Identity", [result], out)
     return nodes, initializers

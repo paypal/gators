@@ -22,6 +22,7 @@ from .rolling_statistics_features import RollingStatisticsFeatures
 from .row_statistics_features import RowStatisticsFeatures
 from .rule_features import RuleFeatures
 from .scalar_math_features import ScalarMathFeatures
+from .spline_features import SplineFeatures
 from .weighted_sum_features import WeightedSumFeatures
 
 __all__ = [
@@ -49,4 +50,5 @@ __all__ = [
     "FunctionTransformer",
     "ExpandingWindowFeatures",
     "EWMFeatures",
+    "SplineFeatures",
 ]

@@ -18,6 +18,7 @@ Mathematical Operations
 * :class:`~gators.feature_generation.plan_rotation_features.PlanRotationFeatures` - Rotate features in space
 * :class:`~gators.feature_generation.polynomial_features.PolynomialFeatures` - Generate polynomial features
 * :class:`~gators.feature_generation.scalar_math_features.ScalarMathFeatures` - Scalar mathematical operations
+* :class:`~gators.feature_generation.spline_features.SplineFeatures` - Generate B-spline basis features
 * :class:`~gators.feature_generation.weighted_sum_features.WeightedSumFeatures` - Generate weighted sum features
 
 Conditions and Rules
