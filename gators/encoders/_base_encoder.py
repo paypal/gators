@@ -4,7 +4,7 @@ from abc import ABCMeta
 import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
@@ -13,7 +13,7 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
 
     Parameters
     ----------
-    subset : list of str, default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to encode. If None, all applicable columns are encoded.
     min_count : PositiveInt, PositiveFloat, default=1
         Minimum count or frequency for encoding categories.
@@ -32,7 +32,7 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     mapping_: dict[str, dict[str, float]] = Field(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
     min_count: PositiveInt | PositiveFloat = 1
@@ -80,7 +80,7 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
 
         X = X.with_columns(expressions)
 
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
 
         return X

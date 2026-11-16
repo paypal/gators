@@ -99,8 +99,8 @@ class BinaryEncoder(_BaseEncoder):
         BinaryEncoder
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
@@ -111,7 +111,7 @@ class BinaryEncoder(_BaseEncoder):
         self.n_bits_ = {}
         self.mapping_ = {}
 
-        for col in self.subset:
+        for col in self._subset:
             # Get unique categories that meet min_count threshold
             value_counts = X[col].value_counts()
             if value_counts.is_empty():
@@ -169,9 +169,9 @@ class BinaryEncoder(_BaseEncoder):
         """
         default_value = 0.0
         expressions = []
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
-        for col in self.subset:
+        for col in self._subset:
             if col not in self.n_bits_:
                 continue
 
@@ -191,7 +191,7 @@ class BinaryEncoder(_BaseEncoder):
 
         X = X.with_columns(expressions)
 
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
 
         return X

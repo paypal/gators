@@ -128,7 +128,7 @@ def _str_normalizer_output_columns(transformer: _BaseTransformer, input_columns:
 
 
 def _str_normalizer_input_type(transformer: _BaseTransformer, col: str) -> int:
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 def _str_normalizer_output_type(transformer: _BaseTransformer, col: str) -> int:
@@ -136,7 +136,7 @@ def _str_normalizer_output_type(transformer: _BaseTransformer, col: str) -> int:
     if declared is not None:
         return declared
     if transformer.inplace:
-        output_string_cols = set(transformer.subset or [])
+        output_string_cols = set(transformer._subset or [])
     else:
         output_string_cols = {name for names in (transformer._column_mapping or {}).values() for name in names}
     if col in output_string_cols:
@@ -153,7 +153,7 @@ def _str_normalizer_nodes(
 ) -> tuple[list, list]:
     """Emit StringNormalizer nodes for each targeted column; Identity for the rest."""
     nodes: list[onnx.NodeProto] = []
-    targeted = set(transformer.subset or [])
+    targeted = set(transformer._subset or [])
     source_to_out: dict[str, str] = {}
 
     if transformer.inplace:
@@ -260,18 +260,18 @@ def _split_output_cols(transformer: Split, input_columns: list[str]) -> list[str
     by_clean = transformer.by.replace(" ", "_")
     new_cols = [
         f"{col}__split_{by_clean}_{i}"
-        for col in transformer.subset
+        for col in transformer._subset
         for i in range(transformer.max_splits)
     ]
     if transformer.drop_columns:
-        dropped = set(transformer.subset)
+        dropped = set(transformer._subset)
         return [c for c in input_columns if c not in dropped] + new_cols
     return list(input_columns) + new_cols
 
 
 @get_input_onnx_type.register(Split)
 def _split_input_type(transformer: Split, col: str) -> int:
-    if col in transformer.subset:
+    if col in transformer._subset:
         return TensorProto.STRING
     return _to_onnx_type(getattr(transformer, "_input_dtypes", {}).get(col))
 
@@ -302,18 +302,18 @@ def _split_to_onnx_nodes(
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     by_clean = transformer.by.replace(" ", "_")
-    targeted = set(transformer.subset)
+    targeted = set(transformer._subset)
 
     for col, in_name in input_names.items():
         if col not in targeted and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     if not transformer.drop_columns:
-        for col in transformer.subset:
+        for col in transformer._subset:
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
-    for col in transformer.subset:
+    for col in transformer._subset:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -349,16 +349,16 @@ def _split_to_onnx_nodes(
 @get_output_columns.register(SplitExtract)
 def _split_extract_output_cols(transformer: SplitExtract, input_columns: list[str]) -> list[str]:
     by_clean = transformer.by.replace(" ", "_")
-    new_cols = [f"{col}__split_{by_clean}_{transformer.n}" for col in transformer.subset]
+    new_cols = [f"{col}__split_{by_clean}_{transformer.n}" for col in transformer._subset]
     if transformer.drop_columns:
-        dropped = set(transformer.subset)
+        dropped = set(transformer._subset)
         return [c for c in input_columns if c not in dropped] + new_cols
     return list(input_columns) + new_cols
 
 
 @get_input_onnx_type.register(SplitExtract)
 def _split_extract_input_type(transformer: SplitExtract, col: str) -> int:
-    if col in transformer.subset:
+    if col in transformer._subset:
         return TensorProto.STRING
     return _to_onnx_type(getattr(transformer, "_input_dtypes", {}).get(col))
 
@@ -389,14 +389,14 @@ def _split_extract_to_onnx_nodes(
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     by_clean = transformer.by.replace(" ", "_")
-    targeted = set(transformer.subset)
+    targeted = set(transformer._subset)
 
     for col, in_name in input_names.items():
         if col not in targeted and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     if not transformer.drop_columns:
-        for col in transformer.subset:
+        for col in transformer._subset:
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
@@ -405,7 +405,7 @@ def _split_extract_to_onnx_nodes(
         onnx.numpy_helper.from_array(np.array(transformer.n, dtype=np.int64), name=idx_name)
     )
 
-    for col in transformer.subset:
+    for col in transformer._subset:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -533,7 +533,7 @@ def _extract_substring_output_cols(transformer: ExtractSubstring, input_columns:
     end_str = "None" if transformer.end is None else str(transformer.end)
     new_cols = [
         f"{col}__start{transformer.start}_end{end_str}"
-        for col in (transformer.subset or [])
+        for col in (transformer._subset or [])
         if col in set(input_columns)
     ]
     return list(input_columns) + new_cols
@@ -542,9 +542,9 @@ def _extract_substring_output_cols(transformer: ExtractSubstring, input_columns:
 @get_input_onnx_type.register(ExtractSubstring)
 def _extract_substring_input_type(transformer: ExtractSubstring, col: str) -> int:
     end_str = "None" if transformer.end is None else str(transformer.end)
-    new_cols = {f"{c}__start{transformer.start}_end{end_str}" for c in (transformer.subset or [])}
+    new_cols = {f"{c}__start{transformer.start}_end{end_str}" for c in (transformer._subset or [])}
     # Source columns and their extracted substrings are both STRING
-    if col in set(transformer.subset or []) or col in new_cols:
+    if col in set(transformer._subset or []) or col in new_cols:
         return TensorProto.STRING
     return _to_onnx_type(getattr(transformer, "_input_dtypes", {}).get(col))
 
@@ -575,7 +575,7 @@ def _extract_substring_to_onnx_nodes(
     for col, in_name in input_names.items():
         if col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         new_col = f"{col}__start{transformer.start}_end{end_str}"
@@ -590,7 +590,7 @@ def _if_generated_cols(transformer: InteractionFeatures) -> list[str]:
     from itertools import combinations as _comb
     cols = []
     for i in range(2, transformer.degree + 1):
-        for combo in _comb(transformer.subset or [], i):
+        for combo in _comb(transformer._subset or [], i):
             cols.append("__".join(combo))
     return cols
 
@@ -610,7 +610,7 @@ def _if_input_type(transformer: InteractionFeatures, col: str) -> int:
         return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
     # Unknown dtype (not yet resolved): assume STRING for subset columns (the common
     # case for this transformer), else default to FLOAT.
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 @get_output_onnx_type.register(InteractionFeatures)
@@ -647,7 +647,7 @@ def _if_to_onnx_nodes(
     generated_set = set(_if_generated_cols(transformer))
 
     non_string_cols = [
-        col for col in (transformer.subset or [])
+        col for col in (transformer._subset or [])
         if get_input_onnx_type(transformer, col) != TensorProto.STRING
     ]
     if non_string_cols:
@@ -668,7 +668,7 @@ def _if_to_onnx_nodes(
     )
 
     for i in range(2, transformer.degree + 1):
-        for combo in _comb(transformer.subset or [], i):
+        for combo in _comb(transformer._subset or [], i):
             out_col = "__".join(combo)
             out_name = output_names.get(out_col, out_col)
             current = input_names[combo[0]]
@@ -688,7 +688,7 @@ def _if_to_onnx_nodes(
 def _tfidf_generated_cols(transformer: TfidfFeatures) -> list[str]:
     import re as _re
     cols = []
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         for tok in transformer._vocabulary.get(col, []):
             safe = _re.sub(r"\W+", "_", tok).strip("_")
             cols.append(f"{col}__tfidf_{safe}")
@@ -699,14 +699,14 @@ def _tfidf_generated_cols(transformer: TfidfFeatures) -> list[str]:
 def _tfidf_output_columns(transformer: TfidfFeatures, input_columns: list[str]) -> list[str]:
     generated = _tfidf_generated_cols(transformer)
     if transformer.drop_columns:
-        dropped = set(transformer.subset or [])
+        dropped = set(transformer._subset or [])
         return [c for c in input_columns if c not in dropped] + generated
     return list(input_columns) + generated
 
 
 @get_input_onnx_type.register(TfidfFeatures)
 def _tfidf_input_type(transformer: TfidfFeatures, col: str) -> int:
-    if col in (transformer.subset or []):
+    if col in (transformer._subset or []):
         return TensorProto.STRING
     from ._converters import _POLARS_TO_ONNX
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
@@ -745,7 +745,7 @@ def _tfidf_to_onnx_nodes(
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
-    subset_set = set(transformer.subset or [])
+    subset_set = set(transformer._subset or [])
     generated_set = set(_tfidf_generated_cols(transformer))
 
     for col, in_name in input_names.items():
@@ -753,11 +753,11 @@ def _tfidf_to_onnx_nodes(
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     if not transformer.drop_columns:
-        for col in (transformer.subset or []):
+        for col in (transformer._subset or []):
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names or col not in transformer._vocabulary:  # pragma: no cover
             continue
         vocab = transformer._vocabulary[col]
@@ -1131,7 +1131,7 @@ def _ew_to_onnx_nodes(
 
 @get_input_onnx_type.register(Length)
 def _length_input_type(transformer: Length, col: str) -> int:
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 @to_onnx_nodes.register(Length)

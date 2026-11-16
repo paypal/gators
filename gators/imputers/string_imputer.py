@@ -4,7 +4,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class StringImputer(_BaseTransformer):
@@ -18,7 +18,7 @@ class StringImputer(_BaseTransformer):
 
         - "constant": Fill with a constant value specified by `value`
         - "most_frequent": Fill with the mode (most frequent value)
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of string columns to impute. If None, all string columns are selected.
     value : str, default='__NULL__'
         Value to use when strategy is 'constant'.
@@ -73,7 +73,7 @@ class StringImputer(_BaseTransformer):
     """
 
     strategy: Literal["constant", "most_frequent"]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     value: str = "__NULL__"
     drop_columns: bool = True
     inplace: bool = True
@@ -95,14 +95,14 @@ class StringImputer(_BaseTransformer):
         StringImputer
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype == pl.String]
+        if not self._subset:
+            self._subset = [col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype == pl.String]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         if self.strategy == "constant":
-            self._statistics = dict.fromkeys(self.subset, self.value)
+            self._statistics = dict.fromkeys(self._subset, self.value)
         else:  # most_frequent
             # Compute all modes in single pass, handle ties by taking smallest value (alphabetically)
             self._statistics = {
@@ -111,7 +111,7 @@ class StringImputer(_BaseTransformer):
                     if X[col].drop_nulls().len() > 0
                     else self.value
                 )
-                for col in self.subset
+                for col in self._subset
             }
         return self
 
@@ -128,7 +128,7 @@ class StringImputer(_BaseTransformer):
         pl.DataFrame
             DataFrame with imputed string columns.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         if self.inplace:
@@ -141,5 +141,5 @@ class StringImputer(_BaseTransformer):
         ]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            return X.drop(self.subset)
+            return X.drop(self._subset)
         return X

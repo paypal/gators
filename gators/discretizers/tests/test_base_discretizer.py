@@ -92,7 +92,7 @@ def expected_data_drop_columns_false():
 def test_default_parameters(sample_data):
     discretizer = ExampleDiscretizer(subset=["A", "B"], inplace=False)
     discretizer.fit(sample_data)
-    assert set(discretizer.subset) == {"A", "B"}
+    assert set(discretizer.subset_) == {"A", "B"}
     assert len(discretizer._bins) == 2
     assert len(discretizer._labels) == 2
     transformed_X = discretizer.transform(sample_data)
@@ -109,7 +109,7 @@ def test_default_parameters(sample_data):
 def test_subset_columns(sample_data):
     discretizer = ExampleDiscretizer(subset=["A", "B"], drop_columns=False, inplace=False)
     discretizer.fit(sample_data)
-    assert set(discretizer.subset) == {"A", "B"}
+    assert set(discretizer.subset_) == {"A", "B"}
     assert len(discretizer._bins) == 2
     assert len(discretizer._labels) == 2
     transformed_X = discretizer.transform(sample_data)
@@ -131,6 +131,7 @@ def test_inplace_true():
     discretizer._bins = {"A": [0.5], "B": [20]}
     discretizer._labels = {"A": ["low", "high"], "B": ["small", "large"]}
     discretizer._is_fitted = True
+    discretizer._subset = discretizer.subset
 
     result = discretizer.transform(X)
 
@@ -155,6 +156,7 @@ def test_as_numerics_true():
     discretizer._bins = {"A": [0.5], "B": [20]}
     discretizer._labels = {"A": ["low", "high"], "B": ["small", "large"]}
     discretizer._is_fitted = True
+    discretizer._subset = discretizer.subset
 
     result = discretizer.transform(X)
 
@@ -176,6 +178,7 @@ def test_inplace_with_as_numerics():
     discretizer._bins = {"A": [0.5]}
     discretizer._labels = {"A": ["low", "high"]}
     discretizer._is_fitted = True
+    discretizer._subset = discretizer.subset
 
     result = discretizer.transform(X)
 

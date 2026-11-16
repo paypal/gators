@@ -102,13 +102,13 @@ class OrdinalEncoder(_BaseEncoder):
         OrdinalEncoder
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype.base_type() in self._CAT_DTYPES
             ]
         self.mapping_ = {}
         n = len(X)
-        for col in self.subset:
+        for col in self._subset:
             counts = X[col].value_counts().sort(["count", col])
             if self.min_count >= 1:
                 counts = counts.filter(pl.col("count") >= self.min_count)
@@ -117,7 +117,7 @@ class OrdinalEncoder(_BaseEncoder):
 
             values = [float(i) for i in range(1, len(counts) + 1)]
             self.mapping_[col] = dict(zip(counts[col], values, strict=False))
-        self._column_mapping = {col: [f"{col}__ordinal_enc"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__ordinal_enc"] for col in self._subset}
         targeted = (
             self._column_mapping.keys()
             if self.inplace

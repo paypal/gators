@@ -2,6 +2,7 @@
 import polars as pl
 from pydantic import Field
 
+from ..transformer._base_transformer import ColumnSelection
 from ._base_clipper import _BaseClipper
 
 
@@ -21,7 +22,7 @@ class MADClipper(_BaseClipper):
     n_mads : float, default=3.0
         Number of MADs from the median to use for clipping bounds.
         Must be a positive number.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to clip. If None, all numeric columns are selected.
     inplace : bool, default=True
         If True, clip values in the original columns.
@@ -95,7 +96,7 @@ class MADClipper(_BaseClipper):
     """
 
     n_mads: float = Field(default=3.0, gt=0.0)
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "MADClipper":
         """Fit the transformer by computing MAD-based clipping bounds.
@@ -112,24 +113,24 @@ class MADClipper(_BaseClipper):
         MADClipper
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype not in [pl.String, pl.Boolean]
             ]
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__clip_mad"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__clip_mad"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         # Compute all medians in a single operation
-        median_exprs = [pl.col(col).median().alias(f"{col}_median") for col in self.subset]
+        median_exprs = [pl.col(col).median().alias(f"{col}_median") for col in self._subset]
         medians = X.select(median_exprs).to_dicts()[0]
 
         # Compute all MADs in a single operation
         mad_exprs = []
-        for col in self.subset:
+        for col in self._subset:
             median = medians[f"{col}_median"]
             # MAD = median(|X - median(X)|)
             mad_exprs.append(((pl.col(col) - median).abs().median()).alias(f"{col}_mad"))
@@ -137,7 +138,7 @@ class MADClipper(_BaseClipper):
         mads = X.select(mad_exprs).to_dicts()[0]
 
         # Calculate clipping bounds for each column
-        for col in self.subset:
+        for col in self._subset:
             median = medians[f"{col}_median"]
             mad = mads[f"{col}_mad"]
 

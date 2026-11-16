@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 def find_connected_components(adj_list: dict[int, set[int]]) -> list[set[int]]:
@@ -73,7 +73,7 @@ class CorrelationFilter(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to consider for correlation filtering. If None, all numeric columns are used.
     max_corr : float
         Maximum allowed absolute correlation between columns. Must be > 0 and <= 1.
@@ -122,7 +122,7 @@ class CorrelationFilter(_BaseTransformer):
     └─────┴─────┴─────┴─────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     max_corr: Annotated[float, Field(gt=0.0, le=1.0)]
     _to_drop: list[str] = PrivateAttr(default_factory=list)
 
@@ -141,11 +141,11 @@ class CorrelationFilter(_BaseTransformer):
         CorrelationFilter
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [col for col in X.columns if X[col].dtype.is_numeric()]
+        if not self._subset:
+            self._subset = [col for col in X.columns if X[col].dtype.is_numeric()]
 
         # Filter out constant columns (zero variance) to avoid division by zero warning
-        non_constant_cols = [col for col in self.subset if X[col].std() != 0]
+        non_constant_cols = [col for col in self._subset if X[col].std() != 0]
 
         # If no non-constant columns or only one, nothing to filter
         if len(non_constant_cols) <= 1:

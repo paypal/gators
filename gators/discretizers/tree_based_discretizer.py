@@ -137,8 +137,8 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
                 "Install it with: pip install 'gators[tree]'"
             ) from exc
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in X.schema.items()
                 if dtype in [pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64]
@@ -146,7 +146,7 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
 
         # Learn bins for each column using decision tree splits
         self._bins = {}
-        for col in self.subset:
+        for col in self._subset:
             # Create LightGBM model based on task type
             if self.task == "classification":
                 tree = LGBMClassifier(
@@ -211,7 +211,7 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
 
         # Set column mapping for non-inplace mode
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__dic_tree"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__dic_tree"] for col in self._subset}
 
         self._set_output_dtypes()
         return self

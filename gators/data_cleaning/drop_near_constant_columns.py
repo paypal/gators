@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class DropNearConstantColumns(_BaseTransformer):
@@ -22,7 +22,7 @@ class DropNearConstantColumns(_BaseTransformer):
     max_ratio : float, default=0.99
         Maximum allowed share of rows the most frequent value may occupy
         before the column is dropped. Must be in the range ``[0.0, 1.0]``.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         Columns to evaluate. When ``None`` all columns are evaluated.
     include_na : bool, default=True
         Whether null values count as their own category when determining the
@@ -98,7 +98,7 @@ class DropNearConstantColumns(_BaseTransformer):
     """
 
     max_ratio: Annotated[float, Field(ge=0.0, le=1.0)] = 0.99
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     include_na: bool = True
     _to_drop: list[str] = PrivateAttr(default_factory=list)
 
@@ -120,7 +120,7 @@ class DropNearConstantColumns(_BaseTransformer):
         DropNearConstantColumns
             Fitted transformer instance.
         """
-        columns_to_check = self.subset if self.subset is not None else X.columns
+        columns_to_check = self._subset if self._subset is not None else X.columns
         n_rows = len(X)
         if n_rows == 0:
             self._to_drop = []

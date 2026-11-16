@@ -3,7 +3,7 @@ from typing import Literal
 
 import polars as pl
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class DropDuplicateRows(_BaseTransformer):
@@ -15,7 +15,7 @@ class DropDuplicateRows(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to consider for identifying duplicates. If None, all
         columns are used.
     keep : str, default='first'
@@ -112,7 +112,7 @@ class DropDuplicateRows(_BaseTransformer):
     └─────┴─────┴─────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     keep: Literal["first", "last", "none"] = "first"
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "DropDuplicateRows":
@@ -136,8 +136,8 @@ class DropDuplicateRows(_BaseTransformer):
             If subset columns are specified but not found in DataFrame.
         """
         # Validate subset columns exist
-        if self.subset is not None:
-            missing_cols = set(self.subset) - set(X.columns)
+        if self._subset is not None:
+            missing_cols = set(self._subset) - set(X.columns)
             if missing_cols:
                 raise ValueError(f"Subset columns {missing_cols} not found in DataFrame")
 
@@ -158,17 +158,17 @@ class DropDuplicateRows(_BaseTransformer):
         """
         if self.keep == "none":
             # Drop all duplicates (keep no occurrences)
-            if self.subset is None:
+            if self._subset is None:
                 # Use all columns
                 return X.filter(~X.is_duplicated())
             else:
                 # Use subset columns
-                duplicate_mask = X.select(self.subset).is_duplicated()
+                duplicate_mask = X.select(self._subset).is_duplicated()
                 return X.filter(~duplicate_mask)
         else:
             # Use Polars unique method with keep parameter
             keep_strategy = self.keep  # 'first' or 'last'
-            if self.subset is None:
+            if self._subset is None:
                 return X.unique(maintain_order=True, keep=keep_strategy)
             else:
-                return X.unique(subset=self.subset, maintain_order=True, keep=keep_strategy)
+                return X.unique(subset=self._subset, maintain_order=True, keep=keep_strategy)

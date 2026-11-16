@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 def _compute_psi(reference: pl.Series, current: pl.Series, n_bins: int = 10) -> float:
@@ -83,7 +83,7 @@ class PSIFilter(_BaseTransformer):
         are dropped.
     n_bins : int, default=10
         Number of quantile-based bins used when computing PSI.
-    subset : list[str] or None, default=None
+    subset : list[str], polars selector or None, default=None
         Numeric columns to evaluate.  If None, all numeric columns shared
         between ``reference_df`` and the DataFrame passed to ``fit`` are used.
 
@@ -117,7 +117,7 @@ class PSIFilter(_BaseTransformer):
     reference_df: pl.DataFrame
     threshold: float = 0.2
     n_bins: Annotated[int, Field(ge=2)] = 10
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
 
     _psi_scores: dict[str, float] = PrivateAttr(default_factory=dict)
     _columns_to_drop: list[str] = PrivateAttr(default_factory=list)
@@ -152,14 +152,14 @@ class PSIFilter(_BaseTransformer):
         """
         numeric_dtypes = {pl.Float64, pl.Float32, pl.Int64, pl.Int32}
 
-        if self.subset is None:
+        if self._subset is None:
             ref_numeric = {
                 col for col, dtype in self.reference_df.schema.items() if dtype in numeric_dtypes
             }
             cur_numeric = {col for col, dtype in X.schema.items() if dtype in numeric_dtypes}
             cols_to_evaluate = sorted(ref_numeric & cur_numeric)
         else:
-            cols_to_evaluate = self.subset
+            cols_to_evaluate = self._subset
 
         self._psi_scores = {
             col: _compute_psi(self.reference_df[col], X[col], n_bins=self.n_bins)

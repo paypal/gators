@@ -2,6 +2,7 @@
 import polars as pl
 from pydantic import Field
 
+from ..transformer._base_transformer import ColumnSelection
 from ._base_clipper import _BaseClipper
 
 
@@ -19,7 +20,7 @@ class QuantileClipper(_BaseClipper):
         Lower quantile threshold (0 to 1). Values below this quantile are clipped.
     upper_quantile : float, default=0.99
         Upper quantile threshold (0 to 1). Values above this quantile are clipped.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to clip. If None, all numeric columns are selected.
     inplace : bool, default=True
         If True, clip values in the original columns.
@@ -114,7 +115,7 @@ class QuantileClipper(_BaseClipper):
 
     lower_quantile: float = Field(default=0.01, ge=0.0, le=1.0)
     upper_quantile: float = Field(default=0.99, ge=0.0, le=1.0)
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "QuantileClipper":
         """Fit the transformer by computing quantile-based clipping bounds.
@@ -137,27 +138,27 @@ class QuantileClipper(_BaseClipper):
                 f"upper_quantile ({self.upper_quantile})"
             )
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype not in [pl.String, pl.Boolean]
             ]
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__clip_quantile"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__clip_quantile"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         # Compute all quantiles in a single operation
         exprs = []
-        for col in self.subset:
+        for col in self._subset:
             exprs.append(pl.col(col).quantile(self.lower_quantile).alias(f"{col}_lower"))
             exprs.append(pl.col(col).quantile(self.upper_quantile).alias(f"{col}_upper"))
 
         stats = X.select(exprs).to_dicts()[0]
 
         # Extract bounds for each column
-        for col in self.subset:
+        for col in self._subset:
             lower_bound = stats[f"{col}_lower"]
             upper_bound = stats[f"{col}_upper"]
             self._clip_bounds[col] = (lower_bound, upper_bound)

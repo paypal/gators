@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class RoundSignificantDigits(_BaseTransformer):
@@ -18,7 +18,7 @@ class RoundSignificantDigits(_BaseTransformer):
     ----------
     n_digits : int
         Number of significant figures to keep. Must be >= 1.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         Columns to round. When ``None``, all numeric columns in the
         DataFrame are rounded automatically.
     inplace : bool, default=True
@@ -104,7 +104,7 @@ class RoundSignificantDigits(_BaseTransformer):
     """
 
     n_digits: Annotated[int, Field(ge=1)]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -124,10 +124,10 @@ class RoundSignificantDigits(_BaseTransformer):
         RoundSignificantDigits
             Fitted transformer instance.
         """
-        if self.subset is None:
-            self.subset = [col for col in X.columns if X[col].dtype.is_numeric()]
+        if self._subset is None:
+            self._subset = [col for col in X.columns if X[col].dtype.is_numeric()]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__round_{self.n_digits}sig"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__round_{self.n_digits}sig"] for col in self._subset}
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -143,7 +143,7 @@ class RoundSignificantDigits(_BaseTransformer):
         pl.DataFrame
             DataFrame with rounded columns.
         """
-        columns: list[str] = self.subset or []
+        columns: list[str] = self._subset or []
 
         def _sigfig_expr(col: str, alias: str) -> pl.Expr:
             float_col = pl.col(col).cast(pl.Float64)

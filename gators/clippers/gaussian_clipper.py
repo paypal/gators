@@ -2,6 +2,7 @@
 import polars as pl
 from pydantic import Field
 
+from ..transformer._base_transformer import ColumnSelection
 from ._base_clipper import _BaseClipper
 
 
@@ -18,7 +19,7 @@ class GaussianClipper(_BaseClipper):
     n_sigmas : int, default=3
         Number of standard deviations to use for clipping bounds.
         Must be a positive integer.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to clip. If None, all numeric columns are selected.
     inplace : bool, default=True
         If True, clip values in the original columns.
@@ -136,7 +137,7 @@ class GaussianClipper(_BaseClipper):
     """
 
     n_sigmas: int = Field(default=3, ge=1)
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "GaussianClipper":
         """Fit the transformer by computing clipping bounds for each column.
@@ -153,32 +154,32 @@ class GaussianClipper(_BaseClipper):
         GaussianClipper
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype not in [pl.String, pl.Boolean]
             ]
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__clip_gaussian"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__clip_gaussian"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         # Compute mean and std for each column in a single pass
         stats = X.select(
-            [pl.col(c).mean().alias(f"{c}_mean") for c in self.subset]
-            + [pl.col(c).std().alias(f"{c}_std") for c in self.subset]
+            [pl.col(c).mean().alias(f"{c}_mean") for c in self._subset]
+            + [pl.col(c).std().alias(f"{c}_std") for c in self._subset]
         ).row(0)
 
         # Extract means and stds
-        n_cols = len(self.subset)
+        n_cols = len(self._subset)
         means = stats[:n_cols]
         stds = stats[n_cols:]
 
         # Compute clipping bounds: [mean - n*std, mean + n*std]
         self._clip_bounds = {
             col: (mean - self.n_sigmas * std, mean + self.n_sigmas * std)
-            for col, mean, std in zip(self.subset, means, stds, strict=False)
+            for col, mean, std in zip(self._subset, means, stds, strict=False)
         }
 
         return self

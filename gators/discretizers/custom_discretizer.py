@@ -6,6 +6,7 @@ from gators.discretizers._base_discretizer import (
     deduplicate_bins,
     generate_labels,
 )
+from gators.transformer._base_transformer import ColumnSelection
 
 
 class CustomDiscretizer(_BaseDiscretizer):
@@ -14,7 +15,7 @@ class CustomDiscretizer(_BaseDiscretizer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric column names to discretize. If None, uses all columns in the bins dictionary.
     bins : dict[str, list[float]]
         Dictionary specifying bin edges for each column. Keys are column names, values are lists of bin boundaries.
@@ -94,6 +95,7 @@ class CustomDiscretizer(_BaseDiscretizer):
     └───────────────┴─────────────────────┘
 
     >>> discretizer.subset=['A']
+    >>> discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 3)
@@ -109,7 +111,7 @@ class CustomDiscretizer(_BaseDiscretizer):
     └─────┴─────┴───────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     drop_columns: bool = True
     bins: dict[str, list[float]]
 
@@ -129,8 +131,8 @@ class CustomDiscretizer(_BaseDiscretizer):
             The fitted discretizer instance.
         """
         # Use bins keys if subset not specified
-        if self.subset is None:
-            self.subset = list(self.bins.keys())
+        if self._subset is None:
+            self._subset = list(self.bins.keys())
 
         # Store bins (already provided by user)
         self._bins = deduplicate_bins(dict(self.bins), self.rounding)
@@ -146,7 +148,7 @@ class CustomDiscretizer(_BaseDiscretizer):
 
         # Set column mapping for non-inplace mode
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__discretize_custom"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__discretize_custom"] for col in self._subset}
 
         self._set_output_dtypes()
         return self

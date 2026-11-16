@@ -7,7 +7,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class NumericImputer(_BaseTransformer):
@@ -29,7 +29,7 @@ class NumericImputer(_BaseTransformer):
         - 'backward': Fill with the next non-null value (backward fill)
         - 'zero': Fill missing values with 0
         - 'one': Fill missing values with 1
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to impute. If None, all numeric columns are selected.
     value : int | float, default=0
         Value to use when strategy is 'constant'.
@@ -137,7 +137,7 @@ class NumericImputer(_BaseTransformer):
         "zero",
         "one",
     ]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     value: int | float = 0.0
     drop_columns: bool = True
     inplace: bool = True
@@ -159,31 +159,31 @@ class NumericImputer(_BaseTransformer):
         NumericImputer
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype not in [pl.String, pl.Boolean]
             ]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         # Only compute statistics for strategies that need them
         if self.strategy == "constant":
-            self._statistics = dict.fromkeys(self.subset, self.value)
+            self._statistics = dict.fromkeys(self._subset, self.value)
         elif self.strategy == "median":
             # Compute all medians in single pass
-            median_results = X.select([pl.col(c).median() for c in self.subset]).row(0)
+            median_results = X.select([pl.col(c).median() for c in self._subset]).row(0)
             self._statistics: dict[str, int | float] = {}
-            for i, col in enumerate(self.subset):
+            for i, col in enumerate(self._subset):
                 val = median_results[i]
                 self._statistics[col] = 0 if (val is None or (isinstance(val, float) and math.isnan(val))) else val  # type: ignore[assignment]
         elif self.strategy in ("mean", "min", "max"):
-            results = X.select([getattr(pl.col(c), self.strategy)() for c in self.subset]).row(0)
+            results = X.select([getattr(pl.col(c), self.strategy)() for c in self._subset]).row(0)
             self._statistics = {
                 col: (0 if (val is None or (isinstance(val, float) and math.isnan(val))) else val)
-                for col, val in zip(self.subset, results, strict=False)
+                for col, val in zip(self._subset, results, strict=False)
             }
         elif self.strategy == "most_frequent":
             self._statistics = {
@@ -192,7 +192,7 @@ class NumericImputer(_BaseTransformer):
                     if X[col].drop_nulls().drop_nans().len() > 0
                     else 0
                 )
-                for col in self.subset
+                for col in self._subset
             }
         # No statistics needed for forward, backward, zero, one
 
@@ -211,7 +211,7 @@ class NumericImputer(_BaseTransformer):
         pl.DataFrame
             DataFrame with imputed numeric columns.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
         _float_dtypes = {pl.Float32, pl.Float64}
         # Build all transformations at once based on strategy
@@ -219,7 +219,7 @@ class NumericImputer(_BaseTransformer):
             if self.inplace:
                 transformations = [
                     (pl.col(col).fill_nan(None) if X.schema[col] in _float_dtypes else pl.col(col)).fill_null(strategy=self.strategy)  # type: ignore[arg-type]
-                    for col in self.subset
+                    for col in self._subset
                 ]
             else:
                 transformations = [
@@ -244,12 +244,12 @@ class NumericImputer(_BaseTransformer):
                 return expr.fill_null(stat)
 
             if self.inplace:
-                transformations = [_stat_expr(col) for col in self.subset]
+                transformations = [_stat_expr(col) for col in self._subset]
             else:
                 transformations = [_stat_expr(col).alias(new) for col, [new] in self._column_mapping.items()]
 
         X = X.with_columns(transformations)
 
-        if not self.inplace and self.drop_columns and self.subset is not None:
-            return X.drop(self.subset)
+        if not self.inplace and self.drop_columns and self._subset is not None:
+            return X.drop(self._subset)
         return X

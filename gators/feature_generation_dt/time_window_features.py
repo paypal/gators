@@ -224,7 +224,7 @@ class TimeWindowFeatures(_BaseTransformer):
         # the original numeric column's dtype.
         _float_funcs = {"count", "mean", "std", "median"}
 
-        for num_col in self.subset:
+        for num_col in self._subset:
             for window in self.windows:
                 for fun in self.func:
                     name = f"{fun}_{num_col}_{window}{group_suffix}"
@@ -256,7 +256,7 @@ class TimeWindowFeatures(_BaseTransformer):
         new_columns = []
         group_suffix = f"_{'_'.join(self.by)}" if self.by else ""
 
-        for num_col in self.subset:
+        for num_col in self._subset:
             for window_str, window_polars in self._converted_windows.items():
                 for fun in self.func:
                     default_name = f"{fun}_{num_col}_{window_str}{group_suffix}"
@@ -427,6 +427,6 @@ class TimeWindowFeatures(_BaseTransformer):
         X = X.with_columns(new_columns)
 
         if self.drop_columns:
-            X = X.drop(self.subset)
+            X = X.drop(self._subset)
 
         return X

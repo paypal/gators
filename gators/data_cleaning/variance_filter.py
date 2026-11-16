@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class VarianceFilter(_BaseTransformer):
@@ -13,7 +13,7 @@ class VarianceFilter(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to check for variance. If None, all numeric columns are checked.
     min_std_dev : float
         Minimum standard deviation threshold. Columns with std <= min_std_dev will be dropped. Must be >= 0.0.
@@ -72,7 +72,7 @@ class VarianceFilter(_BaseTransformer):
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     min_std_dev: Annotated[float, Field(ge=0.0)]
     _to_drop: list[str] = PrivateAttr(default_factory=list)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -93,12 +93,12 @@ class VarianceFilter(_BaseTransformer):
         VarianceFilter
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype not in [pl.String, pl.Boolean]
             ]
 
-        self._std_devs = X.select(self.subset).std().row(0, named=True)
+        self._std_devs = X.select(self._subset).std().row(0, named=True)
         self._to_drop = [
             col
             for col, ratio in self._std_devs.items()

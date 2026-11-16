@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class ArcSinSquareRootScaler(_BaseTransformer):
@@ -25,7 +25,7 @@ class ArcSinSquareRootScaler(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric column names to transform. If None, all numeric columns
         (Float64, Int64, Float32, Int32) are automatically selected.
     inplace : bool, default=True
@@ -73,7 +73,7 @@ class ArcSinSquareRootScaler(_BaseTransformer):
     The transformation maps [0, 1] to [0, π/2] (0 to ~1.571).
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -93,13 +93,13 @@ class ArcSinSquareRootScaler(_BaseTransformer):
         ArcSinSquareRootScaler
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype.is_numeric()
             ]
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__arcsin"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__arcsin"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
         return self
 
@@ -117,9 +117,9 @@ class ArcSinSquareRootScaler(_BaseTransformer):
             Transformed DataFrame with arcsin-transformed columns.
         """
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             transformations = [
-                pl.col(col).sqrt().arcsin().alias(col) for col in self.subset
+                pl.col(col).sqrt().arcsin().alias(col) for col in self._subset
             ]
             return X.with_columns(transformations)
 
@@ -128,8 +128,8 @@ class ArcSinSquareRootScaler(_BaseTransformer):
         ]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            assert self.subset is not None
-            return X.drop(self.subset)
+            assert self._subset is not None
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -146,8 +146,8 @@ class ArcSinSquareRootScaler(_BaseTransformer):
             DataFrame with columns restored to their original [0, 1] scale.
         """
         if self.inplace:
-            assert self.subset is not None
-            exprs = [(pl.col(col).sin() ** 2).alias(col) for col in self.subset]
+            assert self._subset is not None
+            exprs = [(pl.col(col).sin() ** 2).alias(col) for col in self._subset]
             return X.with_columns(exprs)
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}
         exprs = [

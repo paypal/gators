@@ -4,7 +4,7 @@ from abc import ABCMeta
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 __all__ = ["_BaseDiscretizer", "generate_labels", "deduplicate_bins"]
 
@@ -90,7 +90,7 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of column names to discretize. If None, all numeric columns are used.
     num_bins : PositiveInt, default=5
         Number of bins to divide each numeric column into.
@@ -155,6 +155,7 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
     └───────────────┴───────────────┘
 
     >>> discretizer.subset=['A']
+    >>> discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 3)
@@ -170,7 +171,7 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
     └─────┴─────┴───────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     num_bins: PositiveInt = 5
     rounding: PositiveInt = 3
     as_numerics: bool = False
@@ -187,7 +188,7 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
         """
         out_dtype = pl.Float64 if self.as_numerics else pl.String
         targeted = (
-            self.subset
+            self._subset
             if self.inplace
             else [name for names in self._column_mapping.values() for name in names]
         )
@@ -207,14 +208,14 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
         pl.DataFrame
             Transformed DataFrame.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         if self.inplace:
             # subset is guaranteed to be set during fit
             transformations = [
                 pl.col(col).cut(breaks=self._bins[col], labels=self._labels[col])
-                for col in self.subset
+                for col in self._subset
             ]
             if self.as_numerics:
                 # to_physical() gives the bin index directly, independent of label text.
@@ -232,6 +233,6 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
         else:
             transformations = [t.cast(pl.String) for t in transformations]
         X = X.with_columns(transformations)
-        if self.drop_columns and self.subset is not None:
-            return X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            return X.drop(self._subset)
         return X

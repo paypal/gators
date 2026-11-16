@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class RoundDigits(_BaseTransformer):
@@ -14,7 +14,7 @@ class RoundDigits(_BaseTransformer):
     ----------
     n_digits : int
         Number of decimal places to keep. Must be >= 0.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         Columns to round. When ``None``, all numeric columns in the
         DataFrame are rounded automatically.
     inplace : bool, default=True
@@ -28,24 +28,24 @@ class RoundDigits(_BaseTransformer):
     """
 
     n_digits: Annotated[int, Field(ge=0)]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "RoundDigits":
         """Fit the transformer by recording which columns to round."""
-        if self.subset is None:
-            self.subset = [col for col in X.columns if X[col].dtype.is_numeric()]
+        if self._subset is None:
+            self._subset = [col for col in X.columns if X[col].dtype.is_numeric()]
         if not self.inplace:
             self._column_mapping = {
-                col: [f"{col}__round_{self.n_digits}digits"] for col in self.subset
+                col: [f"{col}__round_{self.n_digits}digits"] for col in self._subset
             }
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Round the selected columns to the configured number of decimal places."""
-        columns: list[str] = self.subset or []
+        columns: list[str] = self._subset or []
 
         def _round_expr(col: str, alias: str) -> pl.Expr:
             return pl.col(col).round(self.n_digits).alias(alias)

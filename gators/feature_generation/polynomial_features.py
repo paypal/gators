@@ -4,7 +4,7 @@ from itertools import combinations_with_replacement
 import polars as pl
 from pydantic import Field
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class PolynomialFeatures(_BaseTransformer):
@@ -13,7 +13,7 @@ class PolynomialFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         Subset of columns to transform. If None, all columns
         except strings and booleans.
     degree : int, default=2
@@ -68,7 +68,7 @@ class PolynomialFeatures(_BaseTransformer):
     └─────┴─────┴─────┴
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     degree: int = Field(default=2, gt=1)
     interaction_only: bool = False
     include_bias: bool = False
@@ -89,8 +89,8 @@ class PolynomialFeatures(_BaseTransformer):
         PolynomialFeatures
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype not in [pl.String, pl.Boolean]
@@ -99,7 +99,7 @@ class PolynomialFeatures(_BaseTransformer):
         self._poly_terms = [
             ("__".join(combination), combination)
             for i in range(2, self.degree + 1)
-            for combination in combinations_with_replacement(self.subset, i)
+            for combination in combinations_with_replacement(self._subset, i)
             if not self.interaction_only or len(set(combination)) == i
         ]
         self._output_dtypes = dict.fromkeys((name for name, _ in self._poly_terms), pl.Float64)
@@ -125,7 +125,7 @@ class PolynomialFeatures(_BaseTransformer):
         if self.include_bias:
             transformations.append(pl.lit(1).alias("bias"))
 
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         for new_col_name, combination in self._poly_terms:

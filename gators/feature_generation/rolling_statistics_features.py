@@ -6,7 +6,7 @@ from __future__ import annotations
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _VALID_FUNCS = frozenset({"mean", "std", "min", "max", "sum"})
 
@@ -58,7 +58,7 @@ class RollingStatisticsFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]
+    subset : list[str] or polars selector
         Numeric columns to apply rolling statistics to.
     window_size : PositiveInt
         Number of rows in the rolling window.
@@ -113,7 +113,7 @@ class RollingStatisticsFeatures(_BaseTransformer):
     └────────┴───────┴──────────────────────────┴──────────────────────────┴──────────────────────────┴───────────────────────────┘
     """
 
-    subset: list[str]
+    subset: ColumnSelection
     window_size: PositiveInt
     func: list[str]
     by: list[str] | None = None
@@ -153,7 +153,7 @@ class RollingStatisticsFeatures(_BaseTransformer):
             The fitted transformer instance.
         """
         self._new_column_names = [
-            f"{col}__rolling_{fn}_{self.window_size}" for col in self.subset for fn in self.func
+            f"{col}__rolling_{fn}_{self.window_size}" for col in self._subset for fn in self.func
         ]
         self._output_dtypes = dict.fromkeys(self._new_column_names, pl.Float64)
         return self
@@ -174,7 +174,7 @@ class RollingStatisticsFeatures(_BaseTransformer):
         min_samples = self.min_periods if self.min_periods is not None else self.window_size
 
         transformations = []
-        for col in self.subset:
+        for col in self._subset:
             for fn in self.func:
                 new_col = f"{col}__rolling_{fn}_{self.window_size}"
                 base = _rolling_expr(pl.col(col), fn, self.window_size, min_samples)
@@ -186,5 +186,5 @@ class RollingStatisticsFeatures(_BaseTransformer):
 
         result = X.with_columns(transformations)
         if self.drop_columns:
-            result = result.drop(self.subset)
+            result = result.drop(self._subset)
         return result

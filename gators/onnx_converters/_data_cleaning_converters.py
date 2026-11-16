@@ -5,8 +5,8 @@ Importing this module registers all supported converters.
 
 Supported
 ---------
-DropColumns            : drops transformer.subset columns (get_output_columns only)
-SelectColumns          : keeps only transformer.subset columns (get_output_columns only)
+DropColumns            : drops transformer._subset columns (get_output_columns only)
+SelectColumns          : keeps only transformer._subset columns (get_output_columns only)
 DropConstantColumns    : drops _to_drop columns (get_output_columns only)
 DropHighNaNRatio       : drops _to_drop columns (get_output_columns only)
 DropNearConstantColumns: drops _to_drop columns (get_output_columns only)
@@ -88,7 +88,7 @@ def _identity_passthrough(input_names: dict[str, str], output_names: dict[str, s
 
 @get_output_columns.register(DropColumns)
 def _(transformer: DropColumns, input_columns: list[str]) -> list[str]:
-    return _drop_output_cols(input_columns, transformer.subset or [])
+    return _drop_output_cols(input_columns, transformer._subset or [])
 
 
 @to_onnx_nodes.register(DropColumns)
@@ -98,7 +98,7 @@ def _(transformer: DropColumns, input_names, output_names, errors="coerce"):
 
 @get_output_columns.register(SelectColumns)
 def _(transformer: SelectColumns, input_columns: list[str]) -> list[str]:
-    return [c for c in transformer.subset if c in input_columns]
+    return [c for c in transformer._subset if c in input_columns]
 
 
 @to_onnx_nodes.register(SelectColumns)
@@ -211,14 +211,14 @@ def _round_digits_to_onnx_nodes(transformer: RoundDigits, input_names, output_na
     """Round(Mul(X, 10^n)) / 10^n — same column names (inplace)."""
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     factor = float(10 ** transformer.n_digits)
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -277,7 +277,7 @@ def _cast_input_onnx_type(transformer: CastColumns, col: str) -> int:
     # there can diverge from the real upstream tensor (e.g. IsNull's null-indicator
     # columns are hardcoded FLOAT in the graph but declared Float64 at fit time),
     # producing an invalid/mismatched ONNX graph.
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
     if col in subset:
         orig = transformer.__dict__.get('_onnx_orig_input_dtypes')
         dtype = (orig or getattr(transformer, "_input_dtypes", {})).get(col)
@@ -296,7 +296,7 @@ def _cast_output_onnx_type(transformer: CastColumns, col: str) -> int:
     # Not using _output_dtypes here: for float sources cast to String, the ONNX node
     # coerces to Identity (preserving the original float type) since ONNX can't match
     # Polars' float-to-string formatting, which diverges from the true Polars output dtype.
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
     renamed_vals = {name for names in transformer._column_mapping.values() for name in names}
     if (transformer.inplace and col in subset) or col in renamed_vals:
         if transformer.dtype == pl.String:
@@ -348,7 +348,7 @@ def _cast_columns_to_onnx_nodes(
         if transformer.dtype.base_type() in (pl.Datetime, pl.Date, pl.Duration, pl.Time):  # type: ignore[attr-defined]
             check_dtypes = transformer.__dict__.get('_onnx_orig_input_dtypes') or getattr(transformer, "_input_dtypes", {})
             string_sources = [
-                c for c in (transformer.subset or [])
+                c for c in (transformer._subset or [])
                 if check_dtypes.get(c) in (pl.String, pl.Utf8)
             ]
             if string_sources:
@@ -365,7 +365,7 @@ def _cast_columns_to_onnx_nodes(
             check_dtypes = transformer.__dict__.get('_onnx_orig_input_dtypes') or getattr(transformer, "_input_dtypes", {})
             _int_types = {pl.Int8, pl.Int16, pl.Int32, pl.Int64,
                           pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
-            non_bool_non_int = [c for c in (transformer.subset or [])
+            non_bool_non_int = [c for c in (transformer._subset or [])
                                 if check_dtypes.get(c) not in {pl.Boolean} | _int_types]
             if non_bool_non_int:
                 msg = (
@@ -377,15 +377,15 @@ def _cast_columns_to_onnx_nodes(
                     raise OnnxNotSupportedError(msg)
                 return _identity_passthrough(input_names, output_names)
             nodes: list[onnx.NodeProto] = []
-            subset_set = set(transformer.subset or [])
+            subset_set = set(transformer._subset or [])
             for col, in_name in input_names.items():
                 if col not in subset_set and col in output_names:
                     nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
             if not transformer.inplace and not transformer.drop_columns:
-                for col in (transformer.subset or []):
+                for col in (transformer._subset or []):
                     if col in input_names and col in output_names:
                         nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
-            for col in (transformer.subset or []):
+            for col in (transformer._subset or []):
                 if col not in input_names:  # pragma: no cover
                     continue
                 in_name = input_names[col]
@@ -419,18 +419,18 @@ def _cast_columns_to_onnx_nodes(
         return _identity_passthrough(input_names, output_names)
 
     nodes = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     if not transformer.inplace and not transformer.drop_columns:
-        for col in (transformer.subset or []):
+        for col in (transformer._subset or []):
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -450,8 +450,8 @@ def _cast_columns_to_onnx_nodes(
 def _rsd_output_columns(transformer: RoundSignificantDigits, input_columns: list[str]) -> list[str]:
     if transformer.inplace:
         return list(input_columns)
-    subset = set(transformer.subset or [])
-    new_cols = [transformer._column_mapping[c][0] for c in (transformer.subset or [])]
+    subset = set(transformer._subset or [])
+    new_cols = [transformer._column_mapping[c][0] for c in (transformer._subset or [])]
     if transformer.drop_columns:
         return [c for c in input_columns if c not in subset] + new_cols
     return list(input_columns) + new_cols
@@ -470,7 +470,7 @@ def _rsd_to_onnx_nodes(
     """
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
     n = transformer.n_digits
 
     # Scalar constants reused across all columns
@@ -490,11 +490,11 @@ def _rsd_to_onnx_nodes(
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     if not transformer.inplace and not transformer.drop_columns:
-        for col in (transformer.subset or []):
+        for col in (transformer._subset or []):
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]

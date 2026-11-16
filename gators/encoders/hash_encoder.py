@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class HashEncoder(_BaseTransformer):
@@ -25,7 +25,7 @@ class HashEncoder(_BaseTransformer):
         Number of hash buckets.  Controls the trade-off between collision
         rate (lower → more collisions) and the number of distinct encodings
         (higher → fewer collisions but larger range).  Must be ≥ 2.
-    subset : list[str] or None, default=None
+    subset : list[str], polars selector or None, default=None
         Categorical (String, Categorical, Enum, Boolean) columns to encode.
         If ``None``, all such columns are selected automatically.
     inplace : bool, default=True
@@ -61,7 +61,7 @@ class HashEncoder(_BaseTransformer):
     """
 
     n_features: Annotated[int, Field(ge=2)] = 16
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
 
@@ -84,21 +84,21 @@ class HashEncoder(_BaseTransformer):
         HashEncoder
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
             ]
 
-        self._column_mapping = {col: [f"{col}__hash"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__hash"] for col in self._subset}
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
         }
 
         # Pre-compute bucket for each unique training value using Polars (exact parity at inference).
         # Unknown values at ONNX inference time fall back to bucket 0.
-        for col in self.subset:
+        for col in self._subset:
             unique = X[col].cast(pl.String).drop_nulls().unique()
             buckets = (unique.hash(seed=0) % self.n_features).cast(pl.Float64)
             self._hash_mapping_[col] = dict(zip(unique.to_list(), buckets.to_list(), strict=False))
@@ -129,13 +129,13 @@ class HashEncoder(_BaseTransformer):
             hashed = (base.hash(seed=0) % self.n_features).cast(pl.Float64)
             return hashed
 
-        assert self.subset is not None
+        assert self._subset is not None
         if self.inplace:
-            return X.with_columns([_hash_expr(col) for col in self.subset])
+            return X.with_columns([_hash_expr(col) for col in self._subset])
 
-        new_col_exprs = [_hash_expr(col).alias(self._column_mapping[col][0]) for col in self.subset]
+        new_col_exprs = [_hash_expr(col).alias(self._column_mapping[col][0]) for col in self._subset]
         X = X.with_columns(new_col_exprs)
 
-        if self.drop_columns and self.subset:
-            return X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            return X.drop(self._subset)
         return X

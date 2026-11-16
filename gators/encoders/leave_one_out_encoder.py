@@ -112,8 +112,8 @@ class LeaveOneOutEncoder(_BaseEncoder):
         if y is None:
             raise ValueError("LeaveOneOutEncoder requires a target variable (y) for fitting.")
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
@@ -129,7 +129,7 @@ class LeaveOneOutEncoder(_BaseEncoder):
         # Add target as temporary column for grouping
         X_with_target = X.with_columns(y.alias("__target__"))
 
-        for col in self.subset:
+        for col in self._subset:
             # Calculate sum and count for each category
             category_stats = X_with_target.group_by(col).agg(
                 [
@@ -232,7 +232,7 @@ class LeaveOneOutEncoder(_BaseEncoder):
 
         X = X.with_columns(expressions)
 
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
 
         return X

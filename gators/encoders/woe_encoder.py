@@ -4,6 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt
 
+from ..transformer._base_transformer import ColumnSelection
 from ._base_encoder import _BaseEncoder
 
 
@@ -56,7 +57,7 @@ class WOEEncoder(_BaseEncoder):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of categorical columns to encode. If None, all string, categorical, and enum
         columns are selected. Boolean columns are not auto-detected - cast them to String
         first if you want them encoded.
@@ -139,7 +140,7 @@ class WOEEncoder(_BaseEncoder):
     └─────┴───────┴───────────────┴───────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     regularization: Annotated[float, Field(ge=0.0, le=1.0)] = 0.01
     default: float = 0.0
     min_count: PositiveInt | PositiveFloat = 1
@@ -168,14 +169,14 @@ class WOEEncoder(_BaseEncoder):
                 "encoder.fit(X, y=y_train) or pipeline.fit_transform(X, y=y_train)"
             )
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
             ]
         stats = compute_woe_iv(
-            X=X.select(self.subset),
+            X=X.select(self._subset),
             y=y,
             regularization=self.regularization,
         )
@@ -194,8 +195,8 @@ class WOEEncoder(_BaseEncoder):
                 if count >= min_count_threshold
             }
         # Preserve subset order so transform() adds columns in a deterministic sequence
-        self.mapping_ = {col: raw_mapping.get(col, {}) for col in self.subset}
-        self._column_mapping = {col: [f"{col}__encode_woe"] for col in self.subset}
+        self.mapping_ = {col: raw_mapping.get(col, {}) for col in self._subset}
+        self._column_mapping = {col: [f"{col}__encode_woe"] for col in self._subset}
         targeted = (
             self._column_mapping.keys()
             if self.inplace

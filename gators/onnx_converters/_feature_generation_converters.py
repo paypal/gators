@@ -435,14 +435,14 @@ def _asym_to_onnx(
 @get_output_columns.register(FourierFeatures)
 def _fourier_output_cols(transformer: FourierFeatures, input_columns: list[str]) -> list[str]:
     new: list[str] = []
-    for col in transformer.subset:
+    for col in transformer._subset:
         for period in transformer._column_periods[col]:
             period_str = f"{period:g}"
             for k in range(1, transformer.n_harmonics + 1):
                 new.append(f"{col}__fourier_sin_p{period_str}_k{k}")
                 new.append(f"{col}__fourier_cos_p{period_str}_k{k}")
     if transformer.drop_columns:
-        return [c for c in input_columns if c not in set(transformer.subset)] + new
+        return [c for c in input_columns if c not in set(transformer._subset)] + new
     return list(input_columns) + new
 
 
@@ -458,7 +458,7 @@ def _fourier_to_onnx(
     initializers: list[onnx.TensorProto] = []
 
     two_pi = 2.0 * math.pi
-    for col in transformer.subset:
+    for col in transformer._subset:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -495,13 +495,13 @@ def _fourier_to_onnx(
 
 @get_output_columns.register(PolynomialFeatures)
 def _poly_output_cols(transformer: PolynomialFeatures, input_columns: list[str]) -> list[str]:
-    if transformer.subset is None:  # pragma: no cover
+    if transformer._subset is None:  # pragma: no cover
         return list(input_columns)
     new: list[str] = []
     if transformer.include_bias:
         new.append("bias")
     for deg in range(2, transformer.degree + 1):
-        for combo in combinations_with_replacement(transformer.subset, deg):
+        for combo in combinations_with_replacement(transformer._subset, deg):
             if transformer.interaction_only and len(set(combo)) != deg:
                 continue
             new.append("__".join(combo))
@@ -519,14 +519,14 @@ def _poly_to_onnx(
     nodes = _passthrough(input_names, output_names)
     initializers: list[onnx.TensorProto] = []
 
-    if transformer.subset is None:  # pragma: no cover
+    if transformer._subset is None:  # pragma: no cover
         return nodes, initializers
 
     if transformer.include_bias:
         bias_out = output_names.get("bias", "bias")
         # Produce a vector of 1.0 with the same length as the first input column:
         # 0 * col + 1.0  avoids needing to know N at graph-build time.
-        any_col = next((c for c in transformer.subset if c in input_names), None)
+        any_col = next((c for c in transformer._subset if c in input_names), None)
         if any_col is not None:
             in_name = input_names[any_col]
             zero_init = "PolyFeatures__bias_zero"
@@ -539,7 +539,7 @@ def _poly_to_onnx(
             nodes.append(oh.make_node("Add", inputs=[zero_mul, one_init], outputs=[bias_out]))
 
     for deg in range(2, transformer.degree + 1):
-        for combo in combinations_with_replacement(transformer.subset, deg):
+        for combo in combinations_with_replacement(transformer._subset, deg):
             if transformer.interaction_only and len(set(combo)) != deg:
                 continue
             if not all(c in input_names for c in combo):  # pragma: no cover
@@ -1623,7 +1623,7 @@ def _rule_to_onnx(
 def _gsf_output_columns(transformer: GroupStatisticsFeatures, input_columns: list[str]) -> list[str]:
     new_cols = [name for names in transformer._column_mapping.values() for name in names]
     if transformer.drop_columns:
-        dropped = set(transformer.subset)
+        dropped = set(transformer._subset)
         return [c for c in input_columns if c not in dropped] + new_cols
     return list(input_columns) + new_cols
 
@@ -1646,7 +1646,7 @@ def _gsf_output_onnx_type(transformer: GroupStatisticsFeatures, col: str) -> int
     if col in {name for names in transformer._column_mapping.values() for name in names}:
         # The converter casts the DOUBLE Gather output to the numeric input type when
         # onnx_type != DOUBLE, so stat columns match the input precision.
-        for num_col in (transformer.subset or []):
+        for num_col in (transformer._subset or []):
             t = _gsf_input_onnx_type(transformer, num_col)
             if t != TensorProto.STRING:
                 return t
@@ -1675,7 +1675,7 @@ def _gsf_to_onnx_nodes(
     initializers: list[onnx.TensorProto] = []
 
     generated = {name for names in transformer._column_mapping.values() for name in names}
-    subset_set = set(transformer.subset or [])
+    subset_set = set(transformer._subset or [])
     by_set = set(transformer.by)
 
     # Passthrough: columns not in subset, not in by, and not a generated feature column
@@ -1690,7 +1690,7 @@ def _gsf_to_onnx_nodes(
                 "Identity", inputs=[input_names[groupby_col]], outputs=[output_names[groupby_col]]
             ))
 
-    for num_col in transformer.subset:
+    for num_col in transformer._subset:
         if num_col not in input_names:  # pragma: no cover
             continue
         num_in = input_names[num_col]

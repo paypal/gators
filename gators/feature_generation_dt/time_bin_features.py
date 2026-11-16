@@ -4,7 +4,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class TimeBinFeatures(_BaseTransformer):
@@ -17,7 +17,7 @@ class TimeBinFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of datetime columns to extract features from. If None, all datetime columns
         will be used.
     bin_types : list[Literal["part_of_day", "season", "time_of_month", "time_of_year", "rush_hour", "day"]], default=["part_of_day", "season", "time_of_month", "time_of_year", "rush_hour"]
@@ -103,7 +103,7 @@ class TimeBinFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     bin_types: list[
         Literal["part_of_day", "season", "time_of_month", "time_of_year", "rush_hour", "day"]
     ] = ["part_of_day", "season", "time_of_month", "time_of_year", "rush_hour", "day"]
@@ -144,11 +144,11 @@ class TimeBinFeatures(_BaseTransformer):
         TimeBinFeatures
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.Datetime or dtype == pl.Date
             ]
-        for col in self.subset:
+        for col in self._subset:
             dtype = X.schema[col]
             self._dt_units[col] = dtype.time_unit if hasattr(dtype, 'time_unit') else 'date'
         ordered_bin_types = [
@@ -156,7 +156,7 @@ class TimeBinFeatures(_BaseTransformer):
             if b in self.bin_types
         ]
         self._column_mapping = {
-            col: [f"{col}__{bin_type}" for bin_type in ordered_bin_types] for col in self.subset
+            col: [f"{col}__{bin_type}" for bin_type in ordered_bin_types] for col in self._subset
         }
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names
@@ -176,12 +176,12 @@ class TimeBinFeatures(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with time bin features.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         new_columns = []
 
-        for col in self.subset:
+        for col in self._subset:
             hour = pl.col(col).dt.hour()
             month = pl.col(col).dt.month()
             day = pl.col(col).dt.day()
@@ -262,7 +262,7 @@ class TimeBinFeatures(_BaseTransformer):
 
         X = X.with_columns(new_columns)
 
-        if self.drop_columns and self.subset is not None:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            X = X.drop(self._subset)
 
         return X

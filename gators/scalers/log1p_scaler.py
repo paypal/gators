@@ -4,7 +4,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class Log1pScaler(_BaseTransformer):
@@ -29,7 +29,7 @@ class Log1pScaler(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric column names to transform. If None, all numeric columns
         (Float64, Int64, Float32, Int32) are automatically selected.
     base : Literal['e', '10', '2'], default='e'
@@ -113,7 +113,7 @@ class Log1pScaler(_BaseTransformer):
     └───────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     base: Literal["e", "10", "2"] = "e"
     inplace: bool = True
     drop_columns: bool = True
@@ -134,9 +134,9 @@ class Log1pScaler(_BaseTransformer):
         Log1pScaler
             The fitted transformer instance.
         """
-        if not self.subset:
+        if not self._subset:
             # Use set for O(1) dtype lookup instead of list O(n) lookup
-            self.subset = [
+            self._subset = [
                 col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype.is_numeric()
             ]
 
@@ -149,7 +149,7 @@ class Log1pScaler(_BaseTransformer):
             suffix = "log1p_2"
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__{suffix}"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__{suffix}"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
         return self
 
@@ -184,16 +184,16 @@ class Log1pScaler(_BaseTransformer):
                 return (pl.col(col) + 1).log(base=2)
 
         if self.inplace:
-            assert self.subset is not None
-            transformations = [log_func(col).alias(col) for col in self.subset]
+            assert self._subset is not None
+            transformations = [log_func(col).alias(col) for col in self._subset]
             return X.with_columns(transformations)
 
         # Build all transformations using pre-selected function
         transformations = [log_func(col).alias(new) for col, [new] in self._column_mapping.items()]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            assert self.subset is not None
-            return X.drop(self.subset)
+            assert self._subset is not None
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -210,13 +210,13 @@ class Log1pScaler(_BaseTransformer):
             DataFrame with columns restored to their original scale.
         """
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             if self.base == "e":
-                exprs = [(pl.col(col).exp() - 1).alias(col) for col in self.subset]
+                exprs = [(pl.col(col).exp() - 1).alias(col) for col in self._subset]
             elif self.base == "10":
-                exprs = [(pl.lit(10.0) ** pl.col(col) - 1).alias(col) for col in self.subset]
+                exprs = [(pl.lit(10.0) ** pl.col(col) - 1).alias(col) for col in self._subset]
             else:  # "2"
-                exprs = [(pl.lit(2.0) ** pl.col(col) - 1).alias(col) for col in self.subset]
+                exprs = [(pl.lit(2.0) ** pl.col(col) - 1).alias(col) for col in self._subset]
             return X.with_columns(exprs)
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}
         if self.base == "e":

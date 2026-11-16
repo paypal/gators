@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import NonNegativeInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class SplitExtract(_BaseTransformer):
@@ -11,7 +11,7 @@ class SplitExtract(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]
+    subset : list[str] or polars selector
         List of column names to split and extract from.
     by : str
         Delimiter to split the columns by.
@@ -63,7 +63,7 @@ class SplitExtract(_BaseTransformer):
     └──────────────────┴────────────────────┘
     """
 
-    subset: list[str]
+    subset: ColumnSelection
     by: str
     n: NonNegativeInt
     drop_columns: bool = True
@@ -86,7 +86,7 @@ class SplitExtract(_BaseTransformer):
         """
         by_clean = self.by.replace(" ", "_")
         self._column_mapping = {
-            col: [f"{col}__split_{by_clean}_{self.n}"] for col in self.subset
+            col: [f"{col}__split_{by_clean}_{self.n}"] for col in self._subset
         }
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names
@@ -109,7 +109,7 @@ class SplitExtract(_BaseTransformer):
         # Split and extract in a single expression using a subquery approach
         new_columns = []
         by = self.by.replace(" ", "_")
-        for col in self.subset:
+        for col in self._subset:
             split_expr = pl.col(col).str.split(by=self.by)
             new_columns.append(
                 pl.when(split_expr.list.len() > self.n)
@@ -121,6 +121,6 @@ class SplitExtract(_BaseTransformer):
         X = X.with_columns(new_columns)
 
         if self.drop_columns:
-            X = X.drop(self.subset)
+            X = X.drop(self._subset)
 
         return X

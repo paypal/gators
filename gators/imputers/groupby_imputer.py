@@ -4,7 +4,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class GroupByImputer(_BaseTransformer):
@@ -21,7 +21,7 @@ class GroupByImputer(_BaseTransformer):
 
         - 'median': Fill with the median of each group
         - 'mean': Fill with the mean of each group
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to impute. If None, all numeric columns (except group_by_column) are selected.
     inplace : bool, default=True
         If True, impute values in the original columns.
@@ -87,7 +87,7 @@ class GroupByImputer(_BaseTransformer):
 
     group_by_column: str
     strategy: Literal["median", "mean"]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     drop_columns: bool = True
     inplace: bool = True
     _statistics: dict[str, dict[str, int | float]] = PrivateAttr(default_factory=dict)
@@ -108,9 +108,9 @@ class GroupByImputer(_BaseTransformer):
         GroupByImputer
             The fitted transformer instance.
         """
-        if not self.subset:
+        if not self._subset:
             # Auto-detect numeric columns
-            self.subset = [
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype not in [pl.String, pl.Boolean] and col != self.group_by_column
@@ -118,21 +118,21 @@ class GroupByImputer(_BaseTransformer):
 
         if not self.inplace:
             self._column_mapping = {
-                col: [f"{col}__impute_groupby_{self.strategy}"] for col in self.subset
+                col: [f"{col}__impute_groupby_{self.strategy}"] for col in self._subset
             }
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         # Compute group statistics for all columns in a single group_by pass
         agg_fn = pl.Expr.median if self.strategy == "median" else pl.Expr.mean
         group_stats = X.group_by(self.group_by_column).agg(
-            [agg_fn(pl.col(col)).alias(col) for col in self.subset]
+            [agg_fn(pl.col(col)).alias(col) for col in self._subset]
         )
         groups = group_stats[self.group_by_column].to_list()
         # median()/mean() always return Float64; round back to int for integer columns
         # so the imputed dtype matches the original column dtype.
         _int_dtypes = {pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
         col_dtypes = dict(zip(X.columns, X.dtypes, strict=False))
-        for col in self.subset:
+        for col in self._subset:
             values = group_stats[col].to_list()
             if col_dtypes.get(col) in _int_dtypes:
                 values = [None if v is None else int(round(v)) for v in values]
@@ -155,10 +155,10 @@ class GroupByImputer(_BaseTransformer):
         """
         # Join all group statistics to the dataframe first
         temp_columns = []
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
-        for col in self.subset:
+        for col in self._subset:
             # Create temporary column name for group statistics
             temp_col = f"__{col}_group_stat"
             temp_columns.append(temp_col)
@@ -176,7 +176,7 @@ class GroupByImputer(_BaseTransformer):
         # Build transformations for each column
         transformations = []
 
-        for col in self.subset:
+        for col in self._subset:
             temp_col = f"__{col}_group_stat"
 
             # Fill nulls in the original column with group statistics
@@ -192,7 +192,7 @@ class GroupByImputer(_BaseTransformer):
         # Drop temporary columns
         X = X.drop(temp_columns)
 
-        if not self.inplace and self.drop_columns and self.subset is not None:
-            return X.drop(self.subset)
+        if not self.inplace and self.drop_columns and self._subset is not None:
+            return X.drop(self._subset)
 
         return X

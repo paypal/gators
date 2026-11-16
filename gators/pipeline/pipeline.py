@@ -32,7 +32,7 @@ def _transformer_source_columns(transformer: Any) -> list[str]:
     (``trim_to``) need this full set to avoid dropping/ignoring columns those
     generators still depend on.
     """
-    cols: list[str] = list(getattr(transformer, "subset", None) or [])
+    cols: list[str] = list(getattr(transformer, "_subset", None) or [])
     for op in getattr(transformer, "operations", None) or []:
         if isinstance(op, dict) and "column" in op:
             cols.append(op["column"])
@@ -624,12 +624,12 @@ class Pipeline(_BaseTransformer):
         for j, i in enumerate(sorted_keep):
             name, transformer = self.steps[i]
             available = set(trimmed_cols[j])  # cols before step i in trimmed pipeline
-            orig_subset = set(getattr(transformer, "subset", None) or [])
+            orig_subset = set(getattr(transformer, "_subset", None) or [])
             t = copy.deepcopy(transformer)
 
-            if hasattr(t, "subset") and t.subset:
-                t.subset = [c for c in t.subset if c in available]
-            new_subset = set(getattr(t, "subset", None) or [])
+            if getattr(t, "_subset", None):
+                t._subset = [c for c in t._subset if c in available]
+            new_subset = set(getattr(t, "_subset", None) or [])
 
             # Restrict column-keyed fitted dicts to available columns — but only when
             # a dict is actually keyed by subset column names (e.g. WOEEncoder's

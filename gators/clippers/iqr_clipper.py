@@ -2,6 +2,7 @@
 import polars as pl
 from pydantic import Field
 
+from ..transformer._base_transformer import ColumnSelection
 from ._base_clipper import _BaseClipper
 
 
@@ -21,7 +22,7 @@ class IQRClipper(_BaseClipper):
         Must be a positive number. Common values:
         - 1.5: Standard box plot outlier threshold
         - 3.0: Extreme outlier threshold
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to clip. If None, all numeric columns are selected.
     inplace : bool, default=True
         If True, clip values in the original columns.
@@ -95,7 +96,7 @@ class IQRClipper(_BaseClipper):
     """
 
     n_iqrs: float = Field(default=1.5, gt=0.0)
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "IQRClipper":
         """Fit the transformer by computing IQR-based clipping bounds.
@@ -112,27 +113,27 @@ class IQRClipper(_BaseClipper):
         IQRClipper
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype not in [pl.String, pl.Boolean]
             ]
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__clip_iqr"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__clip_iqr"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         # Compute Q1 and Q3 for all columns in a single operation
         exprs = []
-        for col in self.subset:
+        for col in self._subset:
             exprs.append(pl.col(col).quantile(0.25).alias(f"{col}_q1"))
             exprs.append(pl.col(col).quantile(0.75).alias(f"{col}_q3"))
 
         stats = X.select(exprs).to_dicts()[0]
 
         # Calculate IQR and clipping bounds for each column
-        for col in self.subset:
+        for col in self._subset:
             q1 = stats[f"{col}_q1"]
             q3 = stats[f"{col}_q3"]
             iqr = q3 - q1

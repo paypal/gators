@@ -56,7 +56,7 @@ class TestFit:
         X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, 6.0]})
         imp = KNNImputer(n_neighbors=1)
         imp.fit(X)
-        assert imp.subset == ["A"]
+        assert imp.subset_ == ["A"]
 
     def test_fit_detects_feature_cols(self, X_simple):
         imp = KNNImputer(n_neighbors=2, subset=["A"])

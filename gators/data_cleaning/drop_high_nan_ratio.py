@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class DropHighNaNRatio(_BaseTransformer):
@@ -15,7 +15,7 @@ class DropHighNaNRatio(_BaseTransformer):
     ----------
     max_ratio : float
         Maximum allowed ratio of NaN values (0.0-1.0). Columns with NaN ratio >= max_ratio will be dropped.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to check for high NaN ratio. If None, all columns are checked.
 
     Examples
@@ -103,7 +103,7 @@ class DropHighNaNRatio(_BaseTransformer):
     """
 
     max_ratio: Annotated[float, Field(ge=0.0, le=1.0)]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     _to_drop: list[str] = PrivateAttr(default_factory=list)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "DropHighNaNRatio":
@@ -121,9 +121,9 @@ class DropHighNaNRatio(_BaseTransformer):
         DropHighNaNRatio
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = list(X.columns)
-        ratios = X[self.subset].with_columns(pl.all().is_null()).mean().row(0, named=True)
+        if not self._subset:
+            self._subset = list(X.columns)
+        ratios = X[self._subset].with_columns(pl.all().is_null()).mean().row(0, named=True)
         self._to_drop = [col for col, ratio in ratios.items() if ratio >= self.max_ratio]
         return self
 

@@ -9,7 +9,7 @@ import numpy as np
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _NUMERIC_DTYPES = frozenset(
     {
@@ -61,7 +61,7 @@ class IterativeImputer(_BaseTransformer):
     ----------
     max_iter : PositiveInt, default=10
         Number of full passes over the imputable columns.
-    subset : list[str] or None, default=None
+    subset : list[str], polars selector or None, default=None
         Numeric columns to impute.  If ``None``, all numeric columns that
         contain at least one null in the training data are selected.
     initial_strategy : {'mean', 'median'}, default='mean'
@@ -101,7 +101,7 @@ class IterativeImputer(_BaseTransformer):
     """
 
     max_iter: PositiveInt = 10
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     initial_strategy: Literal["mean", "median"] = "mean"
     inplace: bool = True
     drop_columns: bool = True
@@ -142,15 +142,15 @@ class IterativeImputer(_BaseTransformer):
         self._orig_dtypes = {col: X.schema[col] for col in self._feature_cols}
 
         # Determine which columns to impute
-        if self.subset is None:
+        if self._subset is None:
             impute_cols = [col for col in self._feature_cols if X[col].null_count() > 0]
         else:
-            impute_cols = [col for col in self.subset if col in self._feat_col_idx]
+            impute_cols = [col for col in self._subset if col in self._feat_col_idx]
         # Store resolved subset so transform can re-use it
-        self.subset = impute_cols
+        self._subset = impute_cols
         # Identity mapping: these imputers fill nulls in-place, no renaming.
-        self._column_mapping = {col: [col] for col in self.subset}
-        self._output_dtypes = {col: self._orig_dtypes[col] for col in self.subset}
+        self._column_mapping = {col: [col] for col in self._subset}
+        self._output_dtypes = {col: self._orig_dtypes[col] for col in self._subset}
 
         if not self._feature_cols:
             return self
@@ -217,7 +217,7 @@ class IterativeImputer(_BaseTransformer):
         pl.DataFrame
             DataFrame with imputed numeric columns.
         """
-        if not self._feature_cols or not self.subset:
+        if not self._feature_cols or not self._subset:
             return X
 
         X_np = self._to_numpy(X)
@@ -250,7 +250,7 @@ class IterativeImputer(_BaseTransformer):
         # Write imputed columns back — only columns that were in subset,
         # restoring each column's original dtype (regression predictions are float64).
         _int_dtypes = {pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
-        subset_set = set(self.subset if self.subset else [])
+        subset_set = set(self._subset if self._subset else [])
         result = X
         for j, col in enumerate(self._feature_cols):
             if col in subset_set and null_mask[:, j].any():

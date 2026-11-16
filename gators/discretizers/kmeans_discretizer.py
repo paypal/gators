@@ -119,8 +119,8 @@ class KMeansDiscretizer(_BaseDiscretizer):
             The fitted discretizer instance.
         """
         # Auto-detect numeric columns if not specified
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in X.schema.items()
                 if dtype in [pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64]
@@ -131,7 +131,7 @@ class KMeansDiscretizer(_BaseDiscretizer):
         self._bins = {}
         self._centroids = {}
 
-        for col in self.subset:
+        for col in self._subset:
             # Extract column data and impute nulls with median
             X_col = X.select(pl.col(col).fill_null(pl.col(col).median())).to_numpy().reshape(-1, 1)
 
@@ -178,7 +178,7 @@ class KMeansDiscretizer(_BaseDiscretizer):
 
         # Set column mapping for non-inplace mode
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__dic_kmeans"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__dic_kmeans"] for col in self._subset}
 
         self._set_output_dtypes()
         return self

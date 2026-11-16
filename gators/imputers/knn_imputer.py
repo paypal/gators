@@ -4,7 +4,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _NUMERIC_DTYPES = frozenset(
     {
@@ -54,7 +54,7 @@ class KNNImputer(_BaseTransformer):
     ----------
     n_neighbors : int, default=5
         Number of nearest neighbors to use for imputation.
-    subset : list[str] or None, default=None
+    subset : list[str], polars selector or None, default=None
         Numeric columns to impute.  If ``None``, all numeric columns that
         contain at least one null in the training data are selected
         automatically.
@@ -103,7 +103,7 @@ class KNNImputer(_BaseTransformer):
     """
 
     n_neighbors: PositiveInt = 5
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     weights: Literal["uniform", "distance"] = "uniform"
     inplace: bool = True
     drop_columns: bool = True
@@ -135,34 +135,34 @@ class KNNImputer(_BaseTransformer):
         """
         dtype_map = dict(zip(X.columns, X.dtypes, strict=False))
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col in X.columns
                 if dtype_map[col] in _NUMERIC_DTYPES and X[col].null_count() > 0
             ]
 
         self._feature_cols_ = [
-            col for col in X.columns if col not in self.subset and dtype_map[col] in _NUMERIC_DTYPES
+            col for col in X.columns if col not in self._subset and dtype_map[col] in _NUMERIC_DTYPES
         ]
 
         # Reference pool: rows with no nulls in either subset or feature cols
-        all_cols = self._feature_cols_ + self.subset
+        all_cols = self._feature_cols_ + self._subset
         complete_mask = pl.all_horizontal([pl.col(c).is_not_null() for c in all_cols])
         self._train_df_ = X.filter(complete_mask).select(all_cols)
 
         # Global median fallback (used when no feature cols are available)
         source = self._train_df_ if len(self._train_df_) > 0 else X
-        stats = source.select([pl.col(c).median() for c in self.subset]).row(0)
-        self._orig_dtypes_ = {col: dtype_map[col] for col in self.subset}
+        stats = source.select([pl.col(c).median() for c in self._subset]).row(0)
+        self._orig_dtypes_ = {col: dtype_map[col] for col in self._subset}
         # Identity mapping: this imputer fills nulls in-place, no renaming.
-        self._column_mapping = {col: [col] for col in self.subset}
-        self._output_dtypes = {col: self._orig_dtypes_[col] for col in self.subset}
+        self._column_mapping = {col: [col] for col in self._subset}
+        self._output_dtypes = {col: self._orig_dtypes_[col] for col in self._subset}
         self._global_stats_ = {
             col: (
                 self._round_if_int(val if val is not None else 0.0, col)
             )
-            for col, val in zip(self.subset, stats, strict=False)
+            for col, val in zip(self._subset, stats, strict=False)
         }
 
         return self
@@ -180,10 +180,10 @@ class KNNImputer(_BaseTransformer):
         pl.DataFrame
             DataFrame with nulls in ``subset`` columns filled.
         """
-        if not self.subset:
+        if not self._subset:
             return X  # pragma: no cover
 
-        has_null = pl.any_horizontal([pl.col(c).is_null() for c in self.subset])
+        has_null = pl.any_horizontal([pl.col(c).is_null() for c in self._subset])
         X_indexed = X.with_row_index("__row_idx__")
         rows_to_impute = X_indexed.filter(has_null)
 
@@ -193,7 +193,7 @@ class KNNImputer(_BaseTransformer):
         # Group rows by their missing pattern so each group can share one
         # cross-join with the training pool.
         pattern_expr = pl.concat_str(
-            [pl.col(c).is_null().cast(pl.String) for c in self.subset],
+            [pl.col(c).is_null().cast(pl.String) for c in self._subset],
             separator=",",
         ).alias("__pattern__")
         rows_to_impute = rows_to_impute.with_columns(pattern_expr)
@@ -202,7 +202,7 @@ class KNNImputer(_BaseTransformer):
         for pattern_val in rows_to_impute["__pattern__"].unique().to_list():
             group = rows_to_impute.filter(pl.col("__pattern__") == pattern_val).drop("__pattern__")
 
-            fill_cols = [c for c in self.subset if group[c].null_count() > 0]
+            fill_cols = [c for c in self._subset if group[c].null_count() > 0]
             # Only use feature columns that are non-null in the entire group
             avail_features = [c for c in self._feature_cols_ if group[c].null_count() == 0]
 

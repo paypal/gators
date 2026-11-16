@@ -157,7 +157,7 @@ def test_groupby_imputer_auto_detect_numeric():
     imputer.fit(X)
 
     # Should auto-detect num1 and num2
-    assert set(imputer.subset) == {"num1", "num2"}
+    assert set(imputer.subset_) == {"num1", "num2"}
 
 
 def test_groupby_imputer_single_value_per_group():

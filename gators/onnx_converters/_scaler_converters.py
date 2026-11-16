@@ -57,13 +57,13 @@ def _standard_scaler_to_onnx_nodes(
     """
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    targeted = set(transformer.subset or [])
+    targeted = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in targeted:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -103,7 +103,7 @@ def _col_passthrough_and_targeted(
 ) -> tuple[list[onnx.NodeProto], set[str]]:
     """Emit Identity nodes for non-targeted columns; return set of targeted column names."""
     if targeted is None:
-        targeted = set(transformer.subset or [])
+        targeted = set(transformer._subset or [])
     nodes = [
         oh.make_node("Identity", inputs=[v], outputs=[output_names[k]])
         for k, v in input_names.items()
@@ -124,7 +124,7 @@ def _minmax_scaler_to_onnx_nodes(
     """(X - min) * (1/(max-min))  as  Mul(Sub(X, offset), scale)."""
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -151,7 +151,7 @@ def _robust_scaler_to_onnx_nodes(
     """scale * (X - median)."""
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -179,7 +179,7 @@ def _log1p_scaler_to_onnx_nodes(
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
     base = transformer.base
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -212,7 +212,7 @@ def _arcsinh_scaler_to_onnx_nodes(
 ) -> tuple[list, list]:
     """Asinh(X).  onnxruntime only supports Asinh for float32; Cast-bridges when input is float64."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -240,7 +240,7 @@ def _arcsin_sqrt_scaler_to_onnx_nodes(
     """Asin(Sqrt(X)).  onnxruntime only supports Asin for float32; Cast-bridges when input is float64."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -270,7 +270,7 @@ def _power_scaler_to_onnx_nodes(
     """Pow(X, power)."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]

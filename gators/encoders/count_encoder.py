@@ -125,15 +125,15 @@ class CountEncoder(_BaseEncoder):
         CountEncoder
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
             ]
         self.mapping_ = {
             col: dict(zip(d[col].to_list(), d["count"].to_list(), strict=False))
-            for col in self.subset
+            for col in self._subset
             if not (d := X[col].value_counts()).is_empty()
         }
         min_threshold_count = self.min_count if self.min_count >= 1 else self.min_count * len(X)
@@ -141,7 +141,7 @@ class CountEncoder(_BaseEncoder):
             col: {k: v for k, v in counts.items() if v >= min_threshold_count}
             for col, counts in self.mapping_.items()
         }
-        self._column_mapping = {col: [f"{col}__count_enc"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__count_enc"] for col in self._subset}
         targeted = (
             self._column_mapping.keys()
             if self.inplace

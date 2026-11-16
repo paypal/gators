@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class Lower(_BaseTransformer):
@@ -48,7 +48,7 @@ class Lower(_BaseTransformer):
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     drop_columns: bool = True
     inplace: bool = True
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -68,12 +68,12 @@ class Lower(_BaseTransformer):
         Lower
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype in [pl.String, pl.Boolean, pl.Enum]
             ]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__lower"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__lower"] for col in self._subset}
             self._output_dtypes = {
                 new: pl.String for names in self._column_mapping.values() for new in names
             }
@@ -92,12 +92,12 @@ class Lower(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         if self.inplace:
             transformations = [
-                pl.col(col).cast(pl.String).str.to_lowercase() for col in self.subset
+                pl.col(col).cast(pl.String).str.to_lowercase() for col in self._subset
             ]
             return X.with_columns(transformations)
 
@@ -106,6 +106,6 @@ class Lower(_BaseTransformer):
             for col, [new_col] in self._column_mapping.items()
         ]
         X = X.with_columns(transformations)
-        if self.drop_columns and self.subset is not None:
-            return X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            return X.drop(self._subset)
         return X

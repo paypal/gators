@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class Split(_BaseTransformer):
@@ -14,7 +14,7 @@ class Split(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]
+    subset : list[str] or polars selector
         List of column names to split.
     by : str
         Delimiter to split the columns by.
@@ -67,7 +67,7 @@ class Split(_BaseTransformer):
     └──────────────────────┴─────────────────────┴─────────────────────┘
     """
 
-    subset: list[str]
+    subset: ColumnSelection
     by: str
     max_splits: PositiveInt
     drop_columns: bool = True
@@ -91,7 +91,7 @@ class Split(_BaseTransformer):
         by_clean = self.by.replace(" ", "_")
         self._column_mapping = {
             col: [f"{col}__split_{by_clean}_{i}" for i in range(self.max_splits)]
-            for col in self.subset
+            for col in self._subset
         }
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names
@@ -115,7 +115,7 @@ class Split(_BaseTransformer):
 
         # Collect all column expressions
         new_columns = []
-        for col in self.subset:
+        for col in self._subset:
             for i in range(self.max_splits):
                 new_col_name = f"{col}__split_{by_clean}_{i}"
                 new_columns.append(
@@ -130,6 +130,6 @@ class Split(_BaseTransformer):
         X = X.with_columns(new_columns)
 
         if self.drop_columns:
-            X = X.drop(self.subset)
+            X = X.drop(self._subset)
 
         return X

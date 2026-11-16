@@ -194,15 +194,15 @@ class GeometricDiscretizer(_BaseDiscretizer):
             The fitted discretizer instance.
         """
         # Auto-detect numeric columns if not specified
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype in [pl.Float64, pl.Int64, pl.Float32, pl.Int32]
             ]
 
         # Compute geometric bins - pass subset to avoid creating intermediate DataFrame
-        self._bins = compute_geometric_bins(X, self.num_bins, subset=self.subset)
+        self._bins = compute_geometric_bins(X, self.num_bins, subset=self._subset)
         self._bins = deduplicate_bins(self._bins, self.rounding)
 
         # Generate labels with proper rounding
@@ -216,7 +216,7 @@ class GeometricDiscretizer(_BaseDiscretizer):
 
         # Set column mapping for non-inplace mode
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__discretize_geom"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__discretize_geom"] for col in self._subset}
 
         self._set_output_dtypes()
         return self

@@ -4,7 +4,7 @@ import re
 import polars as pl
 from pydantic import PositiveFloat, PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _norm_col = re.compile(r'_{3,}')
 
@@ -17,7 +17,7 @@ class OneHotEncoder(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of string columns to encode. If None, all string columns are selected.
     categories : dict[str, list[str]], default=None
         Pre-defined categories for each column. If None, categories are inferred from data during fit.
@@ -93,11 +93,20 @@ class OneHotEncoder(_BaseTransformer):
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     column_categories: dict[str, list[str]] | None = None
     min_count: PositiveInt | PositiveFloat = 1
     drop_columns: bool = True
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+    # Categories used by transform: a copy of ``column_categories`` when given, otherwise
+    # learned by fit. Kept apart from the parameter so a refit learns them again.
+    _column_categories: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+
+    @property
+    def column_categories_(self) -> dict[str, list[str]]:
+        """Categories encoded for each column, as given or learned by ``fit``."""
+        self.check_is_fitted()
+        return {col: list(cats) for col, cats in self._column_categories.items()}
 
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "OneHotEncoder":
@@ -116,35 +125,38 @@ class OneHotEncoder(_BaseTransformer):
             The fitted transformer instance.
         """
         if self.column_categories:
+            self._column_categories = {
+                col: list(cats) for col, cats in self.column_categories.items()
+            }
             # dict preserves insertion order; a set here would make column order (and
             # therefore output column order) nondeterministic across runs.
-            self.subset = list(self.column_categories.keys())
+            self._subset = list(self._column_categories.keys())
             self._column_mapping = {
                 col: [_norm_col.sub("__", f"{col}__{cat}") for cat in cats]
-                for col, cats in self.column_categories.items()
+                for col, cats in self._column_categories.items()
             }
             self._set_output_dtypes()
             return self
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype.base_type() in self._CAT_DTYPES
             ]
 
-        X_filled = X.with_columns([pl.col(col).fill_null("MISSING__") for col in self.subset])
+        X_filled = X.with_columns([pl.col(col).fill_null("MISSING__") for col in self._subset])
 
-        self.column_categories = {}
+        self._column_categories = {}
         n = len(X)
         threshold = self.min_count if self.min_count >= 1 else self.min_count * n
 
-        for col in self.subset:
+        for col in self._subset:
             counts = X_filled[col].value_counts(sort=True)
             valid_categories = counts.filter(pl.col("count") >= threshold)
-            self.column_categories[col] = valid_categories[col].to_list()
+            self._column_categories[col] = valid_categories[col].to_list()
 
         self._column_mapping = {
             col: [_norm_col.sub("__", f"{col}__{cat}") for cat in cats]
-            for col, cats in self.column_categories.items()
+            for col, cats in self._column_categories.items()
         }
         self._set_output_dtypes()
         return self
@@ -170,11 +182,11 @@ class OneHotEncoder(_BaseTransformer):
         pl.DataFrame
             DataFrame with one-hot encoded columns (one binary column per category).
         """
-        if self.column_categories is None:
+        if not self._column_categories:
             return X  # pragma: no cover
 
         # Use native Polars to_dummies - single efficient call
-        cols_to_encode = list(self.column_categories.keys())
+        cols_to_encode = list(self._column_categories.keys())
         # Only Categorical/Enum columns need an explicit cast to String before to_dummies;
         # casting an already-String column is a no-op that still costs a full pass, so it's
         # skipped for the common case (subset columns are already strings).
@@ -223,7 +235,7 @@ class OneHotEncoder(_BaseTransformer):
         X = pl.concat([X, dummies], how="horizontal_extend")
 
         # Drop original columns if requested
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
 
         return X

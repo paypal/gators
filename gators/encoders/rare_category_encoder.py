@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class RareCategoryEncoder(_BaseTransformer):
@@ -11,7 +11,7 @@ class RareCategoryEncoder(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of categorical columns to encode. If None, all string, boolean, and categorical columns are selected.
     default : str, default="__RARE__"
         Value to replace rare categories with.
@@ -88,7 +88,7 @@ class RareCategoryEncoder(_BaseTransformer):
     └─────┴─────┴────────┴───────────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     mapping_: dict[str, dict[str, str]] = Field(default_factory=dict)
     default: str = "__RARE__"
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -112,8 +112,8 @@ class RareCategoryEncoder(_BaseTransformer):
         RareCategoryEncoder
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
@@ -121,7 +121,7 @@ class RareCategoryEncoder(_BaseTransformer):
 
         self.mapping_ = {
             col: dict(zip(d[col].to_list(), d["count"].to_list(), strict=False))
-            for col in self.subset
+            for col in self._subset
             if not (d := X[col].value_counts()).is_empty()
         }
 
@@ -133,7 +133,7 @@ class RareCategoryEncoder(_BaseTransformer):
         }
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__encode_rare"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__encode_rare"] for col in self._subset}
             self._output_dtypes = {
                 new: pl.String for names in self._column_mapping.values() for new in names
             }
@@ -164,6 +164,6 @@ class RareCategoryEncoder(_BaseTransformer):
             for col, mapping in self.mapping_.items()
         ]
         X = X.with_columns(transformations)
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
         return X

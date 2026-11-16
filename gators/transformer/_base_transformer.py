@@ -2,13 +2,37 @@
 import functools
 import pickle
 from pathlib import Path
-from typing import Any, cast
+from typing import Annotated, Any, TypeAlias, cast
 
 import polars as pl
-from pydantic import BaseModel, ConfigDict, PrivateAttr
-from sklearn.base import BaseEstimator, TransformerMixin
+import polars.selectors as cs
+from pydantic import BaseModel, ConfigDict, PlainValidator, PrivateAttr
+from sklearn.base import BaseEstimator, TransformerMixin, clone
 
 from ..exceptions import NotFittedError
+
+
+def _validate_selector(value: Any) -> Any:
+    if cs.is_selector(value):
+        return value
+    raise ValueError(
+        "expected a list of column names or a polars selector "
+        "(for example `polars.selectors.numeric()`), "
+        f"got {type(value).__name__}"
+    )
+
+
+Selector: TypeAlias = Annotated[Any, PlainValidator(_validate_selector)]
+"""A ``polars.selectors`` selector, such as ``cs.numeric() - cs.by_name("id")``."""
+
+ColumnSelection: TypeAlias = list[str] | Selector
+"""Type of ``subset``: a list of column names, or a polars selector.
+
+A selector picks columns by dtype or by name pattern (``cs.float()``,
+``cs.starts_with("amt_")``, ``cs.matches("^amt_.*$")``, ``cs.numeric() - cs.by_name("id")``).
+It is expanded against the columns of the frame passed to ``fit``; the expanded names are
+available after fitting as ``subset_``.
+"""
 
 
 class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ignore[misc]
@@ -28,6 +52,13 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
     # from this dict keep their _input_dtypes (pass-through). Consumed by ONNX export
     # to determine output tensor types without needing a real transform() call.
     _output_dtypes: dict[str, Any] = PrivateAttr(default_factory=dict)
+    # Columns resolved from the user's ``subset`` at fit time. ``subset`` itself is never
+    # modified by ``fit``, so ``get_params``/``clone`` return what the user passed and a
+    # refit on a frame with other columns re-resolves. ``fit`` starts from a copy of
+    # ``subset`` (a selector is expanded to column names, ``None`` stays ``None``) and
+    # transformers write their auto-detected columns here.
+    _subset: Any = PrivateAttr(default=None)
+    _in_fit: bool = PrivateAttr(default=False)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -43,7 +74,17 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                     args = (X, *args[1:]) if args else args
                     if not args:
                         kw = {**kw, "X": X}
-                result = original_fit(self, *args, **kw)
+                # Resolve subset only in the outermost fit, so a subclass fit that calls
+                # super().fit() after setting _subset is not reset.
+                outer = not self._in_fit
+                if outer:
+                    self._subset = self._resolve_subset(X)
+                    self._in_fit = True
+                try:
+                    result = original_fit(self, *args, **kw)
+                finally:
+                    if outer:
+                        self._in_fit = False
                 self._is_fitted = True
                 if X is not None and hasattr(X, "columns"):
                     self._input_columns = list(X.columns)
@@ -78,6 +119,63 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                 return original_inv(self, *args, **kw)
 
             cls.inverse_transform = wrapped_inverse  # type: ignore[method-assign]
+
+    def _resolve_subset(self, X: Any) -> Any:
+        """Return the starting value of ``_subset`` for a fit on ``X``.
+
+        ``None`` stays ``None`` (the transformer auto-detects its columns), a list is
+        copied, and a polars selector is expanded against the columns of ``X``.
+
+        Raises
+        ------
+        ValueError
+            If ``subset`` is a selector that matches no column of ``X``.
+        """
+        if "subset" not in type(self).model_fields:
+            return None
+        subset = self.subset  # type: ignore[attr-defined]
+        if subset is None:
+            return None
+        if cs.is_selector(subset):
+            if X is None or not hasattr(X, "schema"):
+                raise TypeError(
+                    f"{type(self).__name__}: a selector subset needs a polars DataFrame in fit."
+                )
+            columns = list(cs.expand_selector(X, subset))
+            if not columns:
+                raise ValueError(
+                    f"{type(self).__name__}: subset selector {subset!r} matched no columns "
+                    f"of the input frame (columns: {list(X.columns)})."
+                )
+            return columns
+        return list(subset)
+
+    @property
+    def subset_(self) -> Any:
+        """Columns the fitted transformer works on, as resolved from ``subset`` by ``fit``.
+
+        Raises
+        ------
+        NotFittedError
+            If the transformer has not been fitted yet.
+        """
+        self.check_is_fitted()
+        return None if self._subset is None else list(self._subset)
+
+    def __sklearn_is_fitted__(self) -> bool:
+        """Tell ``sklearn.utils.validation.check_is_fitted`` whether ``fit`` has run."""
+        return self._is_fitted
+
+    def __sklearn_clone__(self) -> "_BaseTransformer":
+        """Return an unfitted copy built from this transformer's parameters.
+
+        sklearn's default ``clone`` checks that each parameter passed to the
+        constructor is stored as the same object, which Pydantic breaks by
+        copying lists, tuples and dicts on validation. This rebuilds the
+        transformer from deep copies of its parameters instead (sklearn >= 1.3).
+        """
+        params = {k: clone(v, safe=False) for k, v in self.get_params(deep=False).items()}
+        return type(self)(**params)
 
     def check_is_fitted(self) -> None:
         """Raise NotFittedError if the transformer has not been fitted yet.

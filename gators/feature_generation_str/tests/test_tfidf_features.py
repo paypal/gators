@@ -172,7 +172,7 @@ class TestTfidfFeatures:
         """subset col not in vocabulary → transform returns X unchanged for that col."""
         t = TfidfFeatures(subset=["text"], max_features=3)
         X = pl.DataFrame({"other": [1, 2, 3]})
-        t.subset = ["text"]
+        t._subset = ["text"]
         t._vocabulary = {}
         t._idf = {}
         t._is_fitted = True

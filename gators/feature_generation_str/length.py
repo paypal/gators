@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class Length(_BaseTransformer):
@@ -11,7 +11,7 @@ class Length(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to calculate length for.
 
     Examples
@@ -63,7 +63,7 @@ class Length(_BaseTransformer):
     └─────┴──────┴───────┴──────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "Length":
@@ -81,11 +81,11 @@ class Length(_BaseTransformer):
         Length
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype in [pl.String, pl.Boolean, pl.Enum]
             ]
-        self._column_mapping = {col: [f"{col}__length"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__length"] for col in self._subset}
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
         }
@@ -104,11 +104,11 @@ class Length(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         transformations = [
             pl.col(col).str.len_chars().cast(pl.Float64).alias(self._column_mapping[col][0])
-            for col in self.subset
+            for col in self._subset
         ]
         return X.with_columns(transformations)

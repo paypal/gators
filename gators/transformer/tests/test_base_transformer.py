@@ -5,14 +5,26 @@ import pickle
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import polars as pl
+import polars.selectors as cs
 import pytest
 from polars.testing import assert_frame_equal
 from pydantic import PrivateAttr, ValidationError
-from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.base import BaseEstimator, TransformerMixin, clone
+from sklearn.exceptions import NotFittedError as SklearnNotFittedError
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GridSearchCV, cross_val_score
+from sklearn.pipeline import Pipeline as SkPipeline
+from sklearn.utils.validation import check_is_fitted
 
+from gators.data_cleaning import SelectColumns
 from gators.exceptions import NotFittedError
-from gators.transformer._base_transformer import _BaseTransformer
+from gators.imputers import NumericImputer
+from gators.pipeline import Pipeline
+from gators.scalers import RobustScaler, StandardScaler
+from gators.scalers.box_cox import BoxCox
+from gators.transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 # Create a concrete test class since _BaseTransformer is meant to be subclassed
@@ -614,3 +626,154 @@ class TestIsFittedFlag:
         assert t._is_fitted
         t.fit(X2)
         assert t._is_fitted
+
+
+class SubsetTransformer(_BaseTransformer):
+    """Auto-detects numeric columns when ``subset`` is None, as most transformers do."""
+
+    subset: ColumnSelection | None = None
+    factor: float = 2.0
+
+    def fit(self, X, y=None):
+        if not self._subset:
+            self._subset = [c for c, dt in X.schema.items() if dt.is_numeric()]
+        return self
+
+    def transform(self, X):
+        return X.with_columns([pl.col(c) * self.factor for c in self._subset])
+
+
+class TestSubsetContract:
+    """``fit`` resolves ``subset`` into ``subset_`` and leaves the parameter unchanged."""
+
+    @pytest.fixture
+    def X(self):
+        return pl.DataFrame(
+            {"id": [1, 2], "amt_a": [1.0, 2.0], "amt_b": [3.0, 4.0], "s": ["x", "y"]}
+        )
+
+    def test_fit_keeps_subset_none(self, X):
+        t = SubsetTransformer().fit(X)
+        assert t.subset is None
+        assert t.subset_ == ["id", "amt_a", "amt_b"]
+
+    def test_fit_does_not_alias_user_list(self, X):
+        cols = ["amt_a"]
+        t = SubsetTransformer(subset=cols).fit(X)
+        t._subset.append("amt_b")
+        assert t.subset == ["amt_a"]
+        assert cols == ["amt_a"]
+
+    def test_subset_before_fit_raises(self):
+        with pytest.raises(NotFittedError):
+            SubsetTransformer().subset_
+
+    def test_refit_on_other_columns(self, X):
+        t = SubsetTransformer().fit(X)
+        t.fit(X.select("amt_b", "s"))
+        assert t.subset_ == ["amt_b"]
+
+    def test_selector_by_dtype_and_name(self, X):
+        t = SubsetTransformer(subset=cs.numeric() - cs.by_name("id"))
+        result = t.fit_transform(X)
+        assert t.subset_ == ["amt_a", "amt_b"]
+        assert result["id"].to_list() == [1, 2]
+        assert result["amt_a"].to_list() == [2.0, 4.0]
+
+    def test_selector_by_pattern(self, X):
+        t = SubsetTransformer(subset=cs.matches("^amt_")).fit(X)
+        assert t.subset_ == ["amt_a", "amt_b"]
+
+    def test_selector_matching_nothing_raises(self, X):
+        with pytest.raises(ValueError, match="matched no columns"):
+            SubsetTransformer(subset=cs.temporal()).fit(X)
+
+    def test_invalid_subset_type_raises(self):
+        with pytest.raises(ValidationError):
+            SubsetTransformer(subset="amt_a")
+
+    def test_selector_survives_pickle(self, X):
+        t = SubsetTransformer(subset=cs.starts_with("amt_")).fit(X)
+        loaded = pickle.loads(pickle.dumps(t))
+        assert_frame_equal(loaded.transform(X), t.transform(X))
+
+    def test_nested_fit_keeps_subset_set_by_subclass(self, X):
+        class Child(SubsetTransformer):
+            def fit(self, X, y=None):
+                self._subset = ["amt_b"]
+                return super().fit(X, y)
+
+        assert Child().fit(X).subset_ == ["amt_b"]
+
+
+class TestSklearnMetaEstimators:
+    """``clone``, ``check_is_fitted``, ``cross_val_score`` and ``GridSearchCV`` (A5)."""
+
+    @pytest.fixture
+    def Xy(self):
+        rng = np.random.default_rng(0)
+        X = pl.DataFrame(
+            {
+                "id": np.arange(40),
+                "a": rng.normal(size=40),
+                "b": rng.normal(size=40),
+                "s": ["x"] * 40,
+            }
+        ).with_columns(
+            pl.when(pl.col("id") % 5 == 0).then(None).otherwise(pl.col("a")).alias("a")
+        )
+        y = np.tile([0, 1], 20)
+        return X, y
+
+    @pytest.mark.parametrize(
+        "transformer",
+        [
+            NumericImputer(strategy="mean", subset=["a"]),
+            RobustScaler(),
+            BoxCox(lambdas={"a": 0.5}),
+            StandardScaler(subset=cs.numeric() - cs.by_name("id")),
+        ],
+        ids=["list", "tuple", "dict", "selector"],
+    )
+    def test_clone_unfitted(self, transformer):
+        cloned = clone(transformer)
+        assert type(cloned) is type(transformer)
+        assert cloned is not transformer
+        assert repr(cloned.get_params()) == repr(transformer.get_params())
+
+    def test_clone_fitted_is_unfitted_with_original_params(self, Xy):
+        X, _ = Xy
+        imputer = NumericImputer(strategy="mean").fit(X)
+        cloned = clone(imputer)
+        assert cloned.subset is None
+        assert not cloned._is_fitted
+        assert cloned.fit(X.select("b")).subset_ == ["b"]
+
+    def test_clone_pipeline_clones_steps(self):
+        pipe = Pipeline(
+            steps=[("imp", NumericImputer(strategy="mean", subset=["a"])), ("rs", RobustScaler())]
+        )
+        cloned = clone(pipe)
+        assert cloned.named_steps["imp"] is not pipe.named_steps["imp"]
+        assert cloned.named_steps["imp"].subset == ["a"]
+
+    def test_check_is_fitted(self, Xy):
+        X, _ = Xy
+        imputer = NumericImputer(strategy="mean")
+        with pytest.raises(SklearnNotFittedError):
+            check_is_fitted(imputer)
+        check_is_fitted(imputer.fit(X))
+
+    def test_cross_val_score_and_grid_search(self, Xy):
+        X, y = Xy
+        prep = Pipeline(
+            steps=[
+                ("imp", NumericImputer(strategy="mean")),
+                ("sel", SelectColumns(subset=cs.numeric())),
+            ]
+        )
+        model = SkPipeline([("prep", prep), ("lr", LogisticRegression())])
+        assert len(cross_val_score(model, X, y, cv=2)) == 2
+        search = GridSearchCV(model, {"prep__imp__strategy": ["mean", "median"]}, cv=2)
+        search.fit(X, y)
+        assert search.best_params_["prep__imp__strategy"] in {"mean", "median"}

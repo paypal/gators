@@ -77,7 +77,7 @@ def _discretizer_output_onnx_type(transformer: _BaseDiscretizer, col: str) -> in
     # Not using _output_dtypes for the numeric case: _output_dtypes declares a fixed
     # Float64, but the ONNX node casts the bin index to match the INPUT column's
     # precision (FLOAT/DOUBLE) to keep the graph's float_datatype consistent.
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
     col_map = transformer._column_mapping or {}
     output_cols = {name for names in col_map.values() for name in names}
     # inplace: targeted columns are the subset itself (column_mapping may be empty)

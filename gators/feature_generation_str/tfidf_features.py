@@ -9,7 +9,7 @@ import re
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class TfidfFeatures(_BaseTransformer):
@@ -44,7 +44,7 @@ class TfidfFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str] or None, default=None
+    subset : list[str], polars selector or None, default=None
         String columns to vectorise.  When ``None``, all ``String`` columns
         are selected automatically during ``fit``.
     max_features : PositiveInt, default=100
@@ -87,7 +87,7 @@ class TfidfFeatures(_BaseTransformer):
     ['text__tfidf_the', 'text__tfidf_sat', 'text__tfidf_on', 'text__tfidf_cat', 'text__tfidf_dog']
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     max_features: PositiveInt = 100
     separator: str = " "
     min_df: PositiveInt = 1
@@ -123,10 +123,10 @@ class TfidfFeatures(_BaseTransformer):
         TfidfFeatures
             The fitted transformer instance.
         """
-        if self.subset is None:
-            self.subset = [col for col, dt in zip(X.columns, X.dtypes, strict=False) if dt == pl.String]
+        if self._subset is None:
+            self._subset = [col for col, dt in zip(X.columns, X.dtypes, strict=False) if dt == pl.String]
 
-        for col in self.subset:
+        for col in self._subset:
             docs = X[col].drop_nulls()
             if self.lowercase:
                 docs = docs.str.to_lowercase()
@@ -179,7 +179,7 @@ class TfidfFeatures(_BaseTransformer):
         pl.DataFrame
             DataFrame with TF-IDF columns appended.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         result = X
@@ -187,7 +187,7 @@ class TfidfFeatures(_BaseTransformer):
         # Step 1 — add one token-list column per source column
         token_list_exprs = []
         temp_col_names: dict[str, str] = {}
-        for col in self.subset:
+        for col in self._subset:
             if col not in self._vocabulary:
                 continue
             source = pl.col(col).str.to_lowercase() if self.lowercase else pl.col(col)
@@ -204,7 +204,7 @@ class TfidfFeatures(_BaseTransformer):
 
         # Step 2 — one TF-IDF expression per (column, token)
         tfidf_exprs = []
-        for col in self.subset:
+        for col in self._subset:
             if col not in self._vocabulary or col not in temp_col_names:
                 continue
             temp = temp_col_names[col]
@@ -230,6 +230,6 @@ class TfidfFeatures(_BaseTransformer):
             result = result.drop(list(temp_col_names.values()))
 
         if self.drop_columns:
-            result = result.drop([c for c in self.subset if c in result.columns])
+            result = result.drop([c for c in self._subset if c in result.columns])
 
         return result

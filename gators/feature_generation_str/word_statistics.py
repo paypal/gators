@@ -6,7 +6,7 @@ from __future__ import annotations
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _ALL_FEATURES_ORDER = [
     "n_words",
@@ -27,7 +27,7 @@ class WordStatistics(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of string columns to extract features from. If None, all string
         columns will be used.
     features : list[str], default=["n_words", "avg_word_length", "n_unique_words", "max_word_length", "min_word_length"]
@@ -67,7 +67,7 @@ class WordStatistics(_BaseTransformer):
     ['address__n_words', 'address__avg_word_length']
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     features: list[str] = [
         "n_words",
         "avg_word_length",
@@ -103,13 +103,13 @@ class WordStatistics(_BaseTransformer):
         WordStatistics
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.String or dtype == pl.Utf8
             ]
         ordered_features = [f for f in _ALL_FEATURES_ORDER if f in self.features]
         self._column_mapping = {
-            col: [f"{col}__{f}" for f in ordered_features] for col in self.subset
+            col: [f"{col}__{f}" for f in ordered_features] for col in self._subset
         }
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
@@ -129,12 +129,12 @@ class WordStatistics(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with word statistics features.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         new_columns = []
 
-        for col in self.subset:
+        for col in self._subset:
             words = pl.col(col).fill_null("").str.extract_all(r"\S+")
             n_words = words.list.len().cast(pl.Float64)
             word_lengths = words.list.eval(pl.element().str.len_chars())
@@ -177,7 +177,7 @@ class WordStatistics(_BaseTransformer):
 
         X = X.with_columns(new_columns)
 
-        if self.drop_columns and self.subset is not None:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            X = X.drop(self._subset)
 
         return X

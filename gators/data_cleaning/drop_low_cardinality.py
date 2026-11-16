@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class DropLowCardinality(_BaseTransformer):
@@ -16,7 +16,7 @@ class DropLowCardinality(_BaseTransformer):
     min_count : int
         Minimum number of unique values for a column to be retained. Must be >= 1.
         Columns with unique count < min_count will be dropped.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to check for low cardinality. If None, all string, boolean, and categorical columns are checked.
 
     Examples
@@ -102,7 +102,7 @@ class DropLowCardinality(_BaseTransformer):
     """
 
     min_count: Annotated[int, Field(ge=1)]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     _to_drop: list[str] = PrivateAttr(default_factory=list)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "DropLowCardinality":
@@ -120,16 +120,16 @@ class DropLowCardinality(_BaseTransformer):
         DropLowCardinality
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype in [pl.String, pl.Boolean, pl.Enum]
             ]
 
-        if not self.subset:
+        if not self._subset:
             self._to_drop = []
             return self
 
-        counts = X[self.subset].with_columns(pl.all().n_unique()).row(0, named=True)
+        counts = X[self._subset].with_columns(pl.all().n_unique()).row(0, named=True)
         self._to_drop = [col for col, val in counts.items() if val < self.min_count]
         return self
 

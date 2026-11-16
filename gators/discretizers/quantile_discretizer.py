@@ -139,8 +139,8 @@ class QuantileDiscretizer(_BaseDiscretizer):
             The fitted discretizer instance.
         """
         # Identify numeric columns if not specified
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in X.schema.items()
                 if dtype in [pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64]
@@ -158,7 +158,7 @@ class QuantileDiscretizer(_BaseDiscretizer):
 
         # Build expressions to compute all quantiles for all columns in a single pass
         quantile_expressions = []
-        for col in self.subset:
+        for col in self._subset:
             for i, q in enumerate(quantiles_to_use):
                 quantile_expressions.append(pl.col(col).quantile(q).alias(f"{col}__q{i}"))
 
@@ -167,7 +167,7 @@ class QuantileDiscretizer(_BaseDiscretizer):
             quantile_dict = X.select(quantile_expressions).to_dict()
 
             # Parse results back into bins structure
-            for col in self.subset:
+            for col in self._subset:
                 quantile_values = []
                 for i in range(len(quantiles_to_use)):
                     alias = f"{col}__q{i}"
@@ -200,7 +200,7 @@ class QuantileDiscretizer(_BaseDiscretizer):
 
         # Set column mapping for non-inplace mode
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__discretize_quant"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__discretize_quant"] for col in self._subset}
 
         self._set_output_dtypes()
         return self

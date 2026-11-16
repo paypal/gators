@@ -50,7 +50,7 @@ class TestIterativeImputer:
     def test_auto_detect_subset(self, simple_df):
         imputer = IterativeImputer(max_iter=2)
         imputer.fit(simple_df)
-        assert set(imputer.subset) == {"a", "b", "c"}
+        assert set(imputer.subset_) == {"a", "b", "c"}
 
     def test_explicit_subset(self, simple_df):
         imputer = IterativeImputer(max_iter=2, subset=["a"])

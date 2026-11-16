@@ -92,7 +92,7 @@ def _numeric_imputer_to_onnx_nodes(
     """
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset and col in output_names:
@@ -187,7 +187,7 @@ def _boolean_imputer_to_onnx_nodes(
     """
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset:
@@ -259,7 +259,7 @@ def _iterative_imputer_to_onnx_nodes(
     feature_cols = transformer._feature_cols
     feat_col_idx = transformer._feat_col_idx
     statistics = transformer._statistics
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     # Non-feature columns pass through unchanged
     for col, in_name in input_names.items():
@@ -395,7 +395,7 @@ def _string_imputer_output_cols(transformer: StringImputer, input_columns: list[
 
 @get_input_onnx_type.register(StringImputer)
 def _string_imputer_input_type(transformer: StringImputer, col: str) -> int:
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 @get_output_onnx_type.register(StringImputer)
@@ -403,7 +403,7 @@ def _string_imputer_output_type(transformer: StringImputer, col: str) -> int:
     declared = resolve_declared_output_dtype(transformer, col)
     if declared is not None:
         return declared
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 @to_onnx_nodes.register(StringImputer)
@@ -423,7 +423,7 @@ def _string_imputer_to_onnx_nodes(
     """
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset and col in output_names:
@@ -491,7 +491,7 @@ def _groupby_imputer_to_onnx_nodes(
     """
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
     group_col = transformer.group_by_column
     group_in = input_names.get(group_col, group_col)
 
@@ -503,7 +503,7 @@ def _groupby_imputer_to_onnx_nodes(
     if group_col in input_names and group_col in output_names:
         nodes.append(oh.make_node("Identity", inputs=[group_in], outputs=[output_names[group_col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]

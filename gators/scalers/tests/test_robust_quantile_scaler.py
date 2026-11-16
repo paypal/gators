@@ -94,7 +94,7 @@ class TestRobustScaler:
         X = pl.DataFrame({"num": [1.0, 2.0, 3.0], "text": ["a", "b", "c"]})
         scaler = RobustScaler(inplace=False)
         scaler.fit(X)
-        assert scaler.subset == ["num"]
+        assert scaler.subset_ == ["num"]
 
     def test_fit_returns_self(self, X):
         scaler = RobustScaler(inplace=False)

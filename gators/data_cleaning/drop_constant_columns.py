@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class DropConstantColumns(_BaseTransformer):
@@ -15,7 +15,7 @@ class DropConstantColumns(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to check for constant values. If None, all columns
         are checked.
     include_na : bool, default=True
@@ -131,7 +131,7 @@ class DropConstantColumns(_BaseTransformer):
     └──────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     include_na: bool = True
     _to_drop: list[str] = PrivateAttr(default_factory=list)
 
@@ -151,7 +151,7 @@ class DropConstantColumns(_BaseTransformer):
             Fitted transformer instance.
         """
         # Use all columns if not specified
-        columns_to_check = self.subset if self.subset is not None else X.columns
+        columns_to_check = self._subset if self._subset is not None else X.columns
 
         self._to_drop = []
 

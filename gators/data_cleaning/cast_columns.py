@@ -4,7 +4,7 @@ from typing import cast
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class CastColumns(_BaseTransformer):
@@ -13,7 +13,7 @@ class CastColumns(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of column names to cast. If None, all columns will be cast.
     dtype : type
         Target Polars data type (e.g., pl.Float64, pl.String, pl.Int64, pl.Datetime, pl.Date).
@@ -106,7 +106,7 @@ class CastColumns(_BaseTransformer):
     - When inplace=True, the drop_columns parameter is ignored as original columns are replaced
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     dtype: type
     inplace: bool = True
     drop_columns: bool = True
@@ -127,14 +127,14 @@ class CastColumns(_BaseTransformer):
         CastColumns
             The fitted transformer instance.
         """
-        if self.subset is None:
-            self.subset = X.columns
+        if self._subset is None:
+            self._subset = X.columns
         else:
             available_columns = X.columns
-            self.subset = [col for col in self.subset if col in available_columns]
+            self._subset = [col for col in self._subset if col in available_columns]
         if not self.inplace:
             self._column_mapping = {
-                col: [f"{col}__cast_{str(self.dtype).lower()}"] for col in self.subset
+                col: [f"{col}__cast_{str(self.dtype).lower()}"] for col in self._subset
             }
         return self
 
@@ -154,7 +154,7 @@ class CastColumns(_BaseTransformer):
             DataFrame with cast columns.
         """
         # Ensure columns is set (should be set during fit)
-        columns = cast(list[str], self.subset)
+        columns = cast(list[str], self._subset)
 
         if self.inplace:
             transformations = []

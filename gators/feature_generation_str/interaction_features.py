@@ -4,7 +4,7 @@ from itertools import combinations
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class InteractionFeatures(_BaseTransformer):
@@ -13,7 +13,7 @@ class InteractionFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to consider for interaction.
     degree : conint(gt=1), default=2
         Degree of interaction terms.
@@ -86,7 +86,7 @@ class InteractionFeatures(_BaseTransformer):
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     degree: int = Field(default=2, gt=1)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
@@ -105,8 +105,8 @@ class InteractionFeatures(_BaseTransformer):
         InteractionFeatures
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype in [pl.String, pl.Boolean, pl.Enum]
@@ -114,7 +114,7 @@ class InteractionFeatures(_BaseTransformer):
         self._column_mapping = {
             "__".join(combination): ["__".join(combination)]
             for i in range(2, self.degree + 1)
-            for combination in combinations(self.subset, i)
+            for combination in combinations(self._subset, i)
         }
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names
@@ -134,12 +134,12 @@ class InteractionFeatures(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         transformations = []
         for i in range(2, self.degree + 1):
-            for combination in combinations(self.subset, i):
+            for combination in combinations(self._subset, i):
                 new_col_name = "__".join(combination)
                 new_col_expr = X[combination[0]]
                 for col in combination[1:]:

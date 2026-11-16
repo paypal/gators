@@ -5,7 +5,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class DurationToDatetime(_BaseTransformer):
@@ -18,7 +18,7 @@ class DurationToDatetime(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]
+    subset : list[str] or polars selector
         List of column names containing numeric time offsets to convert.
     reference_date : datetime | str
         Reference date to add offsets to. Can be:
@@ -116,7 +116,7 @@ class DurationToDatetime(_BaseTransformer):
     >>> result = transformer2.fit_transform(result)
     """
 
-    subset: list[str]
+    subset: ColumnSelection
     reference_date: datetime | str
     unit: Literal["s", "m", "h", "d", "ms", "us"] = "s"
     drop_columns: bool = False
@@ -181,7 +181,7 @@ class DurationToDatetime(_BaseTransformer):
                 f"got {type(self.reference_date)}"
             )
 
-        self._column_mapping = {col: [f"{col}__datetime"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__datetime"] for col in self._subset}
         self._output_dtypes = {
             new: pl.Datetime for names in self._column_mapping.values() for new in names
         }
@@ -223,7 +223,7 @@ class DurationToDatetime(_BaseTransformer):
             "us": "microseconds",
         }
 
-        for col in self.subset:
+        for col in self._subset:
             # Create duration and add to reference date
             param_name = param_names[self.unit]
             kwargs = {param_name: pl.col(col)}
@@ -236,6 +236,6 @@ class DurationToDatetime(_BaseTransformer):
         X = X.with_columns(new_columns)
 
         if self.drop_columns:
-            X = X.drop(self.subset)
+            X = X.drop(self._subset)
 
         return X

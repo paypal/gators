@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class IsNull(_BaseTransformer):
@@ -11,7 +11,7 @@ class IsNull(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of column names to check for null values.
         If None, all columns in the DataFrame are used.
 
@@ -42,7 +42,7 @@ class IsNull(_BaseTransformer):
     └──────┴──────┴─────┴──────────────┴──────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "IsNull":
@@ -60,10 +60,10 @@ class IsNull(_BaseTransformer):
         IsNull
             Fitted transformer instance.
         """
-        if self.subset is None:
-            self.subset = X.columns
+        if self._subset is None:
+            self._subset = X.columns
 
-        self._column_mapping = {col: [f"{col}__is_null"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__is_null"] for col in self._subset}
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
         }
@@ -82,10 +82,10 @@ class IsNull(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with additional is_null columns.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
         new_columns = [
             pl.col(col).is_null().cast(pl.Float64).alias(self._column_mapping[col][0])
-            for col in self.subset
+            for col in self._subset
         ]
         return X.with_columns(new_columns)

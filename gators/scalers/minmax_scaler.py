@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class MinmaxScaler(_BaseTransformer):
@@ -15,7 +15,7 @@ class MinmaxScaler(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric column names to scale. If None, all numeric columns
         (Float64, Int64, Float32, Int32) are automatically selected.
     inplace : bool, default=True
@@ -57,7 +57,7 @@ class MinmaxScaler(_BaseTransformer):
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
     _offset: dict[str, float] = PrivateAttr(default_factory=dict)
@@ -79,19 +79,19 @@ class MinmaxScaler(_BaseTransformer):
         MinmaxScaler
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.is_numeric()
             ]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__minmax_scale"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__minmax_scale"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         # Single-pass min/max computation - build all expressions at once
         min_max_exprs = []
-        for col in self.subset:
+        for col in self._subset:
             min_max_exprs.append(pl.col(col).min().alias(f"{col}__min"))
             min_max_exprs.append(pl.col(col).max().alias(f"{col}__max"))
 
@@ -99,7 +99,7 @@ class MinmaxScaler(_BaseTransformer):
 
         self._offset = {}
         self._scale = {}
-        for i, col in enumerate(self.subset):
+        for i, col in enumerate(self._subset):
             min_val = stats[i * 2]
             max_val = stats[i * 2 + 1]
             self._offset[col] = min_val if min_val is not None else 0.0
@@ -124,10 +124,10 @@ class MinmaxScaler(_BaseTransformer):
             Transformed DataFrame with scaled columns.
         """
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             transformations = [
                 (self._scale[col] * (pl.col(col) - self._offset[col])).alias(col)
-                for col in self.subset
+                for col in self._subset
             ]
             return X.with_columns(transformations)
 
@@ -137,8 +137,8 @@ class MinmaxScaler(_BaseTransformer):
         ]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            assert self.subset is not None
-            return X.drop(self.subset)
+            assert self._subset is not None
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -162,8 +162,8 @@ class MinmaxScaler(_BaseTransformer):
             return (pl.col(scaled_col) / scale + offset).alias(orig_col)
 
         if self.inplace:
-            assert self.subset is not None
-            exprs = [_inv_expr(col, col) for col in self.subset]
+            assert self._subset is not None
+            exprs = [_inv_expr(col, col) for col in self._subset]
             return X.with_columns(exprs)
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}
         exprs = [_inv_expr(new, orig) for new, orig in reverse_map.items() if new in X.columns]

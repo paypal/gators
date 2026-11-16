@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 def _safe_ngram_name(ngram: str) -> str:
@@ -49,7 +49,7 @@ class NGram(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of string columns to extract n-grams from. If None, all string columns
         will be used.
     n : int, default=2
@@ -125,7 +125,7 @@ class NGram(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     n: int = 2
     ngram_type: str = "char"
     max_features: int = 10
@@ -177,14 +177,14 @@ class NGram(_BaseTransformer):
         NGram
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.String or dtype == pl.Utf8
             ]
 
         self.top_ngrams_ = {}
 
-        for col in self.subset:
+        for col in self._subset:
             # Get non-null values
             col_data = X.select(pl.col(col).fill_null("")).to_series()
 
@@ -250,12 +250,12 @@ class NGram(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with n-gram count features.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         new_columns = []
 
-        for col in self.subset:
+        for col in self._subset:
             if col not in self.top_ngrams_ or not self.top_ngrams_[col]:
                 continue
 
@@ -290,7 +290,7 @@ class NGram(_BaseTransformer):
 
         X = X.with_columns(new_columns)
 
-        if self.drop_columns and self.subset is not None:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            X = X.drop(self._subset)
 
         return X

@@ -226,7 +226,7 @@ class GroupStatisticsFeatures(_BaseTransformer):
             Fitted transformer instance.
         """
         default_names = []
-        for num_col in self.subset:
+        for num_col in self._subset:
             for groupby_col in self.by:
                 for fun in self.func:
                     default_names.append(f"{fun}_{num_col}__per_{groupby_col}")
@@ -255,7 +255,7 @@ class GroupStatisticsFeatures(_BaseTransformer):
             "count": lambda c: pl.col(c).count().cast(pl.Float64),
             "count_null": lambda c: pl.col(c).is_null().sum().cast(pl.Float64),
         }
-        for num_col in self.subset:
+        for num_col in self._subset:
             for groupby_col in self.by:
                 needed = {s for f in self.func for s in _NEEDED[f]}
                 aggs = [_POLARS_AGG[s](num_col).alias(s) for s in needed]
@@ -306,7 +306,7 @@ class GroupStatisticsFeatures(_BaseTransformer):
         # func list only contains those are skipped here entirely.
         join_columns: list[str] = []
         stat_col_name: dict[tuple[str, str, str], str] = {}
-        for num_col in self.subset:
+        for num_col in self._subset:
             for groupby_col in self.by:
                 needed = sorted({s for f in self.func for s in _NEEDED[f]})
                 if not needed:
@@ -333,7 +333,7 @@ class GroupStatisticsFeatures(_BaseTransformer):
 
         new_columns = []
 
-        for num_col in self.subset:
+        for num_col in self._subset:
             for groupby_col in self.by:
                 for fun in self.func:
                     default_name = f"{fun}_{num_col}__per_{groupby_col}"
@@ -406,6 +406,6 @@ class GroupStatisticsFeatures(_BaseTransformer):
         X = X.drop(join_columns)
 
         if self.drop_columns:
-            X = X.drop(self.subset)
+            X = X.drop(self._subset)
 
         return X

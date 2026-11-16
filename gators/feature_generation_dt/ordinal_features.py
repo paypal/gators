@@ -4,7 +4,7 @@ from collections.abc import Callable
 import polars as pl
 from pydantic import PrivateAttr, ValidationInfo, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 COMPONENT_FUNCTIONS: dict[str, Callable] = {
     "century": lambda x: x.dt.century(),
@@ -33,7 +33,7 @@ class OrdinalFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]], optional
+    subset : list[str], polars selector or None, optional
         List of datetime columns to extract features from. If None, all datetime columns
         in the dataframe will be used, by default None.
     components : list[str]
@@ -91,7 +91,7 @@ class OrdinalFeatures(_BaseTransformer):
     └────────────┴─────────────────────┴──────────────┴───────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     components: list[str]
     drop_columns: bool = False
     _dt_units: dict[str, str] = PrivateAttr(default_factory=dict)
@@ -122,17 +122,17 @@ class OrdinalFeatures(_BaseTransformer):
         OrdinalFeatures
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.Datetime or dtype == pl.Date
             ]
 
-        for col in self.subset:
+        for col in self._subset:
             dtype = X.schema[col]
             self._dt_units[col] = dtype.time_unit if hasattr(dtype, 'time_unit') else 'date'
 
         self._column_mapping = {
-            col: [f"{col}__{comp}" for comp in self.components] for col in self.subset
+            col: [f"{col}__{comp}" for comp in self.components] for col in self._subset
         }
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
@@ -145,12 +145,12 @@ class OrdinalFeatures(_BaseTransformer):
 
         Parameters
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         # Parse datetime columns only if needed
         datetime_conversions = []
-        for col in self.subset:
+        for col in self._subset:
             if X.schema[col] != pl.Datetime:
                 datetime_conversions.append(pl.col(col).str.to_datetime().alias(col))
 
@@ -160,10 +160,10 @@ class OrdinalFeatures(_BaseTransformer):
         # Build all features in one list to minimize with_columns calls
         all_features = [
             COMPONENT_FUNCTIONS[comp](pl.col(col)).cast(pl.Float64).alias(f"{col}__{comp}")
-            for col in self.subset
+            for col in self._subset
             for comp in self.components
         ]
 
         X = X.with_columns(all_features)
 
-        return X.drop(self.subset) if (self.drop_columns and self.subset is not None) else X
+        return X.drop(self._subset) if (self.drop_columns and self._subset is not None) else X

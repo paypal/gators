@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class _BaseClipper(_BaseTransformer):
@@ -25,7 +25,7 @@ class _BaseClipper(_BaseTransformer):
     """
 
     drop_columns: bool = True
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     _clip_bounds: dict[str, tuple[float | None, float | None]] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -44,12 +44,12 @@ class _BaseClipper(_BaseTransformer):
             DataFrame with clipped numeric columns.
         """
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             transformations = [
                 pl.col(col).clip(
                     lower_bound=self._clip_bounds[col][0], upper_bound=self._clip_bounds[col][1]
                 )
-                for col in self.subset
+                for col in self._subset
             ]
         else:
             transformations = [
@@ -62,6 +62,6 @@ class _BaseClipper(_BaseTransformer):
         X = X.with_columns(transformations)
 
         if not self.inplace and self.drop_columns:
-            assert self.subset is not None
-            return X.drop(self.subset)
+            assert self._subset is not None
+            return X.drop(self._subset)
         return X

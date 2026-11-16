@@ -183,7 +183,7 @@ class GroupLagFeatures(_BaseTransformer):
         default_names = []
         group_name = "_".join(self.by)
 
-        for num_col in self.subset:
+        for num_col in self._subset:
             for lag in self.lags:
                 default_names.append(f"{num_col}_lag{lag}_{group_name}")
             for lead in self.leads:
@@ -214,7 +214,7 @@ class GroupLagFeatures(_BaseTransformer):
         new_columns = []
         group_name = "_".join(self.by)
 
-        for num_col in self.subset:
+        for num_col in self._subset:
             # Create lag features
             for lag in self.lags:
                 default_name = f"{num_col}_lag{lag}_{group_name}"
@@ -242,6 +242,6 @@ class GroupLagFeatures(_BaseTransformer):
         X = X.with_columns(new_columns)
 
         if self.drop_columns:
-            X = X.drop(self.subset)
+            X = X.drop(self._subset)
 
         return X

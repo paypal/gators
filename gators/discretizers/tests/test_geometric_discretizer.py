@@ -34,7 +34,7 @@ def test_default_parameters(sample_data):
     discretizer = GeometricDiscretizer(num_bins=3, inplace=False)
     discretizer.fit(sample_data)
 
-    assert set(discretizer.subset) == {"A", "B", "C", "D"}
+    assert set(discretizer.subset_) == {"A", "B", "C", "D"}
     assert len(discretizer._bins) == 4
     assert len(discretizer._labels) == 4
 
@@ -55,7 +55,7 @@ def test_subset_columns(sample_data):
     discretizer = GeometricDiscretizer(num_bins=3, subset=["A", "B"], inplace=False)
     discretizer.fit(sample_data)
 
-    assert set(discretizer.subset) == {"A", "B"}
+    assert set(discretizer.subset_) == {"A", "B"}
     assert len(discretizer._bins) == 2
     assert len(discretizer._labels) == 2
 

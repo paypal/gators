@@ -115,8 +115,8 @@ class TargetEncoder(_BaseEncoder):
                 "encoder.fit(X, y=y_train) or pipeline.fit_transform(X, y=y_train)"
             )
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
@@ -127,7 +127,7 @@ class TargetEncoder(_BaseEncoder):
             X = X.with_columns([pl.col(c).cast(pl.String) for c in enum_cols])
 
         # Add target as a temporary column for unpivoting
-        X_with_target = X.select(self.subset).with_columns(y.alias("__target__"))
+        X_with_target = X.select(self._subset).with_columns(y.alias("__target__"))
         melted = X_with_target.unpivot(index="__target__")
         stats = melted.group_by(["variable", "value"]).agg(
             [
@@ -144,7 +144,7 @@ class TargetEncoder(_BaseEncoder):
                 for cat, val, count in stats_col[["value", "mean", "N"]].iter_rows()
                 if count >= min_count_threshold
             }
-        self._column_mapping = {col: [f"{col}__target_enc"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__target_enc"] for col in self._subset}
         targeted = (
             self._column_mapping.keys()
             if self.inplace

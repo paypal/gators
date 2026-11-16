@@ -88,8 +88,8 @@ class CatBoostEncoder(_BaseEncoder):
         if y is None:
             raise ValueError("CatBoostEncoder requires a target variable 'y'")
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
@@ -105,7 +105,7 @@ class CatBoostEncoder(_BaseEncoder):
         # Add target as temporary column
         X_with_target = X.with_columns(y.alias("__target__"))
 
-        for col in self.subset:
+        for col in self._subset:
             X_indexed = X_with_target.with_row_index("__row_idx")
 
             cumsum_expr = (
@@ -196,7 +196,7 @@ class CatBoostEncoder(_BaseEncoder):
 
         X = X.with_columns(expressions)
 
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
 
         return X

@@ -93,7 +93,7 @@ def _encoder_output_onnx_type(transformer: _BaseEncoder, col: str) -> int:
 
 @get_output_columns.register(OneHotEncoder)
 def _ohe_output_columns(transformer: OneHotEncoder, input_columns: list[str]) -> list[str]:
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
     if transformer.drop_columns:
         result = [col for col in input_columns if col not in subset]
     else:
@@ -104,7 +104,7 @@ def _ohe_output_columns(transformer: OneHotEncoder, input_columns: list[str]) ->
 
 @get_input_onnx_type.register(OneHotEncoder)
 def _ohe_input_onnx_type(transformer: OneHotEncoder, col: str) -> int:
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 @get_output_onnx_type.register(OneHotEncoder)
@@ -226,7 +226,7 @@ def _ohe_to_onnx_nodes(
 ) -> tuple[list, list]:
     """One LabelEncoder per category: keys_strings=[cat], values_floats=[1.0], default=0.0."""
     nodes: list[onnx.NodeProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset and col in output_names:
@@ -234,11 +234,11 @@ def _ohe_to_onnx_nodes(
 
     # drop_columns=False: the original subset column also passes through unchanged
     if not transformer.drop_columns:
-        for col in transformer.subset or []:
+        for col in transformer._subset or []:
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
-    for col, cats in (transformer.column_categories or {}).items():
+    for col, cats in (transformer._column_categories or {}).items():
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -275,7 +275,7 @@ def _rare_encoder_output_columns(transformer: RareCategoryEncoder, input_columns
 
 @get_input_onnx_type.register(RareCategoryEncoder)
 def _rare_encoder_input_onnx_type(transformer: RareCategoryEncoder, col: str) -> int:
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 @get_output_onnx_type.register(RareCategoryEncoder)
@@ -283,7 +283,7 @@ def _rare_encoder_output_onnx_type(transformer: RareCategoryEncoder, col: str) -
     declared = resolve_declared_output_dtype(transformer, col)
     if declared is not None:
         return declared
-    if transformer.inplace and col in (transformer.subset or []):
+    if transformer.inplace and col in (transformer._subset or []):
         return TensorProto.STRING
     return get_input_onnx_type(transformer, col)
 
@@ -379,7 +379,7 @@ def _hash_encoder_output_columns(transformer: HashEncoder, input_columns: list[s
 
 @get_input_onnx_type.register(HashEncoder)
 def _hash_encoder_input_type(transformer: HashEncoder, col: str) -> int:
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 @get_output_onnx_type.register(HashEncoder)
@@ -387,7 +387,7 @@ def _hash_encoder_output_type(transformer: HashEncoder, col: str) -> int:
     # Not using _output_dtypes here: LabelEncoder always emits float32 regardless of
     # float_datatype, while _output_dtypes declares Float64 (true Polars dtype).
     if col in {name for names in (transformer._column_mapping or {}).values() for name in names} or (
-        transformer.inplace and col in (transformer.subset or [])
+        transformer.inplace and col in (transformer._subset or [])
     ):
         return TensorProto.FLOAT
     return get_input_onnx_type(transformer, col)
@@ -406,13 +406,13 @@ def _hash_encoder_to_onnx_nodes(
     fit fall back to bucket 0.0.
     """
     nodes: list[onnx.NodeProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -441,9 +441,9 @@ def _hash_encoder_to_onnx_nodes(
 
 @get_output_columns.register(BinaryEncoder)
 def _binary_encoder_output_columns(transformer: BinaryEncoder, input_columns: list[str]) -> list[str]:
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
     result = [c for c in input_columns if c not in subset] if transformer.drop_columns else list(input_columns)
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         n_bits = transformer.n_bits_.get(col, 0)
         result += [f"{col}__binary_enc_{i}" for i in range(n_bits)]
     return result
@@ -451,7 +451,7 @@ def _binary_encoder_output_columns(transformer: BinaryEncoder, input_columns: li
 
 @get_input_onnx_type.register(BinaryEncoder)
 def _binary_encoder_input_onnx_type(transformer: BinaryEncoder, col: str) -> int:
-    return TensorProto.STRING if col in (transformer.subset or []) else TensorProto.FLOAT
+    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
 @get_output_onnx_type.register(BinaryEncoder)
@@ -459,7 +459,7 @@ def _binary_encoder_output_onnx_type(transformer: BinaryEncoder, col: str) -> in
     # Not using _output_dtypes here: LabelEncoder always emits float32 regardless of
     # float_datatype, while _output_dtypes declares Float64 (true Polars dtype).
     # Subset columns pass through as STRING when drop_columns=False; bit columns are FLOAT.
-    if col in (transformer.subset or []):
+    if col in (transformer._subset or []):
         return TensorProto.STRING
     return TensorProto.FLOAT
 
@@ -473,13 +473,13 @@ def _binary_encoder_to_onnx_nodes(
 ) -> tuple[list, list]:
     """One LabelEncoder per bit column: maps string categories to 0.0/1.0 bit values."""
     nodes: list[onnx.NodeProto] = []
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]

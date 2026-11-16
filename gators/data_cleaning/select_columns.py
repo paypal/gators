@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import polars as pl
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class SelectColumns(_BaseTransformer):
@@ -10,7 +10,7 @@ class SelectColumns(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]
+    subset : list[str] or polars selector
         List of column names to keep.
 
     Examples
@@ -39,7 +39,7 @@ class SelectColumns(_BaseTransformer):
     └──────┴───────┘
     """
 
-    subset: list[str]
+    subset: ColumnSelection
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "SelectColumns":
         """Fit the transformer (no-op for SelectColumns).
@@ -71,4 +71,4 @@ class SelectColumns(_BaseTransformer):
         pl.DataFrame
             DataFrame containing only the columns in ``subset``.
         """
-        return X.select(self.subset)
+        return X.select(self._subset)
