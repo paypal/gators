@@ -30,6 +30,8 @@ Conditions and Rules
 Group Features
 --------------
 
+* :class:`~gators.feature_generation.expanding_window_features.ExpandingWindowFeatures` - Generate expanding (cumulative) window statistics
+* :class:`~gators.feature_generation.ewm_features.EWMFeatures` - Generate exponentially weighted moving statistics
 * :class:`~gators.feature_generation.group_statistics_features.GroupStatisticsFeatures` - Generate group-based statistics
 * :class:`~gators.feature_generation.group_lag_features.GroupLagFeatures` - Generate group-based lag features
 * :class:`~gators.feature_generation.rolling_statistics_features.RollingStatisticsFeatures` - Generate rolling window statistics features

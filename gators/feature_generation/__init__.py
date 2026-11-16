@@ -5,6 +5,8 @@ from .concentration_index_features import ConcentrationIndexFeatures
 from .condition_features import ConditionFeatures
 from .distance_features import DistanceFeatures
 from .entropy_features import EntropyFeatures
+from .ewm_features import EWMFeatures
+from .expanding_window_features import ExpandingWindowFeatures
 from .fourier_features import FourierFeatures
 from .function_transformer import FunctionTransformer
 from .generalized_ratio_features import GeneralizedRatioFeatures
@@ -45,4 +47,6 @@ __all__ = [
     "WeightedSumFeatures",
     "EntropyFeatures",
     "FunctionTransformer",
+    "ExpandingWindowFeatures",
+    "EWMFeatures",
 ]
