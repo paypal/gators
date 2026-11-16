@@ -18,8 +18,9 @@ from sklearn.model_selection import GridSearchCV, cross_val_score
 from sklearn.pipeline import Pipeline as SkPipeline
 from sklearn.utils.validation import check_is_fitted
 
-from gators.data_cleaning import SelectColumns
+from gators.data_cleaning import DropColumns, DropConstantColumns, SelectColumns
 from gators.exceptions import NotFittedError, SchemaError
+from gators.feature_generation import IsNull, PolynomialFeatures
 from gators.imputers import NumericImputer
 from gators.pipeline import Pipeline
 from gators.scalers import RobustScaler, StandardScaler
@@ -461,6 +462,49 @@ class TestGetFeatureNamesOut:
         t = StandardScaler(inplace=False, drop_columns=True)
         t.fit(X)
         assert t.get_feature_names_out() == ["a__standard_scale", "b__standard_scale"]
+
+    @pytest.mark.parametrize(
+        "make",
+        [
+            lambda: SelectColumns(subset=["b"]),
+            lambda: DropColumns(subset=["a"]),
+            lambda: DropConstantColumns(),
+            lambda: PolynomialFeatures(subset=["a", "b"], degree=2),
+            lambda: IsNull(),
+            lambda: Pipeline(
+                steps=[
+                    ("imp", NumericImputer(strategy="mean")),
+                    ("sel", SelectColumns(subset=["a", "b"])),
+                ]
+            ),
+        ],
+    )
+    def test_matches_transform_output(self, make):
+        X = pl.DataFrame({"a": [1.0, None, 3.0], "b": [4.0, 5.0, 6.0], "k": [1, 1, 1]})
+        t = make().fit(X)
+        assert t.get_feature_names_out() == t.transform(X).columns
+
+    def test_falls_back_to_mapping_when_transform_fails(self):
+        class Failing(ScalerLike):
+            def transform(self, X):
+                raise RuntimeError("needs rows")
+
+        t = Failing(drop_columns=True).fit(pl.DataFrame({"a": [1.0]}))
+        assert t.get_feature_names_out() == ["a__scaled"]
+
+    def test_input_features_checked(self):
+        X = pl.DataFrame({"a": [1.0], "b": [2.0]})
+        t = SelectColumns(subset=["a"]).fit(X)
+        assert t.get_feature_names_out(["a", "b"]) == ["a"]
+        with pytest.raises(ValueError, match="input_features"):
+            t.get_feature_names_out(["b"])
+
+    def test_sklearn_pipeline_feature_names(self):
+        X = pl.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
+        sk = SkPipeline(
+            [("sel", SelectColumns(subset=["b"])), ("scale", StandardScaler(inplace=False))]
+        ).fit(X)
+        assert list(sk.get_feature_names_out()) == sk.transform(X).columns
 
 
 # ──────────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import functools
 import pickle
+import warnings
 from pathlib import Path
 from typing import Annotated, Any, TypeAlias, cast
 
@@ -350,12 +351,20 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                 "Call 'fit' before 'transform'."
             )
 
-    def get_feature_names_out(self) -> list[str]:
+    def get_feature_names_out(self, input_features: Any = None) -> list[str]:
         """Return output column names after transformation.
 
-        Uses ``_column_mapping`` to compute the output column list. Each source
-        column maps to a *list* of generated column names (supports both 1:1 and
-        1:many transformers). Feature selectors return ``selected_features_`` directly.
+        The names are those ``transform`` produces on a frame with the fitted input
+        schema: ``transform`` is run once on an empty frame with the columns and dtypes
+        seen by ``fit``. If that fails, the names are derived from ``_column_mapping``
+        (each source column maps to a *list* of generated column names) or, for feature
+        selectors, from ``selected_features_``.
+
+        Parameters
+        ----------
+        input_features : array-like of str or None, default=None
+            Accepted for compatibility with ``sklearn.pipeline.Pipeline``. If given, it
+            must equal the columns seen by ``fit``.
 
         Returns
         -------
@@ -366,8 +375,26 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         ------
         NotFittedError
             If the transformer has not been fitted yet.
+        ValueError
+            If ``input_features`` differs from the columns seen by ``fit``.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.data_cleaning import DropColumns
+        >>> X = pl.DataFrame({"a": [1, 2], "b": [3, 4]})
+        >>> DropColumns(subset=["a"]).fit(X).get_feature_names_out()
+        ['b']
         """
         self.check_is_fitted()
+        if input_features is not None and list(input_features) != list(self._input_columns):
+            raise ValueError(
+                f"{type(self).__name__}: input_features {list(input_features)} differ from "
+                f"the columns seen in fit {list(self._input_columns)}."
+            )
+        names = self._probe_feature_names_out()
+        if names is not None:
+            return names
 
         # Feature selectors expose _selected_features
         selected = getattr(self, "_selected_features", None)
@@ -391,6 +418,23 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
             return [c for c in self._input_columns if c not in dropped] + new_cols
 
         return list(self._input_columns) + new_cols
+
+    def _probe_feature_names_out(self) -> list[str] | None:
+        """Return the columns ``transform`` outputs on an empty frame of the fitted schema.
+
+        Returns None when there is no recorded schema or ``transform`` fails on the
+        empty frame, so the caller can fall back to the declared column mapping.
+        """
+        if not self._input_dtypes or "transform" not in dir(self):
+            return None
+        try:
+            empty = pl.DataFrame(schema=self._input_dtypes)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                out = self.transform(empty)
+        except Exception:  # noqa: BLE001 - any failure falls back to the mapping
+            return None
+        return list(out.columns) if isinstance(out, pl.DataFrame) else None
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Reverse the transformation.
