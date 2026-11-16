@@ -137,3 +137,59 @@ def test_max_abs_scaler():
     X = pl.DataFrame({"A": [-4.0, 0.0, 2.0], "B": [1.0, 5.0, 10.0], "C": [0.0, 0.0, 0.0]})
     _compare(MaxAbsScaler(), X)
     _compare(MaxAbsScaler(subset=["A"], inplace=False), X)
+
+
+# ── QuantileTransformer ───────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def quantile_data():
+    rng = np.random.default_rng(3)
+    fit = pl.DataFrame(
+        {"A": rng.lognormal(size=300), "B": rng.integers(0, 6, 300).astype(float), "C": rng.normal(size=300)}
+    )
+    new = pl.DataFrame(
+        {
+            "A": np.r_[rng.lognormal(size=40) * 2, [fit["A"].min(), fit["A"].max(), -1.0, 1e6]],
+            "B": np.r_[rng.integers(-1, 8, 40).astype(float), [0.0, 5.0, 2.0, 3.0]],
+            "C": np.r_[rng.normal(size=40) * 3, [fit["C"].min(), fit["C"].max(), 0.0, -50.0]],
+        }
+    )
+    return fit, new
+
+
+@pytest.mark.parametrize("output_distribution", ["uniform", "normal"])
+@pytest.mark.parametrize("n_quantiles", [2, 10, 1000])
+def test_quantile_transformer(quantile_data, output_distribution, n_quantiles):
+    from gators.scalers import QuantileTransformer
+
+    fit, new = quantile_data
+    t = QuantileTransformer(n_quantiles=n_quantiles, output_distribution=output_distribution).fit(fit)
+    onnx_out = run_onnx(to_onnx_graph(t), new)
+    assert_onnx_close(onnx_out, t.transform(new), atol=1e-6)
+
+
+def test_quantile_transformer_float32_and_not_inplace(quantile_data):
+    from gators.scalers import QuantileTransformer
+
+    fit, new = quantile_data
+    fit32 = fit.cast(pl.Float32)
+    t = QuantileTransformer(n_quantiles=50, subset=["A"], inplace=False).fit(fit32)
+    onnx_out = run_onnx(to_onnx_graph(t, float_datatype="float32"), new.cast(pl.Float32))
+    assert_onnx_close(onnx_out, t.transform(new.cast(pl.Float32)), atol=1e-5)
+
+
+def test_quantile_transformer_int_input():
+    from gators.scalers import QuantileTransformer
+
+    X = pl.DataFrame({"A": [1, 5, 2, 8, 3, 3, 9]})
+    t = QuantileTransformer(n_quantiles=4).fit(X)
+    assert_onnx_close(run_onnx(to_onnx_graph(t), X), t.transform(X), atol=1e-9)
+
+
+def test_quantile_transformer_single_row():
+    from gators.scalers import QuantileTransformer
+
+    t = QuantileTransformer().fit(pl.DataFrame({"A": [2.0]}))
+    X = pl.DataFrame({"A": [1.0, 2.0, 3.0]})
+    assert_onnx_close(run_onnx(to_onnx_graph(t), X), t.transform(X), atol=1e-9)

@@ -14,6 +14,7 @@ ArcSinhScaler          : Asinh(X)
 ArcSinSquareRootScaler : Asin(Sqrt(X))
 PowerScaler            : Pow(X, power)
 BoxCox                 : (X^λ - 1) / λ  (or Log(X) when λ=0)
+QuantileTransformer    : interpolation over the stored quantiles (+ normal ppf, Acklam approximation)
 YeoJohnson             : two-branch power transform; lambda given or estimated at fit time
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ from ..scalers.log1p_scaler import Log1pScaler
 from ..scalers.max_abs_scaler import MaxAbsScaler
 from ..scalers.minmax_scaler import MinmaxScaler
 from ..scalers.power_scaler import PowerScaler
+from ..scalers.quantile_transformer import BOUNDS_THRESHOLD, QuantileTransformer
 from ..scalers.robust_scaler import RobustScaler
 from ..scalers.standard_scaler import StandardScaler
 from ..scalers.yeo_johnson import YeoJohnson
@@ -439,4 +441,165 @@ def _yeo_johnson_to_onnx_nodes(
         # ── Merge branches ────────────────────────────────────────────────────
         nodes.append(oh.make_node("Where", inputs=[ge0_out, pos_out, neg_out], outputs=[out_name]))
 
+    return nodes, initializers
+
+
+# ── QuantileTransformer ───────────────────────────────────────────────────────
+
+# Acklam's rational approximation of the inverse normal CDF (relative error < 1.2e-9).
+_ACKLAM_A = (-3.969683028665376e01, 2.209460984245205e02, -2.759285104469687e02,
+             1.383577518672690e02, -3.066479806614716e01, 2.506628277459239e00)
+_ACKLAM_B = (-5.447609879822406e01, 1.615858368580409e02, -1.556989798598866e02,
+             6.680131188771972e01, -1.328068155288572e01, 1.0)
+_ACKLAM_C = (-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e00,
+             -2.549732539343734e00, 4.374664141464968e00, 2.938163982698783e00)
+_ACKLAM_D = (7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e00,
+             3.754408661907416e00, 1.0)
+_ACKLAM_P_LOW = 0.02425
+
+
+class _GraphBuilder:
+    """Collect nodes and initializers under one name prefix (unique tensor names)."""
+
+    def __init__(self, prefix: str, onnx_type: int) -> None:
+        self.prefix = prefix
+        self.onnx_type = onnx_type
+        self.np_dtype = _onnx_type_to_numpy(onnx_type)
+        self.nodes: list[onnx.NodeProto] = []
+        self.initializers: list[onnx.TensorProto] = []
+        self._n = 0
+
+    def name(self, tag: str) -> str:
+        self._n += 1
+        return f"{self.prefix}__{tag}{self._n}"
+
+    def const(self, value: Any, tag: str = "c", dtype: Any = None) -> str:
+        name = self.name(tag)
+        arr = np.asarray(value, dtype=dtype or self.np_dtype)
+        self.initializers.append(onnx.numpy_helper.from_array(arr, name=name))
+        return name
+
+    def op(self, op_type: str, *inputs: str, out: str | None = None, **attrs: Any) -> str:
+        out = out or self.name(op_type.lower())
+        self.nodes.append(oh.make_node(op_type, inputs=list(inputs), outputs=[out], **attrs))
+        return out
+
+    def poly(self, z: str, coeffs: tuple[float, ...]) -> str:
+        """Horner evaluation of coeffs[0] * z^k + ... + coeffs[-1]."""
+        acc = self.op("Mul", z, self.const([coeffs[0]]))
+        for i, c in enumerate(coeffs[1:], start=1):
+            acc = self.op("Add", acc, self.const([c]))
+            if i < len(coeffs) - 1:
+                acc = self.op("Mul", acc, z)
+        return acc
+
+
+def _quantile_uniform_nodes(g: _GraphBuilder, x: str, transformer: QuantileTransformer, col: str) -> str:
+    """Map ``x`` to [0, 1] by interpolating over the fitted quantiles.
+
+    Mirrors sklearn: mean of the ascending and descending ``np.interp`` (so repeated
+    quantiles map to the middle of their range), then the bound rules.
+    """
+
+    q = np.asarray(transformer._quantiles[col], dtype=np.float64)
+    r = np.asarray(transformer._references, dtype=np.float64)
+    n = len(q)
+    zero, one = g.const([0.0]), g.const([1.0])
+    if n >= 2:
+        dq = np.diff(q)
+        slope = np.divide(np.diff(r), dq, out=np.zeros(n - 1), where=dq > 0)
+        q_init, q_lo, r_lo, slope_init = g.const(q), g.const(q[:-1]), g.const(r[:-1]), g.const(slope)
+        x2d = g.op("Unsqueeze", x, g.const([1], dtype=np.int64))
+        axis1 = g.const([1], dtype=np.int64)
+        minus1 = g.const([-1], dtype=np.int64)
+        lo_idx, hi_idx = g.const([0], dtype=np.int64), g.const([n - 2], dtype=np.int64)
+
+        def _interp(cmp: str) -> str:
+            # segment index = (number of quantiles q with cmp(q, x)) - 1, clamped
+            hits = g.op("Cast", g.op(cmp, q_init, x2d), to=TensorProto.INT64)
+            count = g.op("ReduceSum", hits, axis1, keepdims=0)
+            idx = g.op("Max", g.op("Min", g.op("Add", count, minus1), hi_idx), lo_idx)
+            q_k = g.op("Gather", q_lo, idx, axis=0)
+            r_k = g.op("Gather", r_lo, idx, axis=0)
+            s_k = g.op("Gather", slope_init, idx, axis=0)
+            return g.op("Add", r_k, g.op("Mul", g.op("Sub", x, q_k), s_k))
+
+        forward = _interp("LessOrEqual")   # last q <= x, as np.interp ascending
+        backward = _interp("Less")         # first q >= x, as np.interp descending
+        mid = g.op("Mul", g.op("Add", forward, backward), g.const([0.5]))
+    else:
+        mid = g.const([r[0]])
+    q_first, q_last = g.const([q[0]]), g.const([q[-1]])
+    # np.interp returns the end references outside the quantile range
+    mid = g.op(
+        "Where", g.op("Greater", x, q_last), g.const([r[-1]]),
+        g.op("Where", g.op("Less", x, q_first), g.const([r[0]]), mid),
+    )
+    if transformer.output_distribution == "normal":
+        t = g.const([BOUNDS_THRESHOLD])
+        is_lo = g.op("Less", g.op("Sub", x, t), q_first)
+        is_hi = g.op("Greater", g.op("Add", x, t), q_last)
+    else:
+        is_lo = g.op("Equal", x, q_first)
+        is_hi = g.op("Equal", x, q_last)
+    # sklearn assigns the upper bound first, so the lower bound wins when both apply
+    return g.op("Where", is_lo, zero, g.op("Where", is_hi, one, mid))
+
+
+def _norm_ppf_nodes(g: _GraphBuilder, p: str, out: str) -> str:
+    """Inverse normal CDF of ``p``, clipped as sklearn's QuantileTransformer does."""
+    from scipy import stats
+
+
+    eps = BOUNDS_THRESHOLD - np.spacing(1)
+    p = g.op("Clip", p, g.const(eps), g.const(1 - eps))
+    one, minus2 = g.const([1.0]), g.const([-2.0])
+    # central region
+    qc = g.op("Sub", p, g.const([0.5]))
+    rc = g.op("Mul", qc, qc)
+    central = g.op("Div", g.op("Mul", g.poly(rc, _ACKLAM_A), qc), g.poly(rc, _ACKLAM_B))
+    # lower tail, and upper tail by symmetry
+    ql = g.op("Sqrt", g.op("Mul", g.op("Log", p), minus2))
+    lower = g.op("Div", g.poly(ql, _ACKLAM_C), g.poly(ql, _ACKLAM_D))
+    qu = g.op("Sqrt", g.op("Mul", g.op("Log", g.op("Sub", one, p)), minus2))
+    upper = g.op("Neg", g.op("Div", g.poly(qu, _ACKLAM_C), g.poly(qu, _ACKLAM_D)))
+    is_low = g.op("Less", p, g.const([_ACKLAM_P_LOW]))
+    is_high = g.op("Greater", p, g.const([1 - _ACKLAM_P_LOW]))
+    z = g.op("Where", is_low, lower, g.op("Where", is_high, upper, central))
+    clip_min, clip_max = stats.norm.ppf(eps), stats.norm.ppf(1 - eps)
+    return g.op("Clip", z, g.const(clip_min), g.const(clip_max), out=out)
+
+
+@to_onnx_nodes.register(QuantileTransformer)
+def _quantile_transformer_to_onnx_nodes(
+    transformer: QuantileTransformer,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "coerce",
+) -> tuple[list, list]:
+    """Piecewise-linear interpolation over the stored quantiles, then optionally the normal ppf.
+
+    The segment of each value is found by counting quantiles below it (a broadcast
+    comparison with all ``n_quantiles`` quantiles, so memory grows with rows times
+    ``n_quantiles``). The normal ppf uses Acklam's approximation (relative error
+    below 1.2e-9). Integer inputs are cast to double.
+    """
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
+    initializers: list = []
+    for col in (transformer._subset or []):
+        if col not in input_names:  # pragma: no cover
+            continue
+        in_name = input_names[col]
+        out_name = col_out_name(transformer, col, output_names)
+        onnx_type = get_input_onnx_type(transformer, col)
+        float_type = onnx_type if onnx_type in (TensorProto.FLOAT, TensorProto.DOUBLE) else TensorProto.DOUBLE
+        g = _GraphBuilder(f"{in_name}__QuantileTransformer", float_type)
+        x = in_name if float_type == onnx_type else g.op("Cast", in_name, to=float_type)
+        uniform = _quantile_uniform_nodes(g, x, transformer, col)
+        if transformer.output_distribution == "normal":
+            _norm_ppf_nodes(g, uniform, out_name)
+        else:
+            g.op("Identity", uniform, out=out_name)
+        nodes += g.nodes
+        initializers += g.initializers
     return nodes, initializers
