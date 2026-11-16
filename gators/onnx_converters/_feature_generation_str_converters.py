@@ -11,7 +11,8 @@ Split        : StringSplit (opset 20) + Gather per split index
 SplitExtract : StringSplit (opset 20) + Gather at index n
 CombineFeatures : chained StringConcat (opset 20) with a constant separator
 InteractionFeatures : chained StringConcat (opset 20) with '_' separator for every combination
-TfidfFeatures   : StringNormalizer → StringSplit → TfIdfVectorizer(TF) → length-normalise → IDF-weight → Gather per token
+TfidfFeatures   : StringNormalizer → StringSplit → stop-word mask (+ TopK compaction for n-grams)
+                  → TfIdfVectorizer(TF) → count / binary / TF / TF-IDF → Gather per term
 Startswith      : StringSplit(delimiter=prefix) → Gather first part → Equal('') → And(not_empty)
 Endswith        : StringSplit(delimiter=suffix) → GatherND last part → Equal('') → And(not_empty)
 Contains        : StringSplit(delimiter=substring) → Greater(_sz, 1)
@@ -686,13 +687,11 @@ def _if_to_onnx_nodes(
 # ── TfidfFeatures ─────────────────────────────────────────────────────────────
 
 def _tfidf_generated_cols(transformer: TfidfFeatures) -> list[str]:
-    import re as _re
-    cols = []
-    for col in (transformer._subset or []):
-        for tok in transformer._vocabulary.get(col, []):
-            safe = _re.sub(r"\W+", "_", tok).strip("_")
-            cols.append(f"{col}__tfidf_{safe}")
-    return cols
+    return [
+        transformer._feature_name(col, term)
+        for col in (transformer._subset or [])
+        for term in transformer._vocabulary.get(col, [])
+    ]
 
 
 @get_output_columns.register(TfidfFeatures)
@@ -724,6 +723,29 @@ def _tfidf_output_type(transformer: TfidfFeatures, col: str) -> int:
     return _tfidf_input_type(transformer, col)
 
 
+def _tfidf_pool(transformer: TfidfFeatures, vocab: list[str]) -> tuple[list[str], list[int], list[int]]:
+    """Return (pool_strings, ngram_counts, ngram_indexes) for TfIdfVectorizer.
+
+    The pool lists the n-grams grouped by length (1-grams first), each n-gram
+    flattened into its tokens; ``ngram_counts[k]`` is the pool offset of the
+    (k+1)-grams and ``ngram_indexes`` maps each pooled n-gram to its output slot.
+    """
+    max_n = transformer.ngram_range[1]
+    by_len: dict[int, list[tuple[int, list[str]]]] = {n: [] for n in range(1, max_n + 1)}
+    for i, term in enumerate(vocab):
+        parts = term.split(transformer.separator) if max_n > 1 else [term]
+        by_len[len(parts)].append((i, parts))
+    pool: list[str] = []
+    counts: list[int] = []
+    indexes: list[int] = []
+    for n in range(1, max_n + 1):
+        counts.append(len(pool))
+        for i, parts in by_len[n]:
+            pool.extend(parts)
+            indexes.append(i)
+    return pool, counts, indexes
+
+
 @to_onnx_nodes.register(TfidfFeatures)
 def _tfidf_to_onnx_nodes(
     transformer: TfidfFeatures,
@@ -734,14 +756,13 @@ def _tfidf_to_onnx_nodes(
     """TF-IDF via standard-domain TfIdfVectorizer (opset 9).
 
     Pipeline per source column:
-      StringNormalizer → StringSplit → TfIdfVectorizer(mode=TF, weights=1)
-      → length-normalise → IDF-multiply → Gather each token → Squeeze
+      StringNormalizer → StringSplit → mask empty / stop-word tokens
+      → (n-grams only) compact valid tokens to the left with TopK + GatherElements
+      → TfIdfVectorizer(mode=TF, weights=1) → mode: count / binary / TF / TF × IDF
+      → Gather each term → Squeeze
 
-    Shared constants (empty string, axis 1, zero) are emitted once per column
-    using unique name prefixes.
+    Shared constants are emitted once per column using unique name prefixes.
     """
-    import re as _re
-
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
@@ -757,6 +778,10 @@ def _tfidf_to_onnx_nodes(
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
+    min_n, max_n = transformer.ngram_range
+    stop_words = transformer._stop_word_list()
+    mode = transformer.mode
+
     for col in (transformer._subset or []):
         if col not in input_names or col not in transformer._vocabulary:  # pragma: no cover
             continue
@@ -770,13 +795,13 @@ def _tfidf_to_onnx_nodes(
         # Shared constants per column (unique prefix avoids name collisions)
         empty_c  = f"{p}__empty"
         ax1_c    = f"{p}__ax1"
-        zero_i_c = f"{p}__zero_i"
         zero_f_c = f"{p}__zero_f"
+        one_f_c  = f"{p}__one_f"
         initializers += [
             onnx.numpy_helper.from_array(np.array([""],  dtype=object),     name=empty_c),
             onnx.numpy_helper.from_array(np.array([1],   dtype=np.int64),   name=ax1_c),
-            onnx.numpy_helper.from_array(np.array([0],   dtype=np.int64),   name=zero_i_c),
             onnx.numpy_helper.from_array(np.array([0.0], dtype=np.float32), name=zero_f_c),
+            onnx.numpy_helper.from_array(np.array([1.0], dtype=np.float32), name=one_f_c),
         ]
 
         # Step 1: optional lowercase (StringNormalizer, standard domain)
@@ -792,56 +817,126 @@ def _tfidf_to_onnx_nodes(
         nodes.append(oh.make_node("StringSplit", inputs=[normed],
             outputs=[tokens, f"{p}__sz"], delimiter=transformer.separator))
 
-        # Step 3: TfIdfVectorizer(mode=TF) → raw token counts [N, V]
-        idf_vals = [transformer._idf[col][tok] for tok in vocab]
+        # Step 3: invalid-token mask [N, C]: empty tokens and stop words
+        invalid = f"{p}__invalid"
+        if stop_words:
+            stops_c = f"{p}__stops"
+            ax2_c = f"{p}__ax2"
+            initializers += [
+                onnx.numpy_helper.from_array(np.array(stop_words, dtype=object), name=stops_c),
+                onnx.numpy_helper.from_array(np.array([2], dtype=np.int64), name=ax2_c),
+            ]
+            nodes += [
+                oh.make_node("Equal",     inputs=[tokens, empty_c], outputs=[f"{p}__is_empty_tok"]),
+                oh.make_node("Unsqueeze", inputs=[tokens, ax2_c], outputs=[f"{p}__tok3"]),
+                oh.make_node("Equal",     inputs=[f"{p}__tok3", stops_c], outputs=[f"{p}__is_stop3"]),
+                oh.make_node("Cast",      inputs=[f"{p}__is_stop3"], outputs=[f"{p}__is_stop3_i"],
+                    to=TensorProto.INT64),
+                oh.make_node("ReduceMax", inputs=[f"{p}__is_stop3_i", ax2_c], outputs=[f"{p}__is_stop_i"],
+                    keepdims=0),
+                oh.make_node("Cast",      inputs=[f"{p}__is_stop_i"], outputs=[f"{p}__is_stop"],
+                    to=TensorProto.BOOL),
+                oh.make_node("Or",        inputs=[f"{p}__is_empty_tok", f"{p}__is_stop"], outputs=[invalid]),
+            ]
+        else:
+            nodes.append(oh.make_node("Equal", inputs=[tokens, empty_c], outputs=[invalid]))
+
+        # Step 4 (n-grams only): move valid tokens left so that n-grams skip removed
+        # tokens, then blank the tail. Sort key = position, + C for invalid tokens.
+        vec_in = tokens
+        if max_n > 1:
+            one_c, two_c = f"{p}__one", f"{p}__two"
+            zero_s, one_s = f"{p}__zero_s", f"{p}__one_s"
+            initializers += [
+                onnx.numpy_helper.from_array(np.array([1], dtype=np.int64), name=one_c),
+                onnx.numpy_helper.from_array(np.array([2], dtype=np.int64), name=two_c),
+                onnx.numpy_helper.from_array(np.array(0, dtype=np.int64), name=zero_s),
+                onnx.numpy_helper.from_array(np.array(1, dtype=np.int64), name=one_s),
+            ]
+            vec_in = f"{p}__compact"
+            nodes += [
+                oh.make_node("Shape",   inputs=[tokens], outputs=[f"{p}__shape"]),
+                oh.make_node("Slice",   inputs=[f"{p}__shape", one_c, two_c], outputs=[f"{p}__C"]),
+                oh.make_node("Squeeze", inputs=[f"{p}__C"], outputs=[f"{p}__Cs"]),
+                oh.make_node("Range",   inputs=[zero_s, f"{p}__Cs", one_s], outputs=[f"{p}__pos"]),
+                oh.make_node("Add",     inputs=[f"{p}__pos", f"{p}__Cs"], outputs=[f"{p}__pos_inv"]),
+                oh.make_node("Where",   inputs=[invalid, f"{p}__pos_inv", f"{p}__pos"], outputs=[f"{p}__key"]),
+                oh.make_node("TopK",    inputs=[f"{p}__key", f"{p}__C"],
+                    outputs=[f"{p}__key_sorted", f"{p}__order"], axis=1, largest=0, sorted=1),
+                oh.make_node("GatherElements", inputs=[tokens, f"{p}__order"], outputs=[f"{p}__tok_sorted"],
+                    axis=1),
+                oh.make_node("GatherElements", inputs=[invalid, f"{p}__order"], outputs=[f"{p}__inv_sorted"],
+                    axis=1),
+                oh.make_node("Where",   inputs=[f"{p}__inv_sorted", empty_c, f"{p}__tok_sorted"],
+                    outputs=[vec_in]),
+            ]
+
+        # Step 5: TfIdfVectorizer(mode=TF) → raw term counts [N, V]
+        pool, ngram_counts, ngram_indexes = _tfidf_pool(transformer, vocab)
         counts_raw = f"{p}__counts_raw"
-        nodes.append(oh.make_node("TfIdfVectorizer", inputs=[tokens], outputs=[counts_raw],
-            min_gram_length=1, max_gram_length=1, mode="TF", max_skip_count=0,
-            ngram_counts=[0], ngram_indexes=list(range(len(vocab))),
-            pool_strings=vocab, weights=[1.0] * len(vocab)))
-
-        # Step 4: document length = number of non-empty tokens per row
-        len_i = f"{p}__len_i"
-        len_f = f"{p}__len_f"
-        len_f2d = f"{p}__len_f2d"
-        is_empty_doc = f"{p}__is_empty_doc"
-        empty_2d = f"{p}__empty_2d"
+        counts_f = f"{p}__counts_f"
         nodes += [
-            oh.make_node("Equal",     inputs=[tokens, empty_c],   outputs=[f"{p}__is_empty_tok"]),
-            oh.make_node("Not",       inputs=[f"{p}__is_empty_tok"], outputs=[f"{p}__is_tok"]),
-            oh.make_node("Cast",      inputs=[f"{p}__is_tok"],    outputs=[f"{p}__is_tok_i"], to=TensorProto.INT64),
-            oh.make_node("ReduceSum", inputs=[f"{p}__is_tok_i", ax1_c], outputs=[len_i], keepdims=0),
-            oh.make_node("Cast",      inputs=[len_i],             outputs=[len_f], to=TensorProto.FLOAT),
-            oh.make_node("Equal",     inputs=[len_i, zero_i_c],   outputs=[is_empty_doc]),   # [N]
-            oh.make_node("Unsqueeze", inputs=[len_f, ax1_c],      outputs=[len_f2d]),          # [N, 1]
-            oh.make_node("Unsqueeze", inputs=[is_empty_doc, ax1_c], outputs=[empty_2d]),      # [N, 1]
+            oh.make_node("TfIdfVectorizer", inputs=[vec_in], outputs=[counts_raw],
+                min_gram_length=min_n, max_gram_length=max_n, mode="TF", max_skip_count=0,
+                ngram_counts=ngram_counts, ngram_indexes=ngram_indexes,
+                pool_strings=pool, weights=[1.0] * len(vocab)),
+            oh.make_node("Cast", inputs=[counts_raw], outputs=[counts_f], to=TensorProto.FLOAT),
         ]
 
-        # Step 5: TF = counts / length (zero for empty docs)
-        tf = f"{p}__tf"
-        nodes += [
-            oh.make_node("Cast",  inputs=[counts_raw], outputs=[f"{p}__counts_f"], to=TensorProto.FLOAT),
-            oh.make_node("Div",   inputs=[f"{p}__counts_f", len_f2d], outputs=[f"{p}__tf_raw"]),
-            oh.make_node("Where", inputs=[empty_2d, zero_f_c, f"{p}__tf_raw"], outputs=[tf]),
-        ]
+        # Step 6: values per mode → [N, V]
+        values = f"{p}__values"
+        if mode == "count":
+            nodes.append(oh.make_node("Identity", inputs=[counts_f], outputs=[values]))
+        elif mode == "binary":
+            nodes.append(oh.make_node("Min", inputs=[counts_f, one_f_c], outputs=[values]))
+        else:
+            # Document length = number of n-grams = Σ_n max(L - n + 1, 0), L = valid tokens.
+            len_f = f"{p}__len_f"
+            nodes += [
+                oh.make_node("Not",       inputs=[invalid], outputs=[f"{p}__is_tok"]),
+                oh.make_node("Cast",      inputs=[f"{p}__is_tok"], outputs=[f"{p}__is_tok_f"],
+                    to=TensorProto.FLOAT),
+                oh.make_node("ReduceSum", inputs=[f"{p}__is_tok_f", ax1_c], outputs=[f"{p}__ntok"],
+                    keepdims=1),  # [N, 1]
+            ]
+            terms = []
+            for n in range(min_n, max_n + 1):
+                shift_c = f"{p}__shift{n}"
+                initializers.append(onnx.numpy_helper.from_array(
+                    np.array([n - 1], dtype=np.float32), name=shift_c))
+                nodes += [
+                    oh.make_node("Sub",  inputs=[f"{p}__ntok", shift_c], outputs=[f"{p}__nraw{n}"]),
+                    oh.make_node("Relu", inputs=[f"{p}__nraw{n}"], outputs=[f"{p}__n{n}"]),
+                ]
+                terms.append(f"{p}__n{n}")
+            if len(terms) == 1:
+                nodes.append(oh.make_node("Identity", inputs=terms, outputs=[len_f]))
+            else:
+                nodes.append(oh.make_node("Sum", inputs=terms, outputs=[len_f]))
+            empty_2d = f"{p}__empty_2d"
+            tf = values if mode == "tf" else f"{p}__tf"
+            nodes += [
+                oh.make_node("Equal", inputs=[len_f, zero_f_c], outputs=[empty_2d]),
+                oh.make_node("Max",   inputs=[len_f, one_f_c], outputs=[f"{p}__len_safe"]),
+                oh.make_node("Div",   inputs=[counts_f, f"{p}__len_safe"], outputs=[f"{p}__tf_raw"]),
+                oh.make_node("Where", inputs=[empty_2d, zero_f_c, f"{p}__tf_raw"], outputs=[tf]),
+            ]
+            if mode == "tfidf":
+                idf_name = f"{p}__idf"
+                initializers.append(onnx.numpy_helper.from_array(
+                    np.array([transformer._idf[col][t] for t in vocab], dtype=np.float32).reshape(1, -1),
+                    name=idf_name))
+                nodes.append(oh.make_node("Mul", inputs=[tf, idf_name], outputs=[values]))
 
-        # Step 6: multiply by IDF weights → [N, V]
-        idf_name = f"{p}__idf"
-        tfidf = f"{p}__tfidf"
-        initializers.append(onnx.numpy_helper.from_array(
-            np.array(idf_vals, dtype=np.float32).reshape(1, -1), name=idf_name))
-        nodes.append(oh.make_node("Mul", inputs=[tf, idf_name], outputs=[tfidf]))
-
-        # Step 7: Gather + Squeeze to extract each token's column [N]
-        for i, tok in enumerate(vocab):
-            safe = _re.sub(r"\W+", "_", tok).strip("_")
-            out_col = f"{col}__tfidf_{safe}"
+        # Step 7: Gather + Squeeze to extract each term's column [N]
+        for i, term in enumerate(vocab):
+            out_col = transformer._feature_name(col, term)
             out_name = output_names.get(out_col, out_col)
             idx_c = f"{p}__idx{i}"
             gathered = f"{p}__g{i}"
             initializers.append(onnx.numpy_helper.from_array(np.array([i], dtype=np.int64), name=idx_c))
             nodes += [
-                oh.make_node("Gather", inputs=[tfidf, idx_c], outputs=[gathered], axis=1),
+                oh.make_node("Gather", inputs=[values, idx_c], outputs=[gathered], axis=1),
                 oh.make_node("Squeeze", inputs=[gathered, ax1_c], outputs=[out_name]),
             ]
 

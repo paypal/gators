@@ -312,3 +312,41 @@ class TestNGram:
         for col in new_features:
             suffix = col[len("text__ng_") :]
             assert len(suffix) <= 20
+
+
+class TestNGramRange:
+    """E7: ngram_range and fitted state outside the public parameters."""
+
+    def test_default_is_none_and_uses_n(self):
+        X = pl.DataFrame({"text": ["abc", "abd"]})
+        t = NGram(subset=["text"], n=2).fit(X)
+        assert t.ngram_range is None
+        assert set(t.top_ngrams_["text"]) == {"ab", "bc", "bd"}
+
+    def test_char_range_counts_all_sizes(self):
+        X = pl.DataFrame({"text": ["abab", "ab"]})
+        t = NGram(subset=["text"], ngram_type="char", ngram_range=(1, 2), max_features=10)
+        result = t.fit_transform(X)
+        assert set(t.top_ngrams_["text"]) == {"a", "b", "ab", "ba"}
+        assert result["text__ng_ab"].to_list() == [2.0, 1.0]
+        assert result["text__ng_a"].to_list() == [2.0, 1.0]
+
+    def test_word_range_matches_sklearn_counts(self):
+        from sklearn.feature_extraction.text import CountVectorizer
+
+        docs = ["red fish blue fish", "one fish two fish", "red blue"]
+        X = pl.DataFrame({"text": docs})
+        t = NGram(subset=["text"], ngram_type="word", ngram_range=(1, 2), max_features=100)
+        t.fit(X)
+        sk = CountVectorizer(ngram_range=(1, 2), lowercase=False, token_pattern=r"\S+").fit(docs)
+        assert set(t.top_ngrams_["text"]) == set(sk.vocabulary_)
+
+    def test_fitted_state_not_a_parameter(self):
+        t = NGram(subset=["text"]).fit(pl.DataFrame({"text": ["hello"]}))
+        assert "top_ngrams_" not in t.get_params()
+        assert t.top_ngrams_["text"]
+
+    @pytest.mark.parametrize("bad", [(0, 1), (2, 1), (1, 11)])
+    def test_invalid_ngram_range(self, bad):
+        with pytest.raises(ValueError):
+            NGram(ngram_range=bad)
