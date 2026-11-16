@@ -2,7 +2,8 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._power_lambda import estimate_lambdas, resolve_power_columns
 
 
 class YeoJohnson(_BaseTransformer):
@@ -21,11 +22,21 @@ class YeoJohnson(_BaseTransformer):
     - If x < 0 and lambda != 2: -((-x + 1)^(2-lambda) - 1) / (2 - lambda)
     - If x < 0 and lambda == 2: -log(-x + 1)
 
+    Lambdas that are not given are estimated in ``fit`` by maximum likelihood,
+    as ``sklearn.preprocessing.PowerTransformer(method="yeo-johnson")`` does. The
+    lambdas used are available after fitting as ``lambdas_``. A column with fewer
+    than two distinct non-null values gets an estimated lambda of 1 (identity).
+
     Parameters
     ----------
-    lambdas : dict[str, int | float]
-        Dictionary mapping column names to their lambda (power) parameters.
-        Lambda values typically range from -2 to 2.
+    lambdas : dict[str, int | float] or None, default=None
+        Fixed lambda (power) per column. Lambda values typically range from -2 to 2.
+        Columns listed here keep the given lambda; every other column to transform
+        gets a lambda estimated from the data.
+    subset : list[str], polars selector or None, default=None
+        Columns to transform. If None, the keys of ``lambdas`` are used, or all
+        numeric columns when ``lambdas`` is also None. Columns of ``lambdas`` that are
+        not in ``subset`` are transformed too.
     inplace : bool, default=True
         If True, transform values in the original columns (keep original column names).
         If False, create new columns with suffix ``__yeojonhson``.
@@ -60,17 +71,23 @@ class YeoJohnson(_BaseTransformer):
     │ ...               ┆ ...                │
     └───────────────────┴────────────────────┘
 
+    Estimate the lambdas from the data instead:
+
+    >>> transformer = YeoJohnson().fit(X)
+    >>> sorted(transformer.lambdas_)
+    ['profit', 'sales']
+
     """
 
-    lambdas: dict[str, int | float]
-    _scale: dict[str, float] = PrivateAttr(default_factory=dict)
+    lambdas: dict[str, int | float] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
-    _columns: list[str] = PrivateAttr(default_factory=list)
+    _lambdas: dict[str, float] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "YeoJohnson":
-        """Fit the transformer by storing column names.
+        """Fit the transformer by resolving the columns and estimating missing lambdas.
 
         Parameters
         ----------
@@ -84,11 +101,31 @@ class YeoJohnson(_BaseTransformer):
         YeoJohnson
             The fitted transformer instance.
         """
-        self._columns = list(self.lambdas.keys())
+        self._subset = resolve_power_columns(X, self._subset, self.lambdas)
+        fixed = self.lambdas or {}
+        estimated = estimate_lambdas(
+            X, [col for col in self._subset if col not in fixed], method="yeo-johnson"
+        )
+        self._lambdas = {
+            col: float(fixed[col]) if col in fixed else estimated[col] for col in self._subset
+        }
+        self._column_mapping = {}
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__yeojonhson"] for col in self._columns}
+            self._column_mapping = {col: [f"{col}__yeojonhson"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
         return self
+
+    @property
+    def lambdas_(self) -> dict[str, float]:
+        """Lambda used for each column: the given one, or the one estimated by ``fit``.
+
+        Raises
+        ------
+        NotFittedError
+            If the transformer has not been fitted yet.
+        """
+        self.check_is_fitted()
+        return dict(self._lambdas)
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Transform the input DataFrame by applying Yeo-Johnson transformation.
@@ -104,7 +141,7 @@ class YeoJohnson(_BaseTransformer):
             Transformed DataFrame with power-transformed columns.
         """
         exprs = []
-        for col, lmbda in self.lambdas.items():
+        for col, lmbda in self._lambdas.items():
             new = self._column_mapping.get(col, [col])[0]  # inplace uses original name
             if lmbda == 0:
                 expr = (
@@ -132,7 +169,7 @@ class YeoJohnson(_BaseTransformer):
         X = X.with_columns(exprs)
 
         if not self.inplace and self.drop_columns:
-            return X.drop(self._columns)
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -150,7 +187,7 @@ class YeoJohnson(_BaseTransformer):
         """
         if self.inplace:
             exprs = []
-            for col, lmbda in self.lambdas.items():
+            for col, lmbda in self._lambdas.items():
                 if col not in X.columns:
                     continue
                 y = pl.col(col)
@@ -170,7 +207,7 @@ class YeoJohnson(_BaseTransformer):
         for new_col, orig_col in reverse_map.items():
             if new_col not in X.columns:
                 continue
-            lmbda = self.lambdas[orig_col]
+            lmbda = self._lambdas[orig_col]
             y = pl.col(new_col)
             if lmbda == 0:
                 pos_branch = y.exp() - 1

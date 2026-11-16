@@ -133,3 +133,41 @@ def test_set_params_inplace():
     scaler = MinmaxScaler()
     scaler.set_params(inplace=False)
     assert scaler.inplace is False
+
+
+# ── feature_range (ROADMAP C3) ───────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("feature_range", [(-1.0, 1.0), (2.0, 5.0), (0.0, 1.0)])
+def test_feature_range_matches_sklearn(feature_range):
+    import numpy as np
+    from sklearn.preprocessing import MinMaxScaler as SkMinMaxScaler
+
+    X = pl.DataFrame({"A": [1.0, -3.0, 7.5, 2.0], "B": [10.0, 20.0, 15.0, 30.0]})
+    scaler = MinmaxScaler(feature_range=feature_range).fit(X)
+    ref = SkMinMaxScaler(feature_range=feature_range).fit(X.to_numpy())
+    out = scaler.transform(X)
+    assert np.allclose(out.to_numpy(), ref.transform(X.to_numpy()))
+    assert_frame_equal(scaler.inverse_transform(out), X)
+
+
+def test_feature_range_not_inplace_inverse():
+    X = pl.DataFrame({"A": [1.0, 2.0, 4.0]})
+    scaler = MinmaxScaler(feature_range=(-1.0, 1.0), inplace=False).fit(X)
+    out = scaler.transform(X)
+    assert all(
+        abs(a - b) < 1e-10 for a, b in zip(out["A__minmax_scale"].to_list(), [-1.0, -1 / 3, 1.0])
+    )
+    assert_frame_equal(scaler.inverse_transform(out), X)
+
+
+def test_feature_range_constant_column_maps_to_min():
+    X = pl.DataFrame({"A": [3.0, 3.0]})
+    out = MinmaxScaler(feature_range=(-1.0, 1.0)).fit_transform(X)
+    assert out["A"].to_list() == [-1.0, -1.0]
+
+
+@pytest.mark.parametrize("feature_range", [(1.0, 1.0), (2.0, -1.0)])
+def test_feature_range_invalid(feature_range):
+    with pytest.raises(ValueError, match="feature_range"):
+        MinmaxScaler(feature_range=feature_range)

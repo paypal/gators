@@ -199,3 +199,65 @@ def test_yeojohnson_inplace_true_inverse_transform_missing_column_skipped():
     result = scaler.inverse_transform(X_partial)
     assert "A" in result.columns
     assert "B" not in result.columns
+
+
+# ── Automatic lambda estimation (ROADMAP C1) ─────────────────────────────────
+
+
+@pytest.fixture
+def skewed():
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    return pl.DataFrame(
+        {
+            "A": rng.lognormal(size=200) - 1.5,
+            "B": -rng.exponential(size=200),
+            "C": rng.integers(0, 50, size=200),
+        }
+    )
+
+
+def test_estimated_lambdas_match_sklearn(skewed):
+    import numpy as np
+    from sklearn.preprocessing import PowerTransformer
+
+    scaler = YeoJohnson().fit(skewed)
+    assert scaler.lambdas is None
+    assert scaler.subset_ == ["A", "B", "C"]
+    data = skewed.to_numpy().astype(float)
+    ref = PowerTransformer(method="yeo-johnson", standardize=False).fit(data)
+    assert np.allclose(list(scaler.lambdas_.values()), ref.lambdas_)
+    assert np.allclose(scaler.transform(skewed).to_numpy(), ref.transform(data))
+
+
+def test_fixed_and_estimated_lambdas(skewed):
+    scaler = YeoJohnson(subset=["A", "B"], lambdas={"B": 1.0}).fit(skewed)
+    assert scaler.lambdas == {"B": 1.0}
+    assert list(scaler.lambdas_) == ["A", "B"]
+    assert scaler.lambdas_["B"] == 1.0
+    out = scaler.transform(skewed)
+    assert_frame_equal(out.select("B", "C"), skewed.select("B", "C"), check_dtypes=False)
+
+
+def test_estimated_lambdas_clone_and_refit(skewed):
+    from sklearn.base import clone
+
+    scaler = YeoJohnson(subset=["A"]).fit(skewed)
+    assert clone(scaler).subset == ["A"]
+    first = scaler.lambdas_["A"]
+    scaler.fit(skewed.with_columns(pl.col("A") * 2))
+    assert scaler.lambdas_["A"] != first
+
+
+def test_estimated_lambdas_inverse_transform(skewed):
+    scaler = YeoJohnson(inplace=False).fit(skewed.select("A", "B"))
+    restored = scaler.inverse_transform(scaler.transform(skewed.select("A", "B")))
+    assert_frame_equal(restored, skewed.select("A", "B"), atol=1e-8)
+
+
+def test_estimate_constant_column():
+    X = pl.DataFrame({"A": [3.0, 3.0, 3.0]})
+    scaler = YeoJohnson().fit(X)
+    assert scaler.lambdas_ == {"A": 1.0}
+    assert_frame_equal(scaler.transform(X), X)
