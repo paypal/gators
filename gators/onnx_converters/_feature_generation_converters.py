@@ -25,6 +25,8 @@ DistanceFeatures         : euclidean, manhattan, haversine
 
 HHIFeatures              : sum of squared market-share terms
 EntropyFeatures          : -sum(share * ln(share)), 0*ln(0):=0 (Shannon entropy)
+FunctionTransformer      : named functions only (abs, exp, log, log1p, log2, log10, sqrt,
+                           cbrt, square, reciprocal, sign, sin, cos, tanh)
 GroupStatisticsFeatures  : LabelEncoder(group->int64 index) + Gather(float64 table) lookup,
                            then arithmetic for mean/std/median/min/max/sum/count/count_null/
                            range/mean_ratio/median_ratio/zscore/minmax. Uses training-time
@@ -33,6 +35,7 @@ GroupStatisticsFeatures  : LabelEncoder(group->int64 index) + Gather(float64 tab
 Not supported (require window/partition ops absent from ONNX)
 ------------------------------------------------------------
 GroupLagFeatures, RollingStatisticsFeatures
+FunctionTransformer with a Python callable or ``exprs`` (arbitrary Polars expressions)
 
 Partial support
 ---------------
@@ -55,6 +58,7 @@ from ..feature_generation.condition_features import ConditionFeatures
 from ..feature_generation.distance_features import EARTH_RADIUS, DistanceFeatures
 from ..feature_generation.entropy_features import EntropyFeatures
 from ..feature_generation.fourier_features import FourierFeatures
+from ..feature_generation.function_transformer import FunctionTransformer
 from ..feature_generation.generalized_ratio_features import GeneralizedRatioFeatures
 from ..feature_generation.group_statistics_features import GroupStatisticsFeatures
 from ..feature_generation.hhi_features import HHIFeatures
@@ -1805,4 +1809,129 @@ def _gsf_to_onnx_nodes(
                     nodes.append(oh.make_node("Div", inputs=[sub_t, range_t], outputs=[mm_t]))
                     nodes.append(oh.make_node("Where", inputs=[or_mm, fill, mm_t], outputs=[out_name]))
 
+    return nodes, initializers
+
+
+# ── FunctionTransformer ───────────────────────────────────────────────────────
+
+def _compute_float_type(transformer, col: str) -> int:
+    """Float type a row-wise numeric feature of ``col`` is computed in.
+
+    Float inputs keep their precision; integer and boolean inputs are cast to DOUBLE,
+    matching the ``Float64`` cast the Polars transformers apply.
+    """
+    in_type = get_input_onnx_type(transformer, col)
+    return in_type if in_type in (TensorProto.FLOAT, TensorProto.DOUBLE) else TensorProto.DOUBLE
+
+
+def _to_float(transformer, col: str, in_name: str, prefix: str, nodes: list) -> tuple[str, int]:
+    """Return ``(tensor, float_type)`` for ``col``, adding a Cast node for non-float inputs."""
+    float_type = _compute_float_type(transformer, col)
+    if get_input_onnx_type(transformer, col) == float_type:
+        return in_name, float_type
+    cast_out = f"{prefix}__as_float"
+    nodes.append(oh.make_node("Cast", inputs=[in_name], outputs=[cast_out], to=float_type))
+    return cast_out, float_type
+
+
+def _ft_check_supported(transformer: FunctionTransformer) -> None:
+    if not isinstance(transformer.func, str):
+        raise OnnxNotSupportedError(
+            "FunctionTransformer: only named functions (func='log1p', ...) export to ONNX; "
+            "a Python callable or `exprs` has no general ONNX equivalent."
+        )
+
+
+@get_output_columns.register(FunctionTransformer)
+def _ft_output_cols(transformer: FunctionTransformer, input_columns: list[str]) -> list[str]:
+    if transformer.exprs is not None:
+        return list(input_columns) + [c for c in transformer.exprs if c not in input_columns]
+    new = [n for n in transformer._new_column_names.values() if n not in input_columns]
+    return list(input_columns) + new
+
+
+@get_output_onnx_type.register(FunctionTransformer)
+def _ft_output_onnx_type(transformer: FunctionTransformer, col: str) -> int:
+    if isinstance(transformer.func, str):
+        sources = {v: k for k, v in transformer._new_column_names.items()}
+        src = sources.get(col, col)
+        if src in (transformer._subset or []):
+            return _compute_float_type(transformer, src)
+    declared = transformer._output_dtypes.get(col)
+    if declared is not None:
+        return _POLARS_TO_ONNX.get(declared, TensorProto.UNDEFINED)
+    return get_input_onnx_type(transformer, col)
+
+
+def _emit_named_function(
+    func: str, x: str, out: str, prefix: str, float_type: int, nodes: list, initializers: list
+) -> None:
+    """Emit the nodes computing ``out = func(x)`` for a FunctionTransformer named function."""
+    unary = {
+        "abs": "Abs", "exp": "Exp", "log": "Log", "sqrt": "Sqrt", "reciprocal": "Reciprocal",
+        "sign": "Sign", "sin": "Sin", "tanh": "Tanh",
+    }
+    if func in unary:
+        nodes.append(oh.make_node(unary[func], inputs=[x], outputs=[out]))
+    elif func == "cos":
+        # onnxruntime has no double Cos kernel; bridge through float32 as FourierFeatures does.
+        if float_type == TensorProto.DOUBLE:
+            f32_in, f32_out = f"{prefix}__cos_f32_in", f"{prefix}__cos_f32_out"
+            nodes.append(oh.make_node("Cast", inputs=[x], outputs=[f32_in], to=TensorProto.FLOAT))
+            nodes.append(oh.make_node("Cos", inputs=[f32_in], outputs=[f32_out]))
+            nodes.append(oh.make_node("Cast", inputs=[f32_out], outputs=[out], to=TensorProto.DOUBLE))
+        else:
+            nodes.append(oh.make_node("Cos", inputs=[x], outputs=[out]))
+    elif func == "square":
+        nodes.append(oh.make_node("Mul", inputs=[x, x], outputs=[out]))
+    elif func == "log1p":
+        one, shifted = f"{prefix}__one", f"{prefix}__plus1"
+        initializers.append(_make_init(one, 1.0, float_type))
+        nodes.append(oh.make_node("Add", inputs=[x, one], outputs=[shifted]))
+        nodes.append(oh.make_node("Log", inputs=[shifted], outputs=[out]))
+    elif func in ("log2", "log10"):
+        ln_base, ln_x = f"{prefix}__ln_base", f"{prefix}__ln"
+        initializers.append(_make_init(ln_base, math.log(2.0 if func == "log2" else 10.0), float_type))
+        nodes.append(oh.make_node("Log", inputs=[x], outputs=[ln_x]))
+        nodes.append(oh.make_node("Div", inputs=[ln_x, ln_base], outputs=[out]))
+    elif func == "cbrt":
+        # sign(x) * |x| ** (1/3): Pow of a negative base to a fractional exponent is NaN.
+        third, abs_x, pow_x, sign_x = (
+            f"{prefix}__third", f"{prefix}__abs", f"{prefix}__pow", f"{prefix}__sign",
+        )
+        initializers.append(_make_init(third, 1.0 / 3.0, float_type))
+        nodes.append(oh.make_node("Abs", inputs=[x], outputs=[abs_x]))
+        nodes.append(oh.make_node("Pow", inputs=[abs_x, third], outputs=[pow_x]))
+        nodes.append(oh.make_node("Sign", inputs=[x], outputs=[sign_x]))
+        nodes.append(oh.make_node("Mul", inputs=[sign_x, pow_x], outputs=[out]))
+    else:  # pragma: no cover - guarded by the NamedFunction Literal
+        raise OnnxNotSupportedError(f"FunctionTransformer: no ONNX mapping for func={func!r}.")
+
+
+@to_onnx_nodes.register(FunctionTransformer)
+def _ft_to_onnx(
+    transformer: FunctionTransformer,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "raise",
+) -> tuple[list, list]:
+    """Named function per column: Abs/Exp/Log/Sqrt/... nodes on a float tensor."""
+    _ft_check_supported(transformer)
+    func = transformer.func
+    assert isinstance(func, str)
+    out_cols = {transformer._new_column_names.get(c, c) for c in transformer._subset}
+    nodes = [
+        oh.make_node("Identity", inputs=[v], outputs=[output_names[k]])
+        for k, v in input_names.items()
+        if k in output_names and k not in out_cols
+    ]
+    initializers: list[onnx.TensorProto] = []
+    for col in transformer._subset:
+        if col not in input_names:  # pragma: no cover
+            continue
+        out_col = transformer._new_column_names.get(col, col)
+        out_name = output_names.get(out_col, out_col)
+        prefix = f"{input_names[col]}__Function_{func}"
+        x, float_type = _to_float(transformer, col, input_names[col], prefix, nodes)
+        _emit_named_function(func, x, out_name, prefix, float_type, nodes, initializers)
     return nodes, initializers

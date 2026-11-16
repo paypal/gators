@@ -6,6 +6,7 @@ from .condition_features import ConditionFeatures
 from .distance_features import DistanceFeatures
 from .entropy_features import EntropyFeatures
 from .fourier_features import FourierFeatures
+from .function_transformer import FunctionTransformer
 from .generalized_ratio_features import GeneralizedRatioFeatures
 from .group_lag_features import GroupLagFeatures
 from .group_statistics_features import GroupStatisticsFeatures
@@ -43,4 +44,5 @@ __all__ = [
     "HHIFeatures",
     "WeightedSumFeatures",
     "EntropyFeatures",
+    "FunctionTransformer",
 ]
