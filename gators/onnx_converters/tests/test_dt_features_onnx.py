@@ -114,6 +114,26 @@ def test_ordinal_calendar_components(X):
             assert _int_ok(out[col], exp[col]), f"{c} mismatch"
 
 
+_BOUNDARY_COMPS = ["month_start", "month_end", "quarter_start", "quarter_end",
+                   "year_start", "year_end", "days_in_month"]
+
+
+@pytest.mark.parametrize("dtype", [pl.Datetime("us"), pl.Datetime("ms"), pl.Date])
+def test_ordinal_period_boundaries(dtype):
+    """Period-boundary components (E6) match Polars, including leap Februaries."""
+    days = [datetime(2024, 1, 1, 8), datetime(2024, 2, 29, 23), datetime(2023, 2, 28),
+            datetime(2024, 3, 31), datetime(2024, 4, 1), datetime(2024, 6, 30, 12),
+            datetime(2024, 9, 30), datetime(2024, 11, 30), datetime(2024, 12, 31, 23, 59),
+            datetime(2100, 2, 28), datetime(2024, 5, 15)]
+    X = pl.DataFrame({"ts": days}).with_columns(pl.col("ts").cast(dtype))
+    t = OrdinalFeatures(subset=["ts"], components=_BOUNDARY_COMPS).fit(X)
+    out = run_onnx(to_onnx_graph(t), X)
+    exp = t.transform(X)
+    for c in _BOUNDARY_COMPS:
+        col = f"ts__{c}"
+        assert _float_ok(out[col], exp[col]), f"{c} mismatch"
+
+
 def test_ordinal_drop_columns(X):
     t = OrdinalFeatures(subset=["ts"], components=["hour"], drop_columns=True)
     t.fit(X)

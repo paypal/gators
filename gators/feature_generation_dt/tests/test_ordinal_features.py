@@ -172,6 +172,46 @@ def test_all_components():
         assert f"timestamp__{comp}" in result.columns
 
 
+def test_period_boundary_components():
+    X = pl.DataFrame(
+        {
+            "ts": [
+                datetime(2024, 1, 1, 8),
+                datetime(2024, 2, 29, 23),
+                datetime(2023, 2, 28),
+                datetime(2024, 3, 31),
+                datetime(2024, 4, 1),
+                datetime(2024, 5, 15),
+                datetime(2024, 12, 31, 23, 59),
+            ]
+        }
+    )
+    components = [
+        "month_start", "month_end", "quarter_start", "quarter_end",
+        "year_start", "year_end", "days_in_month",
+    ]
+    result = OrdinalFeatures(components=components).fit_transform(X)
+    expected = pl.DataFrame(
+        {
+            "ts__month_start": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            "ts__month_end": [0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0],
+            "ts__quarter_start": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            "ts__quarter_end": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0],
+            "ts__year_start": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "ts__year_end": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+            "ts__days_in_month": [31.0, 29.0, 28.0, 31.0, 30.0, 31.0, 31.0],
+        }
+    )
+    assert_frame_equal(result.select(expected.columns), expected)
+
+
+def test_period_boundary_components_date_and_nulls():
+    X = pl.DataFrame({"d": [date(2024, 6, 30), None]})
+    result = OrdinalFeatures(components=["quarter_end", "days_in_month"]).fit_transform(X)
+    assert result["d__quarter_end"].to_list() == [1.0, None]
+    assert result["d__days_in_month"].to_list() == [30.0, None]
+
+
 def test_drop_columns_true(sample_ordinal_data):
     """Test dropping original columns when drop_columns=True."""
     transformer = OrdinalFeatures(

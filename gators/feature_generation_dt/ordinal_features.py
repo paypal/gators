@@ -22,6 +22,16 @@ COMPONENT_FUNCTIONS: dict[str, Callable] = {
     "hour": lambda x: x.dt.hour(),
     "minute": lambda x: x.dt.minute(),
     "second": lambda x: x.dt.second(),
+    # Period boundaries (dt.month_end exists in every polars>=1.0; dt.days_in_month does not)
+    "month_start": lambda x: x.dt.day() == 1,
+    "month_end": lambda x: x.dt.day() == x.dt.month_end().dt.day(),
+    "quarter_start": lambda x: (x.dt.day() == 1) & x.dt.month().is_in([1, 4, 7, 10]),
+    "quarter_end": lambda x: (
+        (x.dt.day() == x.dt.month_end().dt.day()) & x.dt.month().is_in([3, 6, 9, 12])
+    ),
+    "year_start": lambda x: (x.dt.month() == 1) & (x.dt.day() == 1),
+    "year_end": lambda x: (x.dt.month() == 12) & (x.dt.day() == 31),
+    "days_in_month": lambda x: x.dt.month_end().dt.day(),
 }
 
 
@@ -41,7 +51,10 @@ class OrdinalFeatures(_BaseTransformer):
         List of date and time components to extract.
         Valid values: 'century', 'year', 'semester', 'quarter', 'month', 'week',
         'day_of_week', 'day_of_month', 'day_of_year', 'weekend', 'leap_year',
-        'hour', 'minute', 'second'.
+        'hour', 'minute', 'second', and the period boundaries 'month_start',
+        'month_end', 'quarter_start', 'quarter_end', 'year_start', 'year_end'
+        (1.0 when the date is the first or last day of the period, else 0.0) and
+        'days_in_month' (28 to 31).
     drop_columns : bool, optional
         Whether to drop the original datetime columns after feature extraction, by default False.
     format : str or None, default=None
