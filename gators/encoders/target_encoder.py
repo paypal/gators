@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 from pydantic import Field, NonNegativeFloat, PrivateAttr
 
-from ._base_encoder import _BaseEncoder
+from ._base_encoder import InverseTables, _BaseEncoder
 
 TargetType = Literal["auto", "continuous", "binary", "multiclass"]
 
@@ -310,6 +310,24 @@ class TargetEncoder(_BaseEncoder):
             return self.mapping_
         return {
             col: self.mapping_[names[0]]
+            for col, names in self._column_mapping.items()
+            if names[0] in self.mapping_
+        }
+
+    def _inverse_tables(self) -> InverseTables:
+        """Return the encoded columns and encodings of each category (per class if multiclass)."""
+        if not self._multiclass:
+            return super()._inverse_tables()
+        keep_null = self.handle_missing == "category"
+        return {
+            col: (
+                names,
+                {
+                    cat: tuple(self.mapping_[name][cat] for name in names)
+                    for cat in self.mapping_[names[0]]
+                    if cat is not None or keep_null
+                },
+            )
             for col, names in self._column_mapping.items()
             if names[0] in self.mapping_
         }

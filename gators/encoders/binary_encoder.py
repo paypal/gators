@@ -3,7 +3,7 @@ import math
 
 import polars as pl
 
-from ._base_encoder import _BaseEncoder
+from ._base_encoder import InverseTables, _BaseEncoder
 
 
 class BinaryEncoder(_BaseEncoder):
@@ -119,7 +119,9 @@ class BinaryEncoder(_BaseEncoder):
 
             valid_categories = [
                 cat
-                for cat, count in zip(value_counts[col].to_list(), value_counts["count"].to_list(), strict=False)
+                for cat, count in zip(
+                    value_counts[col].to_list(), value_counts["count"].to_list(), strict=False
+                )
                 if count >= min_threshold_count
             ]
 
@@ -171,9 +173,7 @@ class BinaryEncoder(_BaseEncoder):
         if self._subset is None:
             return X  # pragma: no cover
         # Every bit mapping of a column holds the same categories, so bit 0 lists them.
-        self._validate(
-            X, {col: self.mapping_[f"{col}__binary_enc_0"] for col in self.n_bits_}
-        )
+        self._validate(X, {col: self.mapping_[f"{col}__binary_enc_0"] for col in self.n_bits_})
         for col in self._subset:
             if col not in self.n_bits_:
                 continue
@@ -191,3 +191,25 @@ class BinaryEncoder(_BaseEncoder):
             X = X.drop(self._subset)
 
         return X
+
+    def _inverse_tables(self) -> InverseTables:
+        """Return the bit columns and the bits of every category of each column.
+
+        The first category is encoded as all zeros, which is also the default encoding
+        of unknown categories: with ``unknown_value`` left at 0, unknown rows invert to
+        the first category. Use ``handle_unknown="null"`` or a non-binary
+        ``unknown_value`` to invert them to null.
+        """
+        keep_null = self.handle_missing == "category"
+        tables: InverseTables = {}
+        for col, names in self._column_mapping.items():
+            cats = self.mapping_[names[0]]
+            tables[col] = (
+                names,
+                {
+                    cat: tuple(self.mapping_[name][cat] for name in names)
+                    for cat in cats
+                    if cat is not None or keep_null
+                },
+            )
+        return tables
