@@ -22,6 +22,37 @@ def _step_stats(X: pl.DataFrame) -> str:
     return f"rows={len(X)}  cols={len(X.columns)}  nulls={n_nulls}"
 
 
+def _check_y_aligned(name: str, transformer: Any, X: Any, y: Any) -> None:
+    """Raise if a step changed the number of rows of ``X`` without realigning ``y``."""
+    if y is None or not isinstance(X, pl.DataFrame) or not hasattr(y, "__len__"):
+        return
+    if len(y) != X.height:
+        raise ValueError(
+            f"Pipeline step {name!r} ({type(transformer).__name__}) returned {X.height} rows "
+            f"but y has {len(y)} values. A step that removes rows must implement "
+            "`transform_x_y(X, y)` so the pipeline can realign y."
+        )
+
+
+def _step_transform_x_y(name: str, transformer: Any, X: Any, y: Any) -> tuple[Any, Any]:
+    """Apply a fitted step to ``(X, y)``; steps without ``transform_x_y`` keep ``y``."""
+    method = getattr(transformer, "transform_x_y", None)
+    X_out, y_out = method(X, y) if method is not None else (transformer.transform(X), y)
+    _check_y_aligned(name, transformer, X_out, y_out)
+    return X_out, y_out
+
+
+def _step_fit_transform_x_y(name: str, transformer: Any, X: Any, y: Any) -> tuple[Any, Any]:
+    """Fit and apply a step to ``(X, y)``, honouring any custom ``fit_transform``."""
+    method = getattr(transformer, "_fit_transform_x_y", None)
+    if method is not None:
+        X_out, y_out = method(X, y)
+    else:
+        X_out, y_out = transformer.fit_transform(X, y=y), y
+    _check_y_aligned(name, transformer, X_out, y_out)
+    return X_out, y_out
+
+
 class Pipeline(_BaseTransformer):
     """
     Pipeline of transformers for Polars DataFrames.
@@ -39,6 +70,32 @@ class Pipeline(_BaseTransformer):
         If True, emits a one-line summary per step to stdout showing the step
         name, row count, column count, total null count, and wall-clock time.
         When ``False`` there is zero measurement overhead.
+
+    Notes
+    -----
+    **Steps that remove rows, and the target.** Row-removing steps
+    (``DropDuplicateRows``, ``DropMissingRows``, ``OutlierTrimmer``) implement
+    ``transform_x_y(X, y)``, which returns ``(X, y)`` with the same rows kept. The
+    pipeline uses it to keep ``y`` aligned:
+
+    - ``fit(X, y)`` and ``fit_transform(X, y)`` fit each step on the ``y`` realigned by
+      the steps before it, so a supervised step placed after a row filter sees the
+      matching target.
+    - ``transform_x_y(X, y)`` applies the fitted steps and returns the transformed
+      frame with the realigned target. Use it to get the training target that matches
+      the transformed training frame.
+    - ``transform(X)`` returns ``X`` only. Row-removing steps still remove rows, with
+      the rule fitted at training time, as ``DropDuplicateRows`` always has. When every
+      inference row needs a prediction, leave row-removing steps out of the inference
+      pipeline.
+
+    Steps without ``transform_x_y`` (for example sklearn transformers) leave ``y``
+    unchanged. If such a step changes the number of rows while ``y`` is given, ``fit``,
+    ``fit_transform`` and ``transform_x_y`` raise ``ValueError`` instead of silently
+    misaligning ``y``.
+
+    The target itself is encoded outside the pipeline with
+    ``gators.encoders.LabelEncoder`` (see its notes).
 
     Examples
     --------
@@ -133,7 +190,8 @@ class Pipeline(_BaseTransformer):
 
         Fits each transformer sequentially, transforming the data before
         fitting the next transformer. This ensures each transformer sees
-        the output of the previous transformer.
+        the output of the previous transformer. When a step removes rows,
+        the next steps are fitted on ``y`` with the same rows removed.
 
         Parameters
         ----------
@@ -154,12 +212,12 @@ class Pipeline(_BaseTransformer):
                 t0 = time.perf_counter()
                 in_stats = _step_stats(X_transformed)
 
-            # Fit the transformer
+            # Fit the transformer on the target realigned by the previous steps
             transformer.fit(X_transformed, y=y)
 
             # Transform for the next step (except for the last step in fit)
             if step_idx < len(self.steps) - 1:
-                X_transformed = transformer.transform(X_transformed)
+                X_transformed, y = _step_transform_x_y(name, transformer, X_transformed, y)
 
             if self.verbose:
                 elapsed = time.perf_counter() - t0
@@ -201,6 +259,65 @@ class Pipeline(_BaseTransformer):
                 )
 
         return X_transformed
+
+    def transform_x_y(
+        self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
+    ) -> tuple[pl.DataFrame, Any]:
+        """Transform ``X`` through every step and return it with ``y`` realigned.
+
+        Row-removing steps drop the same rows from ``y``; the other steps leave it
+        unchanged.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Input DataFrame. A LazyFrame is collected.
+        y : pl.Series, array-like or None, default=None
+            Target aligned with the rows of ``X``.
+
+        Returns
+        -------
+        tuple[pl.DataFrame, Any]
+            The transformed frame and the target for its rows.
+
+        Raises
+        ------
+        NotFittedError
+            If the pipeline has not been fitted yet.
+        ValueError
+            If a step without ``transform_x_y`` changes the number of rows.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.pipeline import Pipeline
+        >>> from gators.data_cleaning import DropDuplicateRows
+        >>> X = pl.DataFrame({"a": [1, 1, 2]})
+        >>> y = pl.Series("y", [0, 0, 1])
+        >>> pipe = Pipeline(steps=[("dedup", DropDuplicateRows())]).fit(X, y)
+        >>> Xt, yt = pipe.transform_x_y(X, y)
+        >>> Xt["a"].to_list(), yt.to_list()
+        ([1, 2], [0, 1])
+        """
+        self.check_is_fitted()
+        if isinstance(X, pl.LazyFrame):
+            X = X.collect()
+        X_transformed = X
+        for step_idx, (name, transformer) in enumerate(self.steps):
+            if self.verbose:
+                t0 = time.perf_counter()
+                in_stats = _step_stats(X_transformed)
+
+            X_transformed, y = _step_transform_x_y(name, transformer, X_transformed, y)
+
+            if self.verbose:
+                elapsed = time.perf_counter() - t0
+                out_stats = _step_stats(X_transformed)
+                print(
+                    f"[Pipeline] transform_x_y   {step_idx + 1}/{len(self.steps)} · {name}"
+                    f"  |  in: {in_stats}  →  out: {out_stats}  ({elapsed:.3f}s)"
+                )
+        return X_transformed, y
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Apply each step's ``inverse_transform`` in reverse order.
@@ -265,8 +382,15 @@ class Pipeline(_BaseTransformer):
         Returns
         -------
         pl.DataFrame
-            Transformed DataFrame.
+            Transformed DataFrame. Steps after a row-removing step are fitted on the
+            realigned ``y``; call ``transform_x_y(X, y)`` to get that target as well.
         """
+        return self._fit_transform_x_y(X, y)[0]
+
+    def _fit_transform_x_y(
+        self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
+    ) -> tuple[pl.DataFrame, Any]:
+        """Fit and transform every step, threading the realigned ``y`` through them."""
         if isinstance(X, pl.LazyFrame):
             X = X.collect()
         X_transformed = X
@@ -277,7 +401,7 @@ class Pipeline(_BaseTransformer):
                 in_stats = _step_stats(X_transformed)
 
             # Fit and transform the data, honouring any custom fit_transform
-            X_transformed = transformer.fit_transform(X_transformed, y=y)
+            X_transformed, y = _step_fit_transform_x_y(name, transformer, X_transformed, y)
 
             if self.verbose:
                 elapsed = time.perf_counter() - t0
@@ -291,7 +415,7 @@ class Pipeline(_BaseTransformer):
         if hasattr(X, "columns"):
             self._input_columns = list(X.columns)
             self._input_dtypes = dict(zip(X.columns, X.dtypes, strict=False))
-        return X_transformed
+        return X_transformed, y
 
     def get_params(self, deep: bool = True) -> dict:
         """Get parameters for this estimator.

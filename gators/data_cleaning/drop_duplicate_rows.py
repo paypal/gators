@@ -3,10 +3,10 @@ from typing import Literal
 
 import polars as pl
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _RowFilterMixin
 
 
-class DropDuplicateRows(_BaseTransformer):
+class DropDuplicateRows(_RowFilterMixin, _BaseTransformer):
     """
     Removes duplicate rows from the DataFrame.
 
@@ -24,6 +24,15 @@ class DropDuplicateRows(_BaseTransformer):
         - 'first': Keep first occurrence, drop subsequent duplicates
         - 'last': Keep last occurrence, drop previous duplicates
         - 'none': Drop all duplicates (keep no occurrences)
+
+    Notes
+    -----
+    Rows are removed, so ``y`` must be realigned. Use ``transform_x_y(X, y)``, which
+    returns ``(X, y)`` with the same rows kept, or put the transformer in a
+    ``gators.Pipeline``, which realigns ``y`` in ``fit``, ``fit_transform`` and
+    ``transform_x_y``. ``transform(X)`` removes the duplicates of the frame it is
+    given, at training and at inference alike. There is no ONNX converter: removing
+    rows cannot be expressed row by row.
 
     Examples
     --------
@@ -156,19 +165,17 @@ class DropDuplicateRows(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with duplicates removed.
         """
+        return X.filter(self._row_mask(X))
+
+    def _row_mask(self, X: pl.DataFrame) -> pl.Series:
+        """Return True for the rows ``transform`` keeps."""
+        key = pl.struct(self._subset if self._subset is not None else X.columns)
         if self.keep == "none":
-            # Drop all duplicates (keep no occurrences)
-            if self._subset is None:
-                # Use all columns
-                return X.filter(~X.is_duplicated())
-            else:
-                # Use subset columns
-                duplicate_mask = X.select(self._subset).is_duplicated()
-                return X.filter(~duplicate_mask)
+            expr = ~key.is_duplicated()
+        elif self.keep == "first":
+            expr = key.is_first_distinct()
         else:
-            # Use Polars unique method with keep parameter
-            keep_strategy = self.keep  # 'first' or 'last'
-            if self._subset is None:
-                return X.unique(maintain_order=True, keep=keep_strategy)
-            else:
-                return X.unique(subset=self._subset, maintain_order=True, keep=keep_strategy)
+            expr = key.is_last_distinct()
+        if X.width == 0:
+            return pl.Series(values=[True] * X.height, dtype=pl.Boolean)
+        return X.select(expr.alias("keep")).to_series()
