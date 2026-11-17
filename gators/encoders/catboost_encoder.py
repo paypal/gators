@@ -148,7 +148,9 @@ class CatBoostEncoder(_BaseEncoder):
             value_counts = X[col].value_counts()
             valid_categories = {
                 cat
-                for cat, count in zip(value_counts[col].to_list(), value_counts["count"].to_list(), strict=False)
+                for cat, count in zip(
+                    value_counts[col].to_list(), value_counts["count"].to_list(), strict=False
+                )
                 if count >= min_threshold_count
             }
 
@@ -157,7 +159,8 @@ class CatBoostEncoder(_BaseEncoder):
                 cat: mean_val
                 for cat, mean_val in zip(
                     category_means[col].to_list(),
-                    category_means[f"{col}__encode_catboost"].to_list(), strict=False,
+                    category_means[f"{col}__encode_catboost"].to_list(),
+                    strict=False,
                 )
                 if cat in valid_categories
             }
@@ -200,3 +203,16 @@ class CatBoostEncoder(_BaseEncoder):
             X = X.drop(self._subset)
 
         return X
+
+    def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Not supported: CatBoost encodings of the training rows are row-dependent.
+
+        Raises
+        ------
+        NotImplementedError
+            Always.
+        """
+        raise NotImplementedError(
+            "CatBoostEncoder does not support inverse_transform: its ordered training "
+            "encodings depend on the row, not only on the category."
+        )

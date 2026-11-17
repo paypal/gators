@@ -10,11 +10,13 @@ from ._base_encoder import (
     OUTPUT_DTYPES,
     HandleMissing,
     HandleUnknown,
+    InverseTables,
     OutputDType,
+    _inverse_encoding,
     _validate_categories,
 )
 
-_norm_col = re.compile(r'_{3,}')
+_norm_col = re.compile(r"_{3,}")
 _MISSING = "MISSING__"
 
 
@@ -131,7 +133,6 @@ class OneHotEncoder(_BaseTransformer):
     └────────┴────────┴────────┘
 
     """
-
 
     subset: ColumnSelection | None = None
     column_categories: dict[str, list[str]] | None = None
@@ -311,7 +312,10 @@ class OneHotEncoder(_BaseTransformer):
             col for col in cols_to_encode if X[col].dtype.base_type() in (pl.Categorical, pl.Enum)
         }
         X_str = X.select(
-            [pl.col(c).cast(pl.String) if c in needs_string_cast else pl.col(c) for c in cols_to_encode]
+            [
+                pl.col(c).cast(pl.String) if c in needs_string_cast else pl.col(c)
+                for c in cols_to_encode
+            ]
         )
         # With handle_missing="category", nulls map to the "MISSING__" category learned in
         # fit(), not Polars' own null handling.
@@ -322,7 +326,7 @@ class OneHotEncoder(_BaseTransformer):
         )
         dummies = X_encode.to_dummies(separator="__")
         # Normalize 3+ consecutive underscores to __ (e.g. col____MISSING__ → col____MISSING__ → col__MISSING__)
-        dummies = dummies.rename({c: _norm_col.sub('__', c) for c in dummies.columns})
+        dummies = dummies.rename({c: _norm_col.sub("__", c) for c in dummies.columns})
 
         # Reuse the names already normalized in fit()'s _column_mapping instead of
         # recomputing the same regex substitution again here.
@@ -394,3 +398,49 @@ class OneHotEncoder(_BaseTransformer):
                     chain = chain.when(cond).then(pl.lit(value).cast(dtype))
                 exprs.append(chain.otherwise(pl.col(name)).alias(name))
         return exprs
+
+    def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Map indicator columns back to the original categories.
+
+        A row with one indicator set to 1 (and the others 0) gets that category; with a
+        dropped category (``drop``), all-zero rows get the dropped category. Any other
+        row (all zeros without ``drop``, i.e. an unknown category, an ``unknown_value``
+        or ``missing_value`` encoding, or a null indicator) becomes null, as in
+        ``sklearn.preprocessing.OneHotEncoder`` with unknown categories ignored. The
+        missing-value category of ``handle_missing="category"`` inverts to null. The
+        category is written to the original column name with its fitted dtype; when
+        ``drop_columns=False`` the original column is still in ``X`` and the indicator
+        columns are just dropped.
+
+        Parameters
+        ----------
+        X : pl.DataFrame
+            Output of ``transform``.
+
+        Returns
+        -------
+        pl.DataFrame
+            Frame with the indicator columns mapped back to categories.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.encoders import OneHotEncoder
+        >>> X = pl.DataFrame({"A": ["a", "b", None]})
+        >>> enc = OneHotEncoder(drop="first").fit(X)
+        >>> enc.inverse_transform(enc.transform(X))["A"].to_list()
+        ['a', 'b', None]
+        """
+        if not self._column_categories:
+            return X
+        tables: InverseTables = {}
+        for col, cats in self._column_categories.items():
+            kept = self._indicator_categories(col)
+            tables[col] = (
+                self._column_mapping[col],
+                {
+                    None if cat == _MISSING else cat: tuple(1.0 if cat == k else 0.0 for k in kept)
+                    for cat in cats
+                },
+            )
+        return _inverse_encoding(self, X, tables, self.dtype)

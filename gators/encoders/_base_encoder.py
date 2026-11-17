@@ -11,8 +11,17 @@ from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 HandleUnknown = Literal["value", "error", "null"]
 HandleMissing = Literal["category", "value", "error", "null"]
 OutputDType = Literal[
-    "float64", "float32", "int8", "int16", "int32", "int64",
-    "uint8", "uint16", "uint32", "uint64", "boolean",
+    "float64",
+    "float32",
+    "int8",
+    "int16",
+    "int32",
+    "int64",
+    "uint8",
+    "uint16",
+    "uint32",
+    "uint64",
+    "boolean",
 ]
 # Polars dtype of each ``dtype`` option of the encoders and indicator transformers.
 OUTPUT_DTYPES: dict[str, Any] = {
@@ -98,6 +107,91 @@ def _validate_categories(
         )
 
 
+InverseTables = dict[str, tuple[list[str], dict[Any, tuple[float, ...]]]]
+"""Per source column: the encoded column names and the encoded values of each category."""
+
+
+def _inverse_encoding(
+    transformer: _BaseTransformer, X: pl.DataFrame, tables: InverseTables, dtype: str
+) -> pl.DataFrame:
+    """Map encoded columns back to their categories (the core of ``inverse_transform``).
+
+    Each row is matched on the tuple of its encoded values against the encoding of every
+    learned category; a row that matches none (an unknown or missing encoding, or a null)
+    becomes null. The category column gets the name and dtype of the fitted column and
+    the encoded columns are dropped. When ``X`` still holds the original column
+    (``inplace=False, drop_columns=False``) the encoded columns are simply dropped.
+
+    Parameters
+    ----------
+    transformer : _BaseTransformer
+        The fitted encoder.
+    X : pl.DataFrame
+        Output of ``transform``.
+    tables : dict
+        ``{column: (encoded column names, {category: encoded values})}``.
+    dtype : str
+        The encoder's ``dtype`` option; the learned encodings are cast through it so they
+        compare equal to the values ``transform`` wrote.
+
+    Returns
+    -------
+    pl.DataFrame
+        Frame with the encoded columns replaced by the original categories.
+
+    Raises
+    ------
+    ValueError
+        If two categories of a column share an encoding (after the ``dtype`` cast), so
+        the encoding cannot be inverted.
+    """
+    out_dtype = OUTPUT_DTYPES[dtype]
+    decoded: dict[str, pl.Series] = {}
+    not_injective: list[str] = []
+    for col, (names, table) in tables.items():
+        if col in X.columns and col not in names:
+            continue  # original column kept next to its encoding
+        keys = [f"__key_{i}__" for i in range(len(names))]
+        in_dtype = transformer._input_dtypes.get(col, pl.String)
+        cat_dtype = (
+            pl.String if in_dtype.base_type() in (pl.Categorical, pl.Enum, pl.Null) else in_dtype
+        )
+        lookup = pl.DataFrame(
+            [
+                pl.Series(key, [codes[i] for codes in table.values()], dtype=pl.Float64)
+                for i, key in enumerate(keys)
+            ]
+            + [pl.Series("__category__", list(table), dtype=cat_dtype)]
+        ).with_columns([pl.col(k).cast(out_dtype).cast(pl.Float64) for k in keys])
+        if len(table) > 1 and (
+            not keys or lookup.select(pl.struct(keys).is_duplicated().any()).item()
+        ):
+            not_injective.append(col)
+            continue
+        if not keys:  # a single category dropped by OneHotEncoder(drop=...)
+            category = pl.Series("__category__", list(table) * len(X), dtype=cat_dtype)
+        else:
+            encoded = X.select(
+                [pl.col(n).cast(pl.Float64).alias(k) for n, k in zip(names, keys, strict=True)]
+            )
+            category = encoded.join(lookup, on=keys, how="left", maintain_order="left")[
+                "__category__"
+            ]
+        decoded[col] = category if cat_dtype == in_dtype else category.cast(in_dtype)
+    if not_injective:
+        raise ValueError(
+            f"{type(transformer).__name__}.inverse_transform: categories of columns "
+            f"{not_injective} share an encoding, so it cannot be inverted."
+        )
+    X = X.with_columns([s.alias(c) for c, s in decoded.items()])
+    generated = [n for names, _ in tables.values() for n in names]
+    X = X.drop([n for n in generated if n in X.columns and n not in tables])
+    fitted = list(transformer._input_columns)
+    if fitted and set(fitted) <= set(X.columns):
+        X = X.select(fitted + [c for c in X.columns if c not in set(fitted)])
+    return X
+
+
 class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
     """
     Base encoder class for encoding categorical columns.
@@ -169,37 +263,47 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
         """Return the encoder's built-in encoding of unknown categories."""
         return 0.0
 
-    def _value_fill(self) -> float:
-        """Return the encoding of unknown categories under ``handle_unknown="value"``."""
-        return self._default_fill_value() if self.unknown_value is None else self.unknown_value
+    def _value_fill(self, default: float | None = None) -> float:
+        """Return the encoding of unknown categories under ``handle_unknown="value"``.
 
-    def _unknown_fill(self) -> float | None:
+        ``default`` replaces ``_default_fill_value()`` for encoders whose built-in
+        encoding differs per output column (``TargetEncoder`` priors).
+        """
+        if self.unknown_value is not None:
+            return self.unknown_value
+        return self._default_fill_value() if default is None else default
+
+    def _unknown_fill(self, default: float | None = None) -> float | None:
         """Return the encoding of unknown categories (``None`` encodes them as null).
 
         ``handle_unknown="error"`` rejects them in ``transform``; the value returned
         then is what an ONNX export, which cannot raise, uses instead.
         """
-        return None if self.handle_unknown == "null" else self._value_fill()
+        return None if self.handle_unknown == "null" else self._value_fill(default)
 
-    def _missing_fill(self) -> float | None:
+    def _missing_fill(self, default: float | None = None) -> float | None:
         """Return the encoding of nulls under ``handle_missing`` "value" or "null"."""
         if self.handle_missing == "null":
             return None
-        return self._value_fill() if self.missing_value is None else self.missing_value
+        return self._value_fill(default) if self.missing_value is None else self.missing_value
 
-    def _effective_mapping(self, mapping: dict[Any, float]) -> dict[Any, float | None]:
+    def _effective_mapping(
+        self, mapping: dict[Any, float], default: float | None = None
+    ) -> dict[Any, float | None]:
         """Return ``mapping`` with its null key set by ``handle_missing``."""
         if self.handle_missing in ("value", "null"):
             # float() keeps the values one dtype when an encoder learned integers (counts).
             known = {k: float(v) for k, v in mapping.items() if k is not None}
-            return {**known, None: self._missing_fill()}
+            return {**known, None: self._missing_fill(default)}
         return dict(mapping)
 
-    def _encode_expr(self, col: str, mapping: dict[Any, float]) -> pl.Expr:
+    def _encode_expr(
+        self, col: str, mapping: dict[Any, float], default: float | None = None
+    ) -> pl.Expr:
         """Return the expression encoding ``col`` with ``mapping``."""
         return pl.col(col).replace_strict(
-            self._effective_mapping(mapping),
-            default=self._unknown_fill(),
+            self._effective_mapping(mapping, default),
+            default=self._unknown_fill(default),
             return_dtype=OUTPUT_DTYPES[self.dtype],
         )
 
@@ -250,3 +354,62 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
             X = X.drop(self._subset)
 
         return X
+
+    def _inverse_tables(self) -> InverseTables:
+        """Return the encoded columns and category encodings ``inverse_transform`` uses.
+
+        A null category is listed only under ``handle_missing="category"``, where nulls
+        have a learned encoding.
+        """
+        keep_null = self.handle_missing == "category"
+        return {
+            col: (
+                [col] if self.inplace else self._column_mapping[col],
+                {k: (float(v),) for k, v in mapping.items() if k is not None or keep_null},
+            )
+            for col, mapping in self.mapping_.items()
+        }
+
+    def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Map encoded columns back to the original categories.
+
+        A row whose encoding is that of a learned category gets that category. Any
+        other encoding (unknown categories, categories dropped by ``min_count``, nulls
+        encoded under ``handle_missing="value"`` or ``"null"``, or null encodings)
+        becomes null, as in ``sklearn.preprocessing.OrdinalEncoder``. The category is
+        written to the original column name with its fitted dtype. With
+        ``inplace=False, drop_columns=False`` the original column is still in ``X``
+        and the encoded column is just dropped. An ``unknown_value`` or
+        ``missing_value`` equal to a learned encoding inverts to that category.
+
+        Ordinal, binary, base-N and contrast encodings are injective, so they always
+        invert. Count, target and WOE encodings invert only when every category of a
+        column has a distinct encoding.
+
+        Parameters
+        ----------
+        X : pl.DataFrame
+            Output of ``transform``.
+
+        Returns
+        -------
+        pl.DataFrame
+            Frame with the encoded columns mapped back to categories.
+
+        Raises
+        ------
+        ValueError
+            If two categories of a column share an encoding.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.encoders import OrdinalEncoder
+        >>> X = pl.DataFrame({"A": ["a", "b", "b", None]})
+        >>> enc = OrdinalEncoder().fit(X)
+        >>> enc.inverse_transform(enc.transform(X))["A"].to_list()
+        ['a', 'b', 'b', None]
+        >>> enc.inverse_transform(pl.DataFrame({"A": [0.0, 3.0]}))["A"].to_list()
+        [None, 'b']
+        """
+        return _inverse_encoding(self, X, self._inverse_tables(), self.dtype)

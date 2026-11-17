@@ -193,7 +193,8 @@ class LeaveOneOutEncoder(_BaseEncoder):
                 cat: mean_val
                 for cat, mean_val in zip(
                     category_means[col].to_list(),
-                    category_means[f"{col}__loo_enc"].to_list(), strict=False,
+                    category_means[f"{col}__loo_enc"].to_list(),
+                    strict=False,
                 )
                 if mean_val is not None  # Extra safety check
             }
@@ -236,3 +237,16 @@ class LeaveOneOutEncoder(_BaseEncoder):
             X = X.drop(self._subset)
 
         return X
+
+    def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Not supported: leave-one-out encodings of the training rows are row-dependent.
+
+        Raises
+        ------
+        NotImplementedError
+            Always.
+        """
+        raise NotImplementedError(
+            "LeaveOneOutEncoder does not support inverse_transform: its training "
+            "encodings depend on the row's own target, not only on the category."
+        )
