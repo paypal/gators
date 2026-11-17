@@ -12,8 +12,10 @@ _BaseEncoder subclasses (OrdinalEncoder, TargetEncoder, WOEEncoder, CountEncoder
     A non-float ``dtype`` adds a Cast to INT64 (integer types) or BOOL.
 OneHotEncoder:
     One ai.onnx.ml.LabelEncoder node per category: cat→1.0, others→0.0.
-BinaryEncoder:
-    One ai.onnx.ml.LabelEncoder per bit column mapping the string category to its bit value (0.0/1.0).
+BinaryEncoder, BaseNEncoder, SumEncoder, HelmertEncoder, BackwardDifferenceEncoder,
+PolynomialEncoder (_TableEncoder):
+    One ai.onnx.ml.LabelEncoder per output column mapping the string category to its code
+    (bit, base-N digit or contrast value).
 RareCategoryEncoder:
     ai.onnx.ml.LabelEncoder (string→int64) indicator + Cast to bool + Constant default
     string + Where node to replace rare categories and pass through all others unchanged.
@@ -31,7 +33,7 @@ from __future__ import annotations
 import polars as pl
 
 from ..encoders._base_encoder import _BaseEncoder
-from ..encoders.binary_encoder import BinaryEncoder
+from ..encoders._table_encoder import _TableEncoder
 from ..encoders.hash_encoder import HashEncoder
 from ..encoders.onehot_encoder import _MISSING, OneHotEncoder
 from ..encoders.rare_category_encoder import RareCategoryEncoder
@@ -553,12 +555,12 @@ def _hash_encoder_to_onnx_nodes(
     return nodes, []
 
 
-# ── BinaryEncoder ─────────────────────────────────────────────────────────────
+# ── BinaryEncoder, BaseNEncoder and contrast encoders (_TableEncoder) ─────────────────────────────────────────────────────────────
 
 
-@get_output_columns.register(BinaryEncoder)
+@get_output_columns.register(_TableEncoder)
 def _binary_encoder_output_columns(
-    transformer: BinaryEncoder, input_columns: list[str]
+    transformer: _TableEncoder, input_columns: list[str]
 ) -> list[str]:
     subset = set(transformer._subset or [])
     result = (
@@ -567,18 +569,17 @@ def _binary_encoder_output_columns(
         else list(input_columns)
     )
     for col in transformer._subset or []:
-        n_bits = transformer.n_bits_.get(col, 0)
-        result += [f"{col}__binary_enc_{i}" for i in range(n_bits)]
+        result += transformer._column_mapping.get(col, [])
     return result
 
 
-@get_input_onnx_type.register(BinaryEncoder)
-def _binary_encoder_input_onnx_type(transformer: BinaryEncoder, col: str) -> int:
+@get_input_onnx_type.register(_TableEncoder)
+def _binary_encoder_input_onnx_type(transformer: _TableEncoder, col: str) -> int:
     return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
 
 
-@get_output_onnx_type.register(BinaryEncoder)
-def _binary_encoder_output_onnx_type(transformer: BinaryEncoder, col: str) -> int:
+@get_output_onnx_type.register(_TableEncoder)
+def _binary_encoder_output_onnx_type(transformer: _TableEncoder, col: str) -> int:
     # Not using _output_dtypes here: LabelEncoder always emits float32 regardless of
     # float_datatype, while _output_dtypes declares Float64 (true Polars dtype).
     # Subset columns pass through as STRING when drop_columns=False; bit columns are FLOAT.
@@ -587,14 +588,14 @@ def _binary_encoder_output_onnx_type(transformer: BinaryEncoder, col: str) -> in
     return dtype_onnx_type(transformer.dtype)
 
 
-@to_onnx_nodes.register(BinaryEncoder)
+@to_onnx_nodes.register(_TableEncoder)
 def _binary_encoder_to_onnx_nodes(
-    transformer: BinaryEncoder,
+    transformer: _TableEncoder,
     input_names: dict[str, str],
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """One LabelEncoder per bit column: maps string categories to 0.0/1.0 bit values."""
+    """One LabelEncoder per output column: maps string categories to their code value."""
     nodes: list[onnx.NodeProto] = []
     subset = set(transformer._subset or [])
 
@@ -610,9 +611,7 @@ def _binary_encoder_to_onnx_nodes(
         if not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-        n_bits = transformer.n_bits_.get(col, 0)
-        for bit_idx in range(n_bits):
-            bit_col = f"{col}__binary_enc_{bit_idx}"
+        for bit_col in transformer._column_mapping.get(col, []):
             mapping = transformer._effective_mapping(transformer.mapping_.get(bit_col, {}))
             out_name, cast_nodes = _float_then_cast(
                 output_names.get(bit_col, bit_col), transformer.dtype
