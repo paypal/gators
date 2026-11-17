@@ -10,6 +10,7 @@ from .contrast_encoders import (
 )
 from .count_encoder import CountEncoder
 from .hash_encoder import HashEncoder
+from .label_encoder import LabelEncoder
 from .leave_one_out_encoder import LeaveOneOutEncoder
 from .onehot_encoder import OneHotEncoder
 from .ordinal_encoder import OrdinalEncoder
@@ -33,4 +34,5 @@ __all__ = [
     "HelmertEncoder",
     "BackwardDifferenceEncoder",
     "PolynomialEncoder",
+    "LabelEncoder",
 ]

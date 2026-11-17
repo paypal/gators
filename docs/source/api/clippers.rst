@@ -9,3 +9,8 @@ Outlier Clipping Methods
 * :class:`~gators.clippers.iqr_clipper.IQRClipper` - Clip based on interquartile range
 * :class:`~gators.clippers.mad_clipper.MADClipper` - Clip based on median absolute deviation
 * :class:`~gators.clippers.quantile_clipper.QuantileClipper` - Clip based on quantile thresholds
+
+Outlier Row Removal
+-------------------
+
+* :class:`~gators.clippers.outlier_trimmer.OutlierTrimmer` - Drop rows outside the bounds fitted by any clipper, keeping ``y`` aligned

@@ -563,3 +563,115 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         if isinstance(X, pl.LazyFrame):
             X = X.collect()
         return cast(pl.DataFrame, self.fit(X, y).transform(X))
+
+    def transform_x_y(
+        self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
+    ) -> tuple[pl.DataFrame, Any]:
+        """Transform ``X`` and return it with ``y`` realigned to the kept rows.
+
+        This is the library's ``y``-aware convention. Transformers that keep every row
+        (the default) return ``(self.transform(X), y)`` with ``y`` unchanged; row-removing
+        transformers (``DropDuplicateRows``, ``DropMissingRows``, ``OutlierTrimmer``)
+        drop the same rows from ``X`` and ``y``. ``Pipeline`` uses it to thread ``y``
+        through its steps.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Input DataFrame. A LazyFrame is collected.
+        y : pl.Series, array-like or None, default=None
+            Target aligned with the rows of ``X``.
+
+        Returns
+        -------
+        tuple[pl.DataFrame, Any]
+            The transformed frame and the target for its rows.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.scalers import MinmaxScaler
+        >>> X = pl.DataFrame({"a": [0.0, 2.0]})
+        >>> Xt, yt = MinmaxScaler().fit(X).transform_x_y(X, pl.Series([0, 1]))
+        >>> Xt["a"].to_list(), yt.to_list()
+        ([0.0, 1.0], [0, 1])
+        """
+        return self.transform(X), y
+
+    def _fit_transform_x_y(self, X: pl.DataFrame, y: Any = None) -> tuple[pl.DataFrame, Any]:
+        """Fit on ``(X, y)``, then return ``transform_x_y`` output.
+
+        Defaults to ``fit_transform`` (which some transformers override, such as
+        leave-one-out style encoders) with ``y`` unchanged. Row-removing transformers
+        and ``Pipeline`` override it so ``Pipeline.fit_transform`` realigns ``y``.
+        """
+        return self.fit_transform(X, y), y
+
+
+def _filter_target(y: Any, mask: pl.Series) -> Any:
+    """Return the rows of ``y`` where ``mask`` is True (``y`` may be a Series or array-like)."""
+    if y is None:
+        return None
+    if isinstance(y, pl.Series):
+        return y.filter(mask)
+    if isinstance(y, pl.DataFrame):
+        return y.filter(mask)
+    return y[mask.to_numpy()]
+
+
+class _RowFilterMixin:
+    """Mixin for transformers that remove rows of ``X``.
+
+    Subclasses implement ``_row_mask(X)``, returning a Boolean ``pl.Series`` (True keeps
+    the row), and define ``transform`` as ``X.filter(self._row_mask(X))`` so the base
+    class wraps it with the fit check and schema validation. The mixin then provides
+    ``transform_x_y``, which drops the same rows from ``y``, and the fit-time hook used
+    by ``Pipeline.fit_transform``.
+
+    Place it before ``_BaseTransformer`` in the bases:
+    ``class DropMissingRows(_RowFilterMixin, _BaseTransformer)``.
+    """
+
+    def _row_mask(self, X: pl.DataFrame) -> pl.Series:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    def transform_x_y(
+        self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
+    ) -> tuple[pl.DataFrame, Any]:
+        """Drop rows of ``X`` and return them with the same rows of ``y``.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Input DataFrame. A LazyFrame is collected.
+        y : pl.Series, array-like or None, default=None
+            Target aligned with the rows of ``X``.
+
+        Returns
+        -------
+        tuple[pl.DataFrame, Any]
+            The kept rows of ``X`` and of ``y`` (``None`` if ``y`` is ``None``).
+
+        Raises
+        ------
+        NotFittedError
+            If the transformer has not been fitted yet.
+        ValueError
+            If ``y`` does not have one value per row of ``X``.
+        """
+        self.check_is_fitted()  # type: ignore[attr-defined]
+        if isinstance(X, pl.LazyFrame):
+            X = X.collect()
+        if not self._in_fit:  # type: ignore[attr-defined]
+            self._validate_schema(X)  # type: ignore[attr-defined]
+        if y is not None and len(y) != X.height:
+            raise ValueError(
+                f"{type(self).__name__}: y has {len(y)} values but X has {X.height} rows."
+            )
+        mask = self._row_mask(X)
+        return X.filter(mask), _filter_target(y, mask)
+
+    def _fit_transform_x_y(self, X: pl.DataFrame, y: Any = None) -> tuple[pl.DataFrame, Any]:
+        """Fit on ``(X, y)``, then drop the same rows from ``X`` and ``y``."""
+        self.fit(X, y)  # type: ignore[attr-defined]
+        return self.transform_x_y(X, y)

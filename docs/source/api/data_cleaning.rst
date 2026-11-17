@@ -18,6 +18,7 @@ Quality Filters
 * :class:`~gators.data_cleaning.drop_duplicate_rows.DropDuplicateRows` - Remove duplicate rows
 * :class:`~gators.data_cleaning.drop_high_nan_ratio.DropHighNaNRatio` - Drop columns with high missing ratio
 * :class:`~gators.data_cleaning.drop_low_cardinality.DropLowCardinality` - Drop low cardinality columns
+* :class:`~gators.data_cleaning.drop_missing_rows.DropMissingRows` - Drop rows with missing values, keeping ``y`` aligned
 * :class:`~gators.data_cleaning.drop_near_constant_columns.DropNearConstantColumns` - Drop near-constant columns
 * :class:`~gators.data_cleaning.high_cardinality_filter.HighCardinalityFilter` - Filter high cardinality features
 * :class:`~gators.data_cleaning.replace.Replace` - Replace values in columns
