@@ -11,8 +11,17 @@ from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 HandleUnknown = Literal["value", "error", "null"]
 HandleMissing = Literal["category", "value", "error", "null"]
 OutputDType = Literal[
-    "float64", "float32", "int8", "int16", "int32", "int64",
-    "uint8", "uint16", "uint32", "uint64", "boolean",
+    "float64",
+    "float32",
+    "int8",
+    "int16",
+    "int32",
+    "int64",
+    "uint8",
+    "uint16",
+    "uint32",
+    "uint64",
+    "boolean",
 ]
 # Polars dtype of each ``dtype`` option of the encoders and indicator transformers.
 OUTPUT_DTYPES: dict[str, Any] = {
@@ -169,37 +178,47 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
         """Return the encoder's built-in encoding of unknown categories."""
         return 0.0
 
-    def _value_fill(self) -> float:
-        """Return the encoding of unknown categories under ``handle_unknown="value"``."""
-        return self._default_fill_value() if self.unknown_value is None else self.unknown_value
+    def _value_fill(self, default: float | None = None) -> float:
+        """Return the encoding of unknown categories under ``handle_unknown="value"``.
 
-    def _unknown_fill(self) -> float | None:
+        ``default`` replaces ``_default_fill_value()`` for encoders whose built-in
+        encoding differs per output column (``TargetEncoder`` priors).
+        """
+        if self.unknown_value is not None:
+            return self.unknown_value
+        return self._default_fill_value() if default is None else default
+
+    def _unknown_fill(self, default: float | None = None) -> float | None:
         """Return the encoding of unknown categories (``None`` encodes them as null).
 
         ``handle_unknown="error"`` rejects them in ``transform``; the value returned
         then is what an ONNX export, which cannot raise, uses instead.
         """
-        return None if self.handle_unknown == "null" else self._value_fill()
+        return None if self.handle_unknown == "null" else self._value_fill(default)
 
-    def _missing_fill(self) -> float | None:
+    def _missing_fill(self, default: float | None = None) -> float | None:
         """Return the encoding of nulls under ``handle_missing`` "value" or "null"."""
         if self.handle_missing == "null":
             return None
-        return self._value_fill() if self.missing_value is None else self.missing_value
+        return self._value_fill(default) if self.missing_value is None else self.missing_value
 
-    def _effective_mapping(self, mapping: dict[Any, float]) -> dict[Any, float | None]:
+    def _effective_mapping(
+        self, mapping: dict[Any, float], default: float | None = None
+    ) -> dict[Any, float | None]:
         """Return ``mapping`` with its null key set by ``handle_missing``."""
         if self.handle_missing in ("value", "null"):
             # float() keeps the values one dtype when an encoder learned integers (counts).
             known = {k: float(v) for k, v in mapping.items() if k is not None}
-            return {**known, None: self._missing_fill()}
+            return {**known, None: self._missing_fill(default)}
         return dict(mapping)
 
-    def _encode_expr(self, col: str, mapping: dict[Any, float]) -> pl.Expr:
+    def _encode_expr(
+        self, col: str, mapping: dict[Any, float], default: float | None = None
+    ) -> pl.Expr:
         """Return the expression encoding ``col`` with ``mapping``."""
         return pl.col(col).replace_strict(
-            self._effective_mapping(mapping),
-            default=self._unknown_fill(),
+            self._effective_mapping(mapping, default),
+            default=self._unknown_fill(default),
             return_dtype=OUTPUT_DTYPES[self.dtype],
         )
 
