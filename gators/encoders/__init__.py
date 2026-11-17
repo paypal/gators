@@ -3,6 +3,7 @@ from .binary_encoder import BinaryEncoder
 from .catboost_encoder import CatBoostEncoder
 from .count_encoder import CountEncoder
 from .hash_encoder import HashEncoder
+from .label_encoder import LabelEncoder
 from .leave_one_out_encoder import LeaveOneOutEncoder
 from .onehot_encoder import OneHotEncoder
 from .ordinal_encoder import OrdinalEncoder
@@ -21,4 +22,5 @@ __all__ = [
     "RareCategoryEncoder",
     "TargetEncoder",
     "WOEEncoder",
+    "LabelEncoder",
 ]

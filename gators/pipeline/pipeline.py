@@ -130,6 +130,12 @@ class Pipeline(_BaseTransformer):
             If any transformer is missing fit or transform methods.
         """
         for name, transformer in self.steps:
+            if getattr(transformer, "_transforms_target", False):
+                raise TypeError(
+                    f"Step '{name}' ({type(transformer).__name__}) transforms the target y, "
+                    "not X, and cannot be a Pipeline step. Encode y before fitting the "
+                    "pipeline, e.g. `y_encoded = LabelEncoder().fit_transform(y)`."
+                )
             if not hasattr(transformer, "fit"):
                 raise TypeError(
                     f"All steps must have a 'fit' method. "
