@@ -61,7 +61,7 @@ class CyclicFeatures(_BaseTransformer):
 
     Examples
     --------
-    >>> from datetime_cyclic_features import CyclicFeatures
+    >>> from gators.feature_generation_dt import CyclicFeatures
     >>> import polars as pl
 
     >>> X ={'date': ['2023-01-01', '2023-02-01', '2023-03-01'],
@@ -72,21 +72,24 @@ class CyclicFeatures(_BaseTransformer):
     ... ])
 
     # Example: Generate cyclic features for month with multiple angles
-    >>> transformer = DatetimeCyclicFeatures(subset=['date'], components=['month'], angles=[0, 45, 90, 135, 180], drop_columns=False)
-    >>> transformer.fit(X)
-    DatetimeCyclicFeatures(subset=['date'], components=['month'], angles=[0, 45, 90, 135, 180], drop_columns=False)
+    >>> transformer = CyclicFeatures(subset=['date'], components=['month'], angles=[0, 45, 90, 135, 180], drop_columns=False)
+    >>> _ = transformer.fit(X)
     >>> result = transformer.transform(X)
-    >>> result
+    >>> result.with_columns(pl.col(pl.Float64).round(6))
     shape: (3, 7)
-    ┌────────────┬──────────────┬────────────┬────────────┬────────────┬─────────────┬─────────────┐
-    │    date    │   datetime   │ date__mon… │ date__mon… │ date__mon… │ date__mon…  │ date__mon…  │
-    │            │              │ th__sin0   │ th__sin45  │ th__sin90  │ th__sin135  │ th__sin180  │
-    │    date    │   datetime   │    f64     │    f64     │    f64     │    f64      │    f64      │
-    ├────────────┼──────────────┼────────────┼────────────┼────────────┼─────────────┼─────────────┤
-    │ 2023-01-01 │ 2023-01-01…  │  0.500000  │  0.965926  │  0.866025  │  0.258819   │ -0.500000   │
-    │ 2023-02-01 │ 2023-02-01…  │  0.866025  │  0.965926  │  0.500000  │ -0.258819   │ -0.866025   │
-    │ 2023-03-01 │ 2023-03-01…  │  1.000000  │  0.707107  │  0.000000  │ -0.707107   │ -1.000000   │
-    └────────────┴──────────────┴────────────┴────────────┴────────────┴─────────────┴─────────────┘
+    ┌────────────┬──────────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+    │ date       ┆ datetime     ┆ date__month_ ┆ date__month ┆ date__month ┆ date__month ┆ date__month │
+    │ ---        ┆ ---          ┆ _sin0        ┆ __sin45     ┆ __sin90     ┆ __sin135    ┆ __sin180    │
+    │ date       ┆ datetime[μs] ┆ ---          ┆ ---         ┆ ---         ┆ ---         ┆ ---         │
+    │            ┆              ┆ f64          ┆ f64         ┆ f64         ┆ f64         ┆ f64         │
+    ╞════════════╪══════════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+    │ 2023-01-01 ┆ 2023-01-01   ┆ 0.5          ┆ 0.965926    ┆ 0.866025    ┆ 0.258819    ┆ -0.5        │
+    │            ┆ 00:00:00     ┆              ┆             ┆             ┆             ┆             │
+    │ 2023-02-01 ┆ 2023-02-01   ┆ 0.866025     ┆ 0.965926    ┆ 0.5         ┆ -0.258819   ┆ -0.866025   │
+    │            ┆ 12:00:00     ┆              ┆             ┆             ┆             ┆             │
+    │ 2023-03-01 ┆ 2023-03-01   ┆ 1.0          ┆ 0.707107    ┆ 0.0         ┆ -0.707107   ┆ -1.0        │
+    │            ┆ 23:59:59     ┆              ┆             ┆             ┆             ┆             │
+    └────────────┴──────────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
     """
 
     subset: ColumnSelection | None = None
@@ -162,10 +165,11 @@ class CyclicFeatures(_BaseTransformer):
         if self._subset is None:
             return X  # pragma: no cover
 
-        # Parse datetime columns only if needed
+        # Parse string columns only; Date and Datetime columns are used as they are
         datetime_conversions = []
+        schema = _schema(X)
         for col in self._subset:
-            if _schema(X)[col] != pl.Datetime:
+            if schema[col] == pl.String:
                 datetime_conversions.append(pl.col(col).str.to_datetime().alias(col))
 
         if datetime_conversions:

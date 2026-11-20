@@ -52,20 +52,23 @@ class BoxCox(_BaseTransformer):
 
     >>> X = pl.DataFrame({"sales": [10, 20, 30, 40],
     ...                    "price": [5, 15, 25, 35]})
-    >>> transformer.fit(X)
+    >>> _ = transformer.fit(X)
 
     Transform the DataFrame:
 
     >>> transformed_X = transformer.transform(X)
     >>> print(transformed_X)
     shape: (4, 2)
-    ┌─────────────────┬─────────────────┐
-    │ sales__boxcox   ┆ price__boxcox   │
-    │ ---             ┆ ---             │
-    │ f64             ┆ f64             │
-    ├─────────────────┼─────────────────┤
-    │ ...             ┆ ...             │
-    └─────────────────┴─────────────────┘
+    ┌───────────┬──────────┐
+    │ sales     ┆ price    │
+    │ ---       ┆ ---      │
+    │ f64       ┆ f64      │
+    ╞═══════════╪══════════╡
+    │ 4.324555  ┆ 1.609438 │
+    │ 6.944272  ┆ 2.70805  │
+    │ 8.954451  ┆ 3.218876 │
+    │ 10.649111 ┆ 3.555348 │
+    └───────────┴──────────┘
 
     Estimate the lambdas from the data instead:
 

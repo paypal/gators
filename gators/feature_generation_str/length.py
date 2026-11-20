@@ -28,39 +28,39 @@ class Length(_BaseTransformer):
 
     >>> # Calculate lengths with default parameters
     >>> encoder = Length()
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 6)
-    ┌─────┬──────┬───────┬──────────┬──────────┬───────────┐
-    │ A   │ B    │ C     │ A__length│ B__length│ C__length │
-    │ --- │ ---  │ ---   │ ---      │ ---      │ ---       │
-    │ str │ str  │ str   │ i64      │ i64      │ i64       │
-    ├─────┼──────┼───────┼──────────┼──────────┼───────────┤
-    │ cat │ yes  │ quick │ 3        │ 3        │ 5         │
-    │ dog │ no   │ brown │ 3        │ 2        │ 5         │
-    │ cat │ yes  │ fox   │ 3        │ 3        │ 3         │
-    │ dog │ no   │ jumps │ 3        │ 2        │ 5         │
-    │ cat │ yes  │ over  │ 3        │ 3        │ 4         │
-    └─────┴──────┴───────┴──────────┴──────────┴───────────┘
+    ┌─────┬─────┬───────┬───────────┬───────────┬───────────┐
+    │ A   ┆ B   ┆ C     ┆ A__length ┆ B__length ┆ C__length │
+    │ --- ┆ --- ┆ ---   ┆ ---       ┆ ---       ┆ ---       │
+    │ str ┆ str ┆ str   ┆ f64       ┆ f64       ┆ f64       │
+    ╞═════╪═════╪═══════╪═══════════╪═══════════╪═══════════╡
+    │ cat ┆ yes ┆ quick ┆ 3.0       ┆ 3.0       ┆ 5.0       │
+    │ dog ┆ no  ┆ brown ┆ 3.0       ┆ 2.0       ┆ 5.0       │
+    │ cat ┆ yes ┆ fox   ┆ 3.0       ┆ 3.0       ┆ 3.0       │
+    │ dog ┆ no  ┆ jumps ┆ 3.0       ┆ 2.0       ┆ 5.0       │
+    │ cat ┆ yes ┆ over  ┆ 3.0       ┆ 3.0       ┆ 4.0       │
+    └─────┴─────┴───────┴───────────┴───────────┴───────────┘
 
     >>> # Calculate lengths with columns as a subset
     >>> encoder = Length(subset=['B'])
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 4)
-    ┌─────┬──────┬───────┬──────────┐
-    │ A   │ B    │ C     │ B__length│
-    │ --- │ ---  │ ---   │ ---      │
-    │ str │ str  │ str   │ i64      │
-    ├─────┼──────┼───────┼──────────┤
-    │ cat │ yes  │ quick │ 3        │
-    │ dog │ no   │ brown │ 2        │
-    │ cat │ yes  │ fox   │ 3        │
-    │ dog │ no   │ jumps │ 2        │
-    │ cat │ yes  │ over  │ 3        │
-    └─────┴──────┴───────┴──────────┘
+    ┌─────┬─────┬───────┬───────────┐
+    │ A   ┆ B   ┆ C     ┆ B__length │
+    │ --- ┆ --- ┆ ---   ┆ ---       │
+    │ str ┆ str ┆ str   ┆ f64       │
+    ╞═════╪═════╪═══════╪═══════════╡
+    │ cat ┆ yes ┆ quick ┆ 3.0       │
+    │ dog ┆ no  ┆ brown ┆ 2.0       │
+    │ cat ┆ yes ┆ fox   ┆ 3.0       │
+    │ dog ┆ no  ┆ jumps ┆ 2.0       │
+    │ cat ┆ yes ┆ over  ┆ 3.0       │
+    └─────┴─────┴───────┴───────────┘
     """
 
     subset: ColumnSelection | None = None

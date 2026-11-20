@@ -104,18 +104,26 @@ class Pipeline(_BaseTransformer):
 
     Examples
     --------
+    >>> import polars as pl
     >>> from gators.pipeline import Pipeline
     >>> from gators.imputers import NumericImputer, StringImputer
     >>> from gators.encoders import WOEEncoder
     >>>
+    >>> X_train = pl.DataFrame({
+    ...     "num_col": [1.0, None, 3.0, 4.0, 5.0, 6.0],
+    ...     "cat_col": ["a", "b", None, "a", "b", "a"],
+    ... })
+    >>> y_train = pl.Series("y", [1, 0, 0, 1, 0, 1])
     >>> steps = [
     ...     ('numeric_imputer', NumericImputer(strategy='median')),
     ...     ('string_imputer', StringImputer(strategy='constant', value='MISSING')),
     ...     ('woe_encoder', WOEEncoder(subset=['cat_col']))
     ... ]
     >>> pipe = Pipeline(steps=steps)
-    >>> pipe.fit(X_train, y=y_train)
+    >>> _ = pipe.fit(X_train, y=y_train)
     >>> X_transformed = pipe.transform(X_train)
+    >>> X_transformed.columns
+    ['num_col', 'cat_col']
     """
 
     steps: list[tuple[str, Any]]
@@ -630,7 +638,7 @@ class Pipeline(_BaseTransformer):
         ...     ("select", SelectColumns(subset=["A", "B"])),
         ...     ("scale",  StandardScaler()),
         ... ])
-        >>> pipe.fit(X)
+        >>> _ = pipe.fit(X)
         >>> pipe.get_initial_features()
         ['A', 'B']
         """
@@ -732,7 +740,7 @@ class Pipeline(_BaseTransformer):
         ...     ("poly",  PolynomialFeatures(subset=["A", "B", "C"], degree=2)),
         ...     ("scale", StandardScaler()),
         ... ])
-        >>> pipe.fit(X)
+        >>> _ = pipe.fit(X)
         >>> trimmed = pipe.trim_to(["A", "B", "C"])
         >>> [name for name, _ in trimmed.steps]
         ['imp', 'scale']

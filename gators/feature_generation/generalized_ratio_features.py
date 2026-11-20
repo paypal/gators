@@ -83,7 +83,7 @@ class GeneralizedRatioFeatures(_BaseTransformer):
     ...     denominator_columns=[['f3', 'f4']],
     ... )
     >>> transformer.fit(X)
-    GeneralizedRatioFeatures(numerator_columns=[['f1', 'f2']], denominator_columns=[['f3', 'f4']])
+    GeneralizedRatioFeatures(numerator_columns=[['f1', 'f2']], denominator_columns=[['f3', 'f4']], numerator_coefficients=[[1.0, 1.0]], denominator_coefficients=[[1.0, 1.0]], numerator_biases=[0.0], epsilon=1.0, new_column_names=['f1__f2__gratio__f3__f4'], drop_columns=False)
     >>> result = transformer.transform(X)
     >>> 'f1__f2__gratio__f3__f4' in result.columns
     True

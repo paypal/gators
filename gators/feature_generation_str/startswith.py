@@ -14,30 +14,32 @@ class Startswith(_BaseTransformer):
     --------
     Create an instance of the Startswith class:
 
-    >>> from gators.feature_feneration_str import Startswith
+    >>> import polars as pl
+    >>> from gators.feature_generation_str import Startswith
     >>> startswith_dict = {'col1': ['pre1', 'pre2'], 'col2': ['pre3']}
     >>> transformer = Startswith(startswith_dict=startswith_dict)
 
     Fit the transformer:
 
-    >>> transformer.fit(X)
+    >>> X = pl.DataFrame({"col1": ["pre1_sample", None, "pre2_sample"],
+    ...                     "col2": [None, "pre3_sample", "no_match"]})
+    >>> _ = transformer.fit(X)
 
     Transform the DataFrame:
 
-    >>> X = pl.DataFrame({"col1": ["pre1_sample", None, "pre2_sample"],
-    ...                     "col2": [None, "pre3_sample", "no_match"]})
     >>> transformed_X = transformer.transform(X)
     >>> print(transformed_X)
     shape: (3, 5)
-    ┌───────────────┬─────────────┬───────────────────────┬───────────────────────┬───────────────────────┐
-    │ col1          │ col2        │ col1__startswith_pre1 │ col1__startswith_pre2 │ col2__startswith_pre3 │
-    ├───────────────┼─────────────┼───────────────────────┼───────────────────────┼───────────────────────┤
-    │ pre1_sample   │ None        │ True                  │ False                 │ None                  │
-    ├───────────────┼─────────────┼───────────────────────┼───────────────────────┼───────────────────────┤
-    │ None          │ pre3_sample │ None                  │ None                  │ True                  │
-    ├───────────────┼─────────────┼───────────────────────┼───────────────────────┼───────────────────────┤
-    │ pre2_sample   │ no_match    │ False                 │ True                  │ False                 │
-    └───────────────┴─────────────┴───────────────────────┴───────────────────────┴───────────────────────┘
+    ┌─────────────┬─────────────┬───────────────────────┬───────────────────────┬──────────────────────┐
+    │ col1        ┆ col2        ┆ col1__startswith_pre1 ┆ col1__startswith_pre2 ┆ col2__startswith_pre │
+    │ ---         ┆ ---         ┆ ---                   ┆ ---                   ┆ 3                    │
+    │ str         ┆ str         ┆ f64                   ┆ f64                   ┆ ---                  │
+    │             ┆             ┆                       ┆                       ┆ f64                  │
+    ╞═════════════╪═════════════╪═══════════════════════╪═══════════════════════╪══════════════════════╡
+    │ pre1_sample ┆ null        ┆ 1.0                   ┆ 0.0                   ┆ null                 │
+    │ null        ┆ pre3_sample ┆ null                  ┆ null                  ┆ 1.0                  │
+    │ pre2_sample ┆ no_match    ┆ 0.0                   ┆ 1.0                   ┆ 0.0                  │
+    └─────────────┴─────────────┴───────────────────────┴───────────────────────┴──────────────────────┘
     """
 
     startswith_dict: dict[str, list[str]]

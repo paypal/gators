@@ -55,19 +55,19 @@ class CastColumns(_BaseTransformer):
     ...     inplace=False,
     ...     drop_columns=False
     ... )
-    >>> cast_columns.fit(X)
+    >>> _ = cast_columns.fit(X)
     >>> transformed_X = cast_columns.transform(X)
     >>> print(transformed_X)
     shape: (3, 5)
-    ┌──────┬──────┬────────────────────┬────────────────────┬───────┐
-    │ col1 │ col2 │ col1__cast_float64 │ col2__cast_float64 │ col3  │
-    ├──────┼──────┼────────────────────┼────────────────────┼───────┤
-    │ 10   │ 1.1  │ 10.0               │ 1.1                │ True  │
-    ├──────┼──────┼────────────────────┼────────────────────┼───────┤
-    │ 20   │ 2.2  │ 20.0               │ 2.2                │ False │
-    ├──────┼──────┼────────────────────┼────────────────────┼───────┤
-    │ 30   │ 3.3  │ 30.0               │ 3.3                │ True  │
-    └──────┴──────┴────────────────────┴────────────────────┴───────┘
+    ┌──────┬──────┬───────┬────────────────────┬────────────────────┐
+    │ col1 ┆ col2 ┆ col3  ┆ col1__cast_float64 ┆ col2__cast_float64 │
+    │ ---  ┆ ---  ┆ ---   ┆ ---                ┆ ---                │
+    │ str  ┆ str  ┆ bool  ┆ f64                ┆ f64                │
+    ╞══════╪══════╪═══════╪════════════════════╪════════════════════╡
+    │ 10   ┆ 1.1  ┆ true  ┆ 10.0               ┆ 1.1                │
+    │ 20   ┆ 2.2  ┆ false ┆ 20.0               ┆ 2.2                │
+    │ 30   ┆ 3.3  ┆ true  ┆ 30.0               ┆ 3.3                │
+    └──────┴──────┴───────┴────────────────────┴────────────────────┘
 
     **Example 2: Cast columns with inplace=False and drop originals**
 
@@ -77,19 +77,19 @@ class CastColumns(_BaseTransformer):
     ...     inplace=False,
     ...     drop_columns=True
     ... )
-    >>> cast_columns.fit(X)
+    >>> _ = cast_columns.fit(X)
     >>> transformed_X = cast_columns.transform(X)
     >>> print(transformed_X)
     shape: (3, 3)
-    ┌────────────────────┬────────────────────┬───────┐
-    │ col1__cast_float64 │ col2__cast_float64 │ col3  │
-    ├────────────────────┼────────────────────┼───────┤
-    │ 10.0               │ 1.1                │ True  │
-    ├────────────────────┼────────────────────┼───────┤
-    │ 20.0               │ 2.2                │ False │
-    ├────────────────────┼────────────────────┼───────┤
-    │ 30.0               │ 3.3                │ True  │
-    └────────────────────┴────────────────────┴───────┘
+    ┌───────┬────────────────────┬────────────────────┐
+    │ col3  ┆ col1__cast_float64 ┆ col2__cast_float64 │
+    │ ---   ┆ ---                ┆ ---                │
+    │ bool  ┆ f64                ┆ f64                │
+    ╞═══════╪════════════════════╪════════════════════╡
+    │ true  ┆ 10.0               ┆ 1.1                │
+    │ false ┆ 20.0               ┆ 2.2                │
+    │ true  ┆ 30.0               ┆ 3.3                │
+    └───────┴────────────────────┴────────────────────┘
 
     **Example 3: Cast columns in place**
 
@@ -98,18 +98,18 @@ class CastColumns(_BaseTransformer):
     ...     dtype=pl.Float64,
     ...     inplace=True
     ... )
-    >>> cast_columns.fit(X)
+    >>> _ = cast_columns.fit(X)
     >>> transformed_X = cast_columns.transform(X)
     >>> print(transformed_X)
     shape: (3, 3)
     ┌──────┬──────┬───────┐
-    │ col1 │ col2 │ col3  │
-    ├──────┼──────┼───────┤
-    │ 10.0 │ 1.1  │ True  │
-    ├──────┼──────┼───────┤
-    │ 20.0 │ 2.2  │ False │
-    ├──────┼──────┼───────┤
-    │ 30.0 │ 3.3  │ True  │
+    │ col1 ┆ col2 ┆ col3  │
+    │ ---  ┆ ---  ┆ ---   │
+    │ f64  ┆ f64  ┆ bool  │
+    ╞══════╪══════╪═══════╡
+    │ 10.0 ┆ 1.1  ┆ true  │
+    │ 20.0 ┆ 2.2  ┆ false │
+    │ 30.0 ┆ 3.3  ┆ true  │
     └──────┴──────┴───────┘
 
     **Example 4: Parse ISO strings and convert from UTC to local time**

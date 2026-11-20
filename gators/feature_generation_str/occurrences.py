@@ -57,16 +57,16 @@ class Occurrences(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> print(result)
     shape: (4, 5)
-    ┌───────────────────────────┬────────────────────┬─────────────┬────────────────┬────────────────┐
-    │ log                       ┆ tags               ┆ log__error  ┆ log__success   ┆ log__timeout   │
-    │ ---                       ┆ ---                ┆ ---         ┆ ---            ┆ ---            │
-    │ str                       ┆ str                ┆ i64         ┆ i64            ┆ i64            │
-    ├───────────────────────────┼────────────────────┼─────────────┼────────────────┼────────────────┤
-    │ Error: invalid input      ┆ #python #ml #data  ┆ 1           ┆ 0              ┆ 0              │
-    │ Success: completed        ┆ #python #java      ┆ 0           ┆ 1              ┆ 0              │
-    │ Error: timeout Error      ┆ #ml #python        ┆ 2           ┆ 0              ┆ 1              │
-    │ null                      ┆                    ┆ 0           ┆ 0              ┆ 0              │
-    └───────────────────────────┴────────────────────┴─────────────┴────────────────┴────────────────┘
+    ┌──────────────────────┬───────────────────┬────────────┬──────────────┬──────────────┐
+    │ log                  ┆ tags              ┆ log__error ┆ log__success ┆ log__timeout │
+    │ ---                  ┆ ---               ┆ ---        ┆ ---          ┆ ---          │
+    │ str                  ┆ str               ┆ f64        ┆ f64          ┆ f64          │
+    ╞══════════════════════╪═══════════════════╪════════════╪══════════════╪══════════════╡
+    │ Error: invalid input ┆ #python #ml #data ┆ 1.0        ┆ 0.0          ┆ 0.0          │
+    │ Success: completed   ┆ #python #java     ┆ 0.0        ┆ 1.0          ┆ 0.0          │
+    │ Error: timeout Error ┆ #ml #python       ┆ 2.0        ┆ 0.0          ┆ 1.0          │
+    │ null                 ┆                   ┆ 0.0        ┆ 0.0          ┆ 0.0          │
+    └──────────────────────┴───────────────────┴────────────┴──────────────┴──────────────┘
 
     **Example 2: Count hashtags (case sensitive)**
 

@@ -56,20 +56,23 @@ class YeoJohnson(_BaseTransformer):
 
     >>> X = pl.DataFrame({"sales": [10, 20, 30, 40],
     ...                    "profit": [-5, 5, 15, 25]})
-    >>> transformer.fit(X)
+    >>> _ = transformer.fit(X)
 
     Transform the DataFrame:
 
     >>> transformed_X = transformer.transform(X)
     >>> print(transformed_X)
     shape: (4, 2)
-    ┌───────────────────┬────────────────────┐
-    │ sales__yeojonhson ┆ profit__yeojonhson │
-    │ ---               ┆ ---                │
-    │ f64               ┆ f64                │
-    ├───────────────────┼────────────────────┤
-    │ ...               ┆ ...                │
-    └───────────────────┴────────────────────┘
+    ┌───────────┬──────────┐
+    │ sales     ┆ profit   │
+    │ ---       ┆ ---      │
+    │ f64       ┆ f64      │
+    ╞═══════════╪══════════╡
+    │ 4.63325   ┆ -17.5    │
+    │ 7.165151  ┆ 1.791759 │
+    │ 9.135529  ┆ 2.772589 │
+    │ 10.806248 ┆ 3.258097 │
+    └───────────┴──────────┘
 
     Estimate the lambdas from the data instead:
 

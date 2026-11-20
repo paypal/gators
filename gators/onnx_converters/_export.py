@@ -138,11 +138,11 @@ def to_onnx_graph(
     >>> import polars as pl
     >>> import numpy as np
     >>> from gators.imputers import NumericImputer
-    >>> from gators.onnx import to_onnx_graph
+    >>> from gators.onnx_converters import to_onnx_graph
     >>>
     >>> X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     >>> imputer = NumericImputer(strategy="median")
-    >>> imputer.fit(X)
+    >>> _ = imputer.fit(X)
     >>> model = to_onnx_graph(imputer)
     """
     transformer.check_is_fitted()
@@ -223,14 +223,14 @@ def pipeline_to_onnx(
     >>> from gators.pipeline import Pipeline
     >>> from gators.imputers import NumericImputer
     >>> from gators.scalers import StandardScaler
-    >>> from gators.onnx import pipeline_to_onnx
+    >>> from gators.onnx_converters import pipeline_to_onnx
     >>>
     >>> X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     >>> pipe = Pipeline(steps=[
     ...     ("imputer", NumericImputer(strategy="median")),
     ...     ("scaler", StandardScaler()),
     ... ])
-    >>> pipe.fit(X)
+    >>> _ = pipe.fit(X)
     >>> model = pipeline_to_onnx(pipe)
     """
     pipeline.check_is_fitted()
@@ -385,17 +385,19 @@ def pipeline_to_scoring_onnx(
 
     Examples
     --------
-    >>> import lightgbm as lgb
-    >>> from onnxmltools import convert_lightgbm
-    >>> from onnxmltools.utils import float_array_type
+    This example needs a trained LightGBM model and ``onnxmltools``, so it is not run:
+
+    >>> import lightgbm as lgb  # doctest: +SKIP
+    >>> from onnxmltools import convert_lightgbm  # doctest: +SKIP
+    >>> from onnxmltools.utils import float_array_type  # doctest: +SKIP
     >>> from gators.onnx_converters import pipeline_to_scoring_onnx
     >>>
-    >>> lgb_model = lgb.train(...)
-    >>> n_features = len(feature_columns)
-    >>> model_onnx = convert_lightgbm(lgb_model, initial_types=[
+    >>> lgb_model = lgb.train(params, train_set)  # doctest: +SKIP
+    >>> n_features = len(feature_columns)  # doctest: +SKIP
+    >>> model_onnx = convert_lightgbm(lgb_model, initial_types=[  # doctest: +SKIP
     ...     ("input", float_array_type([None, n_features]))
     ... ])
-    >>> scoring_model = pipeline_to_scoring_onnx(pipe, model_onnx, feature_columns)
+    >>> scoring_model = pipeline_to_scoring_onnx(pipe, model_onnx, feature_columns)  # doctest: +SKIP
     """
 
     # 1. Export preprocessing graph
@@ -548,10 +550,17 @@ def create_session(
 
     Examples
     --------
+    >>> import polars as pl
     >>> from gators.onnx_converters import pipeline_to_onnx, create_session, run_session
-    >>> model = pipeline_to_onnx(fitted_pipeline)
-    >>> sess = create_session(model, optimized_model_path="pipeline_opt.onnx")
-    >>> result = run_session(sess, X_test, batch_size=10_000)
+    >>> from gators.pipeline import Pipeline
+    >>> from gators.scalers import MinmaxScaler
+    >>> X = pl.DataFrame({"A": [0.0, 5.0, 10.0]})
+    >>> pipe = Pipeline(steps=[("scaler", MinmaxScaler())]).fit(X)
+    >>> sess = create_session(pipeline_to_onnx(pipe))
+    >>> run_session(sess, X, batch_size=10_000)["A"].to_list()
+    [0.0, 0.5, 1.0]
+
+    Pass ``optimized_model_path="pipeline_opt.onnx"`` to also save the optimised graph.
     """
     try:
         import onnxruntime as ort
@@ -619,9 +628,16 @@ def run_session(
 
     Examples
     --------
-    >>> sess  = create_session(pipeline_to_onnx(pipe))
-    >>> result = run_session(sess, X_test)                    # single pass
-    >>> result = run_session(sess, X_test, batch_size=50_000) # batched
+    >>> import polars as pl
+    >>> from gators.onnx_converters import pipeline_to_onnx, create_session, run_session
+    >>> from gators.pipeline import Pipeline
+    >>> from gators.scalers import MinmaxScaler
+    >>> X = pl.DataFrame({"A": [0.0, 5.0, 10.0]})
+    >>> sess = create_session(pipeline_to_onnx(Pipeline(steps=[("scaler", MinmaxScaler())]).fit(X)))
+    >>> result = run_session(sess, X)                  # single pass
+    >>> result = run_session(sess, X, batch_size=2)    # batched
+    >>> result["A"].to_list()
+    [0.0, 0.5, 1.0]
     """
     import numpy as np
 

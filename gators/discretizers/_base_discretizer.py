@@ -28,13 +28,14 @@ def generate_labels(bins: dict[str, list[float]], rounding=3) -> dict[str, list[
 
     Examples
     --------
+    >>> from math import inf
+    >>> from gators.discretizers._base_discretizer import generate_labels
     >>> bins = {
     ...     'A': [-inf, 0.5, 1.0, inf],
     ...     'B': [-inf, 10, 20, inf]
     ... }
     >>> generate_labels(bins, rounding=1)
-    {'A': ['(-inf,0.5]', '(0.5,1.0)', '(1.0,inf)'],
-     'B': ['(-inf,10.0]', '(10.0,20.0)', '(20.0,inf)']}
+    {'A': ['(-inf,0.5]', '(0.5,1.0]', '(1.0,inf)'], 'B': ['(-inf,10]', '(10,20]', '(20,inf)']}
     """
     labels = {}
     for col, arr in bins.items():
@@ -139,74 +140,10 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
 
     Examples
     --------
-    >>> from gators.discretizers import _BaseDiscretizer
-    >>> import polars as pl
-    >>> X = pl.DataFrame({
-    ...     'A': [0.1, 0.2, 0.2, 0.4],
-    ...     'B': [10, 20, 30, 40]
-    ... })
-    >>> discretizer = _BaseDiscretizer(num_bins=3, drop_columns=True)
-    >>> discretizer.subset=['A', 'B']
-    >>> discretizer.fit(X)
-    >>> transformed = discretizer.transform(X)
-    >>> print(transformed)
-    shape: (4, 2)
-    ┌───────────────┬───────────────┐
-    │ A__dic_length │ B__dic_length │
-    │ ---           │ ---           │
-    │ str           │ str           │
-    ├───────────────┼───────────────┤
-    │ (0.1,0.2]     │ (10,20]       │
-    │ (0.1,0.2]     │ (20,30]       │
-    │ (0.2,0.3]     │ (20,30]       │
-    │ (0.3,0.4]     │ (30,40]       │
-    └───────────────┴───────────────┘
-
-    >>> discretizer.drop_columns = False
-    >>> transformed = discretizer.transform(X)
-    >>> print(transformed)
-    shape: (4, 4)
-    ┌─────┬─────┬───────────────┬───────────────┐
-    │ A   │ B   │ A__dic_length │ B__dic_length │
-    │ --- │ --- │ ---           │ ---           │
-    │ f64 │ i64 │ str           │ str           │
-    ├─────┼─────┼───────────────┼───────────────┤
-    │ 0.1 │ 10  │ (0.1,0.2]     │ (10,20]       │
-    │ 0.2 │ 20  │ (0.1,0.2]     │ (20,30]       │
-    │ 0.2 │ 30  │ (0.2,0.3]     │ (20,30]       │
-    │ 0.4 │ 40  │ (0.3,0.4]     │ (30,40]       │
-    └─────┴─────┴───────────────┴───────────────┘
-
-    >>> discretizer.columns = None
-    >>> transformed = discretizer.transform(X)
-    >>> print(transformed)
-    shape: (4, 2)
-    ┌───────────────┬───────────────┐
-    │ A__dic_length │ B__dic_length │
-    │ ---           │ ---           │
-    │ str           │ str           │
-    ├───────────────┼───────────────┤
-    │ (0.1,0.2]     │ (10,20]       │
-    │ (0.1,0.2]     │ (20,30]       │
-    │ (0.2,0.3]     │ (20,30]       │
-    │ (0.3,0.4]     │ (30,40]       │
-    └───────────────┴───────────────┘
-
-    >>> discretizer.subset=['A']
-    >>> discretizer.fit(X)
-    >>> transformed = discretizer.transform(X)
-    >>> print(transformed)
-    shape: (4, 3)
-    ┌─────┬─────┬───────────────┐
-    │ A   │ B   │ A__dic_length │
-    │ --- │ --- │ ---           │
-    │ f64 │ i64 │ str           │
-    ├─────┼─────┼───────────────┤
-    │ 0.1 │ 10  │ (0.1,0.2]     │
-    │ 0.2 │ 20  │ (0.1,0.2]     │
-    │ 0.2 │ 30  │ (0.2,0.3]     │
-    │ 0.4 │ 40  │ (0.3,0.4]     │
-    └─────┴─────┴───────────────┘
+    This base class is abstract. See the concrete discretizers for examples:
+    ``CustomDiscretizer``, ``EqualLengthDiscretizer``, ``EqualSizeDiscretizer``,
+    ``GeometricDiscretizer``, ``KMeansDiscretizer``, ``QuantileDiscretizer`` and
+    ``TreeBasedDiscretizer``.
     """
 
     subset: ColumnSelection | None = None

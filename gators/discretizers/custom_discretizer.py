@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+import math
+
 import polars as pl
 
 from gators.discretizers._base_discretizer import (
@@ -18,8 +20,9 @@ class CustomDiscretizer(_BaseDiscretizer):
     subset : list[str], polars selector or None, default=None
         List of numeric column names to discretize. If None, uses all columns in the bins dictionary.
     bins : dict[str, list[float]]
-        Dictionary specifying bin edges for each column. Keys are column names, values are lists of bin boundaries.
-        Use -np.inf and np.inf for open-ended bins.
+        Dictionary specifying bin edges for each column. Keys are column names, values are the
+        inner bin boundaries. The first and last bins are always open-ended, so ``-np.inf`` and
+        ``np.inf`` may be included but are not needed.
     num_bins : PositiveInt, default=5
         Number of bins (used for validation, not for computation since bins are custom).
     rounding : PositiveInt, default=3
@@ -36,6 +39,7 @@ class CustomDiscretizer(_BaseDiscretizer):
     Examples
     --------
     >>> from gators.discretizers import CustomDiscretizer
+    >>> import numpy as np
     >>> import polars as pl
     >>> X = pl.DataFrame({
     ...     'A': [0.1, 0.2, 0.2, 0.4],
@@ -45,70 +49,71 @@ class CustomDiscretizer(_BaseDiscretizer):
     ...     'A': [-np.inf, 0.2, 0.3, np.inf],
     ...     'B': [-np.inf, 20, 30, np.inf]
     ... }
-    >>> discretizer = CustomDiscretizer(bins=bins, num_bins=3, drop_columns=True)
+    >>> discretizer = CustomDiscretizer(bins=bins, num_bins=3, drop_columns=True, inplace=False)
     >>> discretizer.subset=['A', 'B']
     >>> discretizer.fit(X)
+    CustomDiscretizer(subset=['A', 'B'], num_bins=3, rounding=3, as_numerics=False, drop_columns=True, inplace=False, bins={'A': [-inf, 0.2, 0.3, inf], 'B': [-inf, 20.0, 30.0, inf]})
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 2)
-    ┌───────────────┬─────────────────────┐
-    │ A__discretize │ B__discretize       │
-    │ _custom       │ _custom             │
-    │ ---           │ ---                 │
-    │ str           │ str                 │
-    ├───────────────┼─────────────────────┤
-    │ (-inf,0.2]    │ (-inf,20.0]         │
-    │ (0.2,0.3]     │ (20.0,30.0]         │
-    │ (0.2,0.3]     │ (20.0,30.0]         │
-    │ (0.3,inf)     │ (30.0,inf)          │
-    └───────────────┴─────────────────────┘
+    ┌──────────────────────┬──────────────────────┐
+    │ A__discretize_custom ┆ B__discretize_custom │
+    │ ---                  ┆ ---                  │
+    │ str                  ┆ str                  │
+    ╞══════════════════════╪══════════════════════╡
+    │ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ (-inf,0.2]           ┆ (20.0,30.0]          │
+    │ (0.3,inf)            ┆ (30.0,inf)           │
+    └──────────────────────┴──────────────────────┘
 
     >>> discretizer.drop_columns = False
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 4)
-    ┌─────┬─────┬───────────────┬───────────────┐
-    │ A   │ B   │ A__discretize │ B__discretize │
-    │ --- │ --- │ _custom       │ _custom       │
-    │ f64 │ i64 │ str           │ str           │
-    ├─────┼─────┼───────────────┼───────────────┤
-    │ 0.1 │ 10  │ (-inf,0.2]    │ (-inf,20.0]   │
-    │ 0.2 │ 20  │ (0.2,0.3]     │ (20.0,30.0]   │
-    │ 0.2 │ 30  │ (0.2,0.3]     │ (20.0,30.0]   │
-    │ 0.4 │ 40  │ (0.3,inf)     │ (30.0,inf)    │
-    └─────┴─────┴───────────────┴───────────────┘
+    ┌─────┬─────┬──────────────────────┬──────────────────────┐
+    │ A   ┆ B   ┆ A__discretize_custom ┆ B__discretize_custom │
+    │ --- ┆ --- ┆ ---                  ┆ ---                  │
+    │ f64 ┆ i64 ┆ str                  ┆ str                  │
+    ╞═════╪═════╪══════════════════════╪══════════════════════╡
+    │ 0.1 ┆ 10  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ 0.2 ┆ 20  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ 0.2 ┆ 30  ┆ (-inf,0.2]           ┆ (20.0,30.0]          │
+    │ 0.4 ┆ 40  ┆ (0.3,inf)            ┆ (30.0,inf)           │
+    └─────┴─────┴──────────────────────┴──────────────────────┘
 
-    >>> discretizer.columns = None
+    >>> discretizer.subset = None
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
-    shape: (4, 2)
-    ┌───────────────┬─────────────────────┐
-    │ A__discretize │ B__discretize       │
-    │ _custom       │ _custom             │
-    │ ---           │ ---                 │
-    │ str           │ str                 │
-    ├───────────────┼─────────────────────┤
-    │ (-inf,0.2]    │ (-inf,20.0]         │
-    │ (0.2,0.3]     │ (20.0,30.0]         │
-    │ (0.2,0.3]     │ (20.0,30.0]         │
-    │ (0.3,inf)     │ (30.0,inf)          │
-    └───────────────┴─────────────────────┘
+    shape: (4, 4)
+    ┌─────┬─────┬──────────────────────┬──────────────────────┐
+    │ A   ┆ B   ┆ A__discretize_custom ┆ B__discretize_custom │
+    │ --- ┆ --- ┆ ---                  ┆ ---                  │
+    │ f64 ┆ i64 ┆ str                  ┆ str                  │
+    ╞═════╪═════╪══════════════════════╪══════════════════════╡
+    │ 0.1 ┆ 10  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ 0.2 ┆ 20  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ 0.2 ┆ 30  ┆ (-inf,0.2]           ┆ (20.0,30.0]          │
+    │ 0.4 ┆ 40  ┆ (0.3,inf)            ┆ (30.0,inf)           │
+    └─────┴─────┴──────────────────────┴──────────────────────┘
 
     >>> discretizer.subset=['A']
     >>> discretizer.fit(X)
+    CustomDiscretizer(subset=['A'], num_bins=3, rounding=3, as_numerics=False, drop_columns=False, inplace=False, bins={'A': [-inf, 0.2, 0.3, inf], 'B': [-inf, 20.0, 30.0, inf]})
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 3)
-    ┌─────┬─────┬───────────────┐
-    │ A   │ B   │ A__discretize │
-    │ --- │ --- │ _custom       │
-    │ f64 │ i64 │ str           │
-    ├─────┼─────┼───────────────┤
-    │ 0.1 │ 10  │ (-inf,0.2]    │
-    │ 0.2 │ 20  │ (0.2,0.3]     │
-    │ 0.2 │ 30  │ (0.2,0.3]     │
-    │ 0.4 │ 40  │ (0.3,inf)     │
-    └─────┴─────┴───────────────┘
+    ┌─────┬─────┬──────────────────────┐
+    │ A   ┆ B   ┆ A__discretize_custom │
+    │ --- ┆ --- ┆ ---                  │
+    │ f64 ┆ i64 ┆ str                  │
+    ╞═════╪═════╪══════════════════════╡
+    │ 0.1 ┆ 10  ┆ (-inf,0.2]           │
+    │ 0.2 ┆ 20  ┆ (-inf,0.2]           │
+    │ 0.2 ┆ 30  ┆ (-inf,0.2]           │
+    │ 0.4 ┆ 40  ┆ (0.3,inf)            │
+    └─────┴─────┴──────────────────────┘
     """
 
     subset: ColumnSelection | None = None
@@ -134,8 +139,10 @@ class CustomDiscretizer(_BaseDiscretizer):
         if self._subset is None:
             self._subset = list(self.bins.keys())
 
-        # Store bins (already provided by user)
-        self._bins = deduplicate_bins(dict(self.bins), self.rounding)
+        # Store bins (already provided by user). Infinite edges are dropped: the outer bins
+        # are always open-ended, and polars' cut takes the inner breakpoints only.
+        finite = {col: [e for e in edges if math.isfinite(e)] for col, edges in self.bins.items()}
+        self._bins = deduplicate_bins(finite, self.rounding)
 
         # Generate labels with proper rounding
         self._labels = generate_labels(bins=self._bins, rounding=self.rounding)

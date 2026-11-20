@@ -33,13 +33,13 @@ def compute_geometric_bins(
     Examples
     --------
     >>> import polars as pl
-    >>> from gators.discretizers import compute_geometric_bins
+    >>> from gators.discretizers.geometric_discretizer import compute_geometric_bins
     >>> X = pl.DataFrame({
     ...     'A': [1, 10, 100, 1000],
     ...     'B': [0.1, 1, 10, 100]
     ... })
     >>> bins = compute_geometric_bins(X, num_bins=3)
-    >>> print(bins)
+    >>> {col: [round(edge, 6) for edge in edges] for col, edges in bins.items()}
     {'A': [10.0, 100.0], 'B': [1.0, 10.0]}
     """
     cols_to_process = subset if subset is not None else X.columns
@@ -124,36 +124,36 @@ class GeometricDiscretizer(_BaseDiscretizer):
     ...     'B': [0.1, 1, 10, 100]
     ... })
     >>> discretizer = GeometricDiscretizer(num_bins=3, inplace=False)
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 2)
-    ┌──────────────┬──────────────┐
-    │ A__dic_geom  │ B__dic_geom  │
-    │ ---          │ ---          │
-    │ str          │ str          │
-    ├──────────────┼──────────────┤
-    │ (1,10]       │ (0.1,1.0]    │
-    │ (1,10]       │ (0.1,1.0]    │
-    │ (10,100]     │ (1.0,10.0]   │
-    │ (100,1000]   │ (10.0,100.0] │
-    └──────────────┴──────────────┘
+    ┌────────────────────┬────────────────────┐
+    │ A__discretize_geom ┆ B__discretize_geom │
+    │ ---                ┆ ---                │
+    │ str                ┆ str                │
+    ╞════════════════════╪════════════════════╡
+    │ (-inf,10.0]        ┆ (-inf,1.0]         │
+    │ (10.0,100.0]       ┆ (1.0,10.0]         │
+    │ (100.0,inf)        ┆ (10.0,inf)         │
+    │ (100.0,inf)        ┆ (10.0,inf)         │
+    └────────────────────┴────────────────────┘
 
     >>> # With numeric labels
     >>> discretizer = GeometricDiscretizer(num_bins=3, as_numerics=True, inplace=True)
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 2)
     ┌─────┬─────┐
-    │ A   │ B   │
-    │ --- │ --- │
-    │ f64 │ f64 │
-    ├─────┼─────┤
-    │ 0.0 │ 0.0 │
-    │ 0.0 │ 0.0 │
-    │ 1.0 │ 1.0 │
-    │ 2.0 │ 2.0 │
+    │ A   ┆ B   │
+    │ --- ┆ --- │
+    │ f64 ┆ f64 │
+    ╞═════╪═════╡
+    │ 0.0 ┆ 0.0 │
+    │ 1.0 ┆ 1.0 │
+    │ 2.0 ┆ 2.0 │
+    │ 2.0 ┆ 2.0 │
     └─────┴─────┘
 
     >>> # Handling zero/negative values
@@ -161,21 +161,21 @@ class GeometricDiscretizer(_BaseDiscretizer):
     ...     'C': [-10, 0, 10, 100, 1000]
     ... })
     >>> discretizer = GeometricDiscretizer(num_bins=4, inplace=False)
-    >>> discretizer.fit(X_neg)
+    >>> _ = discretizer.fit(X_neg)
     >>> transformed = discretizer.transform(X_neg)
     >>> print(transformed)
     shape: (5, 1)
-    ┌─────────────┐
-    │ C__dic_geom │
-    │ ---         │
-    │ str         │
-    ├─────────────┤
-    │ (-10,0]     │
-    │ (-10,0]     │
-    │ (0,10]      │
-    │ (10,100]    │
-    │ (100,1000]  │
-    └─────────────┘
+    ┌────────────────────┐
+    │ C__discretize_geom │
+    │ ---                │
+    │ str                │
+    ╞════════════════════╡
+    │ (-inf,-10.0]       │
+    │ (-9.433,inf)       │
+    │ (-9.433,inf)       │
+    │ (-9.433,inf)       │
+    │ (-9.433,inf)       │
+    └────────────────────┘
     """
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "GeometricDiscretizer":

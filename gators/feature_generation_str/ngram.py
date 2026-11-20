@@ -96,8 +96,7 @@ class NGram(_BaseTransformer):
     ... )
     >>> result = transformer.fit_transform(X)
     >>> print(result.columns)
-    ['text', 'desc', 'text__ng_he', 'text__ng_el', 'text__ng_ll', 'text__ng_lo', 'text__ng_o_']
-    # Features for top-5 character bigrams: 'he', 'el', 'll', 'lo', 'o '
+    ['text', 'desc', 'text__ng_he', 'text__ng_el', 'text__ng_ld', 'text__ng_ll', 'text__ng_lo']
 
     **Example 2: Word bigrams**
 
@@ -108,9 +107,12 @@ class NGram(_BaseTransformer):
     ...     max_features=3
     ... )
     >>> result = transformer.fit_transform(X)
-    # Features for word bigrams: 'hello world', 'hello there', 'world peace'
+    >>> result.columns[2:]
+    ['text__ng_hello_there', 'text__ng_hello_world', 'text__ng_world_peace']
 
     **Example 3: Character trigrams with min_count**
+
+    Only trigrams appearing at least twice are kept:
 
     >>> transformer = NGram(
     ...     subset=['desc'],
@@ -120,7 +122,8 @@ class NGram(_BaseTransformer):
     ...     min_count=2
     ... )
     >>> result = transformer.fit_transform(X)
-    # Only trigrams appearing at least 2 times are considered
+    >>> result.columns[2:]
+    ['desc__ng__ca', 'desc__ng_ase', 'desc__ng_ata', 'desc__ng_cas', 'desc__ng_dat']
 
     **Example 4: Multiple columns with drop**
 

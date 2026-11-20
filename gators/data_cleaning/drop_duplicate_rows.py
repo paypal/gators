@@ -59,7 +59,7 @@ class DropDuplicateRows(_RowFilterMixin, _BaseTransformer):
     │ id  ┆ name    ┆ age │
     │ --- ┆ ---     ┆ --- │
     │ i64 ┆ str     ┆ i64 │
-    ├─────┼─────────┼─────┤
+    ╞═════╪═════════╪═════╡
     │ 1   ┆ Alice   ┆ 25  │
     │ 2   ┆ Bob     ┆ 30  │
     │ 3   ┆ Charlie ┆ 35  │
@@ -81,7 +81,7 @@ class DropDuplicateRows(_RowFilterMixin, _BaseTransformer):
     │ id  ┆ name  ┆ score │
     │ --- ┆ ---   ┆ ---   │
     │ i64 ┆ str   ┆ i64   │
-    ├─────┼───────┼───────┤
+    ╞═════╪═══════╪═══════╡
     │ 3   ┆ Alice ┆ 88    │
     │ 4   ┆ Bob   ┆ 92    │
     └─────┴───────┴───────┘
@@ -100,7 +100,7 @@ class DropDuplicateRows(_RowFilterMixin, _BaseTransformer):
     │ user_id ┆ action │
     │ ---     ┆ ---    │
     │ i64     ┆ str    │
-    ├─────────┼────────┤
+    ╞═════════╪════════╡
     │ 1       ┆ login  │
     │ 3       ┆ click  │
     │ 5       ┆ logout │
@@ -121,7 +121,7 @@ class DropDuplicateRows(_RowFilterMixin, _BaseTransformer):
     │ a   ┆ b   ┆ c   │
     │ --- ┆ --- ┆ --- │
     │ i64 ┆ i64 ┆ i64 │
-    ├─────┼─────┼─────┤
+    ╞═════╪═════╪═════╡
     │ 1   ┆ 10  ┆ 100 │
     │ 2   ┆ 20  ┆ 200 │
     └─────┴─────┴─────┘

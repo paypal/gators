@@ -23,24 +23,24 @@ class DropColumns(_BaseTransformer):
 
     Fit the transformer:
 
-    >>> drop_columns.fit(X)
-
-    Transform the DataFrame:
-
     >>> X = pl.DataFrame({"col1": [1, 2, 3],
     ...                    "col2": ["A", "B", "C"],
     ...                    "col3": [True, False, True]})
+    >>> _ = drop_columns.fit(X)
+
+    Transform the DataFrame:
+
     >>> transformed_X = drop_columns.transform(X)
     >>> print(transformed_X)
     shape: (3, 1)
     ┌───────┐
     │ col3  │
-    ├───────┤
-    │ True  │
-    ├───────┤
-    │ False │
-    ├───────┤
-    │ True  │
+    │ ---   │
+    │ bool  │
+    ╞═══════╡
+    │ true  │
+    │ false │
+    │ true  │
     └───────┘
 
     """

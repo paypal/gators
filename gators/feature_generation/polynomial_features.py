@@ -31,41 +31,47 @@ class PolynomialFeatures(_BaseTransformer):
     >>> import polars as pl
     >>> X = pl.DataFrame({'A': [1, 2], 'B': [3, 4]})
     >>> transformer = PolynomialFeatures(degree=2, include_bias=True)
-    >>> transformer.fit(X)
+    >>> _ = transformer.fit(X)
     >>> transformer.transform(X)
-    shape: (2, 5)
-    ┌─────┬─────┬─────┬─────┬─────┐─────┐
-    │ A   │ B   │ A__A│ A__B│ B__B│ bias|
-    ├─────┼─────┼─────┼─────┼─────┤─────┤
-    │ 1   │ 3   │ 1   │ 3   │ 9   │ 1   │
-    │ 2   │ 4   │ 4   │ 8   │ 16  │ 1   │
-    └─────┴─────┴─────┴─────┴─────┴─────┘
+    shape: (2, 6)
+    ┌─────┬─────┬──────┬──────┬──────┬──────┐
+    │ A   ┆ B   ┆ bias ┆ A__A ┆ A__B ┆ B__B │
+    │ --- ┆ --- ┆ ---  ┆ ---  ┆ ---  ┆ ---  │
+    │ i64 ┆ i64 ┆ i32  ┆ f64  ┆ f64  ┆ f64  │
+    ╞═════╪═════╪══════╪══════╪══════╪══════╡
+    │ 1   ┆ 3   ┆ 1    ┆ 1.0  ┆ 3.0  ┆ 9.0  │
+    │ 2   ┆ 4   ┆ 1    ┆ 4.0  ┆ 8.0  ┆ 16.0 │
+    └─────┴─────┴──────┴──────┴──────┴──────┘
 
     **Example 2: Polynomial on subset of columns**
 
     >>> transformer = PolynomialFeatures(subset=['A'], degree=2)
-    >>> transformer.fit(X)
+    >>> _ = transformer.fit(X)
     >>> transformer.transform(X)
     shape: (2, 3)
-    ┌─────┬─────┬─────┐
-    │ A   │ B   │ A__A│
-    ├─────┼─────┼─────┤
-    │ 1   │ 3   │ 1   │
-    │ 2   │ 4   │ 4   │
-    └─────┴─────┴─────┘
+    ┌─────┬─────┬──────┐
+    │ A   ┆ B   ┆ A__A │
+    │ --- ┆ --- ┆ ---  │
+    │ i64 ┆ i64 ┆ f64  │
+    ╞═════╪═════╪══════╡
+    │ 1   ┆ 3   ┆ 1.0  │
+    │ 2   ┆ 4   ┆ 4.0  │
+    └─────┴─────┴──────┘
 
     **Example 3: Interaction features only**
 
     >>> transformer = PolynomialFeatures(degree=2, interaction_only=True)
-    >>> transformer.fit(X)
+    >>> _ = transformer.fit(X)
     >>> transformer.transform(X)
-    shape: (2, 4)
-    ┌─────┬─────┬─────┐
-    │ A   │ B   │ A__B│
-    ├─────┼─────┼─────┼
-    │ 1   │ 3   │ 3   │
-    │ 2   │ 4   │ 8   │
-    └─────┴─────┴─────┴
+    shape: (2, 3)
+    ┌─────┬─────┬──────┐
+    │ A   ┆ B   ┆ A__B │
+    │ --- ┆ --- ┆ ---  │
+    │ i64 ┆ i64 ┆ f64  │
+    ╞═════╪═════╪══════╡
+    │ 1   ┆ 3   ┆ 3.0  │
+    │ 2   ┆ 4   ┆ 8.0  │
+    └─────┴─────┴──────┘
     """
 
     subset: ColumnSelection | None = None

@@ -13,24 +13,27 @@ class Lower(_BaseTransformer):
     --------
     Create an instance of the Lower class:
 
-    >>> from gators.feature_feneration_str import Lower
-    >>> lower = Lower(subset=["col1"], drop_columns=False)
+    >>> import polars as pl
+    >>> from gators.feature_generation_str import Lower
+    >>> lower = Lower(subset=["col1"], drop_columns=False, inplace=False)
 
     Fit the transformer:
 
-    >>> lower.fit(X)
+    >>> X = pl.DataFrame({"col1": ["Hello", "WORLD"], "col2": [True, False]})
+    >>> _ = lower.fit(X)
 
     Transform the dataframe:
 
-    >>> X = pl.DataFrame({"col1": ["Hello", "WORLD"], "col2": [True, False]})
     >>> transformed_X = lower.transform(X)
     >>> print(transformed_X)
     shape: (2, 3)
     ┌───────┬───────┬─────────────┐
-    │ col1  │ col2  │ col1__lower │
-    ├───────┼───────┼─────────────┤
-    │ HeLLo │ True  │ hello       │
-    │ WORLD │ False │ world       │
+    │ col1  ┆ col2  ┆ col1__lower │
+    │ ---   ┆ ---   ┆ ---         │
+    │ str   ┆ bool  ┆ str         │
+    ╞═══════╪═══════╪═════════════╡
+    │ Hello ┆ true  ┆ hello       │
+    │ WORLD ┆ false ┆ world       │
     └───────┴───────┴─────────────┘
 
     If drop_columns is True, the original columns are dropped:
@@ -38,13 +41,15 @@ class Lower(_BaseTransformer):
     >>> lower.drop_columns = True
     >>> transformed_X = lower.transform(X)
     >>> print(transformed_X)
-    shape: (2, 1)
-    ┌─────────────┐
-    │ col1__lower │
-    ├─────────────┤
-    │ hello       │
-    │ world       │
-    └─────────────┘
+    shape: (2, 2)
+    ┌───────┬─────────────┐
+    │ col2  ┆ col1__lower │
+    │ ---   ┆ ---         │
+    │ bool  ┆ str         │
+    ╞═══════╪═════════════╡
+    │ true  ┆ hello       │
+    │ false ┆ world       │
+    └───────┴─────────────┘
 
     """
 

@@ -42,7 +42,7 @@ class StringImputer(_BaseTransformer):
     ... })
     >>> imputer = StringImputer(strategy='most_frequent', inplace=False)
     >>> imputer.fit(X)
-    StringImputer(strategy='most_frequent', subset=['col1', 'col2', 'col3'], value='__NULL__', drop_columns=True, inplace=False)
+    StringImputer(strategy='most_frequent', subset=None, value='__NULL__', drop_columns=True, inplace=False)
     >>> X_imputed = imputer.transform(X)
     >>> print(X_imputed)
     shape: (4, 3)
@@ -61,17 +61,17 @@ class StringImputer(_BaseTransformer):
     >>> X_imputed = imputer.fit_transform(X)
     >>> print(X_imputed)
     shape: (4, 6)
-    ┌──────┬───────┬────────┬──────────────────┬─────────────────┬─────────────────┐
-    │ col1 ┆ col2  ┆ col3   ┆ col1__impute_mos ┆ col2__impute_mo ┆ col3__impute_mo │
-    │ ---  ┆ ---   ┆ ---    ┆ t_frequent       ┆ st_frequent     ┆ st_frequent     │
-    │ str  ┆ str   ┆ str    ┆ ---              ┆ ---             ┆ ---             │
-    │      ┆       ┆        ┆ str              ┆ str             ┆ str             │
-    ╞══════╪═══════╪════════╪══════════════════╪═════════════════╪═════════════════╡
-    │ a    ┆ cat   ┆ Paris  ┆ a                ┆ cat             ┆ Paris           │
-    │ null ┆ dog   ┆ London ┆ a                ┆ dog             ┆ London          │
-    │ b    ┆ mouse ┆ Berlin ┆ b                ┆ mouse           ┆ Berlin          │
-    │ null ┆ null  ┆        ┆ a                ┆ cat             ┆                 │
-    └──────┴───────┴────────┴──────────────────┴─────────────────┴─────────────────┘
+    ┌──────┬───────┬────────┬────────────────────────┬────────────────────────┬────────────────────────┐
+    │ col1 ┆ col2  ┆ col3   ┆ col1__impute_most_freq ┆ col2__impute_most_freq ┆ col3__impute_most_freq │
+    │ ---  ┆ ---   ┆ ---    ┆ uent                   ┆ uent                   ┆ uent                   │
+    │ str  ┆ str   ┆ str    ┆ ---                    ┆ ---                    ┆ ---                    │
+    │      ┆       ┆        ┆ str                    ┆ str                    ┆ str                    │
+    ╞══════╪═══════╪════════╪════════════════════════╪════════════════════════╪════════════════════════╡
+    │ a    ┆ cat   ┆ Paris  ┆ a                      ┆ cat                    ┆ Paris                  │
+    │ null ┆ dog   ┆ London ┆ a                      ┆ dog                    ┆ London                 │
+    │ b    ┆ mouse ┆ Berlin ┆ b                      ┆ mouse                  ┆ Berlin                 │
+    │ null ┆ null  ┆        ┆ a                      ┆ cat                    ┆                        │
+    └──────┴───────┴────────┴────────────────────────┴────────────────────────┴────────────────────────┘
     """
 
     strategy: Literal["constant", "most_frequent"]

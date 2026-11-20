@@ -63,17 +63,17 @@ class PatternDetector(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> print(result)
     shape: (5, 5)
-    ┌────────────────────┬─────────┬───────────────────┬──────────────────┬───────────────────┐
-    │ contact            ┆ code    ┆ contact__is_email ┆ contact__is_url  ┆ contact__is_phone │
-    │ ---                ┆ ---     ┆ ---               ┆ ---              ┆ ---               │
-    │ str                ┆ str     ┆ bool              ┆ bool             ┆ bool              │
-    ├────────────────────┼─────────┼───────────────────┼──────────────────┼───────────────────┤
-    │ user@test.com      ┆ ABC123  ┆ true              ┆ false            ┆ false             │
-    │ https://site.com   ┆ 999     ┆ false             ┆ true             ┆ false             │
-    │ 555-1234           ┆ test@e… ┆ false             ┆ false            ┆ true              │
-    │ Hello World        ┆ XYZ     ┆ false             ┆ false            ┆ false             │
-    │ null               ┆         ┆ false             ┆ false            ┆ false             │
-    └────────────────────┴─────────┴───────────────────┴──────────────────┴───────────────────┘
+    ┌──────────────────┬────────────┬───────────────────┬─────────────────┬───────────────────┐
+    │ contact          ┆ code       ┆ contact__is_email ┆ contact__is_url ┆ contact__is_phone │
+    │ ---              ┆ ---        ┆ ---               ┆ ---             ┆ ---               │
+    │ str              ┆ str        ┆ f64               ┆ f64             ┆ f64               │
+    ╞══════════════════╪════════════╪═══════════════════╪═════════════════╪═══════════════════╡
+    │ user@test.com    ┆ ABC123     ┆ 1.0               ┆ 0.0             ┆ 0.0               │
+    │ https://site.com ┆ 999        ┆ 0.0               ┆ 1.0             ┆ 0.0               │
+    │ 555-1234         ┆ test@email ┆ 0.0               ┆ 0.0             ┆ 1.0               │
+    │ Hello World      ┆ XYZ        ┆ 0.0               ┆ 0.0             ┆ 0.0               │
+    │ null             ┆            ┆ 0.0               ┆ 0.0             ┆ 0.0               │
+    └──────────────────┴────────────┴───────────────────┴─────────────────┴───────────────────┘
 
     **Example 2: Numeric and alphanumeric detection**
 

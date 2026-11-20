@@ -86,7 +86,7 @@ class KNNImputer(_BaseTransformer):
     ... })
     >>> imputer = KNNImputer(n_neighbors=2, subset=["age"])
     >>> imputer.fit(X)
-    KNNImputer(n_neighbors=2, subset=['age'], weights='uniform')
+    KNNImputer(n_neighbors=2, subset=['age'], weights='uniform', inplace=True, drop_columns=True)
     >>> imputer.transform(X)
     shape: (5, 2)
     ┌──────┬────────┐
@@ -98,7 +98,7 @@ class KNNImputer(_BaseTransformer):
     │ 30.0 ┆ 60.0   │
     │ 35.0 ┆ 70.0   │
     │ 40.0 ┆ 80.0   │
-    │ 37.5 ┆ 75.0   │  ← mean of the 2 nearest neighbours (age=35, age=40)
+    │ 37.5 ┆ 75.0   │
     └──────┴────────┘
     """
 
@@ -156,7 +156,13 @@ class KNNImputer(_BaseTransformer):
 
         # Global median fallback (used when no feature cols are available)
         source = self._train_df_ if len(self._train_df_) > 0 else X
-        stats = source.select([pl.col(c).median() for c in self._subset]).row(0)
+        # With no column to impute (subset=None on a frame without nulls) there is no
+        # statistic to compute, and select([]) has no row to read.
+        stats = (
+            source.select([pl.col(c).median() for c in self._subset]).row(0)
+            if self._subset
+            else ()
+        )
         self._orig_dtypes_ = {col: dtype_map[col] for col in self._subset}
         # Identity mapping: this imputer fills nulls in-place, no renaming.
         self._column_mapping = {col: [col] for col in self._subset}

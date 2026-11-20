@@ -37,55 +37,55 @@ class RareCategoryEncoder(_BaseTransformer):
     ... })
 
     >>> encoder = RareCategoryEncoder(inplace=False)
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 2)
-    ┌───────────────────┬───────────────────┐
-    │ A__encode_rare    │ B__encode_rare    │
-    │ ---               │ ---               │
-    │ str               │ str               │
-    ├───────────────────┼───────────────────┤
-    │ cat               │ x                 │
-    │ dog               │ x                 │
-    │ cat               │ RARE              │
-    │ dog               │ RARE              │
-    │ cat               │ x                 │
-    └───────────────────┴───────────────────┘
+    shape: (5, 3)
+    ┌────────┬────────────────┬────────────────┐
+    │ target ┆ A__encode_rare ┆ B__encode_rare │
+    │ ---    ┆ ---            ┆ ---            │
+    │ i64    ┆ str            ┆ str            │
+    ╞════════╪════════════════╪════════════════╡
+    │ 1      ┆ cat            ┆ x              │
+    │ 0      ┆ dog            ┆ x              │
+    │ 1      ┆ cat            ┆ y              │
+    │ 1      ┆ dog            ┆ y              │
+    │ 0      ┆ cat            ┆ x              │
+    └────────┴────────────────┴────────────────┘
 
     >>> encoder = RareCategoryEncoder(drop_columns=False, inplace=False)
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 5)
-    ┌─────┬─────┬────────┬───────────────────┬───────────────────┐
-    │ A   │ B   │ target │ A__encode_rare    │ B__encode_rare    │
-    │ --- │ --- │ ---    │ ---               │ ---               │
-    │ str │ str │ i64    │ str               │ str               │
-    ├─────┼─────┼────────┼───────────────────┼───────────────────┤
-    │ cat │ x   │ 1      │ cat               │ x                 │
-    │ dog │ x   │ 0      │ dog               │ x                 │
-    │ cat │ y   │ 1      │ cat               │ RARE              │
-    │ dog │ y   │ 1      │ dog               │ RARE              │
-    │ cat │ x   │ 0      │ cat               │ x                 │
-    └─────┴─────┴────────┴───────────────────┴───────────────────┘
+    ┌─────┬─────┬────────┬────────────────┬────────────────┐
+    │ A   ┆ B   ┆ target ┆ A__encode_rare ┆ B__encode_rare │
+    │ --- ┆ --- ┆ ---    ┆ ---            ┆ ---            │
+    │ str ┆ str ┆ i64    ┆ str            ┆ str            │
+    ╞═════╪═════╪════════╪════════════════╪════════════════╡
+    │ cat ┆ x   ┆ 1      ┆ cat            ┆ x              │
+    │ dog ┆ x   ┆ 0      ┆ dog            ┆ x              │
+    │ cat ┆ y   ┆ 1      ┆ cat            ┆ y              │
+    │ dog ┆ y   ┆ 1      ┆ dog            ┆ y              │
+    │ cat ┆ x   ┆ 0      ┆ cat            ┆ x              │
+    └─────┴─────┴────────┴────────────────┴────────────────┘
 
     >>> encoder = RareCategoryEncoder(subset=['A'], inplace=False)
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 4)
-    ┌─────┬─────┬────────┬───────────────────┐
-    │ A   │ B   │ target │ A__encode_rare    │
-    │ --- │ --- │ ---    │ ---               │
-    │ str │ str │ i64    │ str               │
-    ├─────┼─────┼────────┼───────────────────┤
-    │ cat │ x   │ 1      │ cat               │
-    │ dog │ x   │ 0      │ dog               │
-    │ cat │ y   │ 1      │ cat               │
-    │ dog │ y   │ 1      │ dog               │
-    │ cat │ x   │ 0      │ cat               │
-    └─────┴─────┴────────┴───────────────────┘
+    shape: (5, 3)
+    ┌─────┬────────┬────────────────┐
+    │ B   ┆ target ┆ A__encode_rare │
+    │ --- ┆ ---    ┆ ---            │
+    │ str ┆ i64    ┆ str            │
+    ╞═════╪════════╪════════════════╡
+    │ x   ┆ 1      ┆ cat            │
+    │ x   ┆ 0      ┆ dog            │
+    │ y   ┆ 1      ┆ cat            │
+    │ y   ┆ 1      ┆ dog            │
+    │ x   ┆ 0      ┆ cat            │
+    └─────┴────────┴────────────────┘
     """
 
     subset: ColumnSelection | None = None

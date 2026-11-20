@@ -91,7 +91,7 @@ class TimeWindowFeatures(_BaseTransformer):
 
     Examples
     --------
-    >>> from gators.feature_generation import TimeWindowFeatures
+    >>> from gators.feature_generation_dt import TimeWindowFeatures
     >>> import polars as pl
     >>> from datetime import datetime, timedelta
 

@@ -132,17 +132,17 @@ class ConditionFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result.select(['age', 'amount', 'family_size', 'is_adult', 'is_high_amount', 'is_alone'])
     shape: (5, 6)
-    ┌─────┬────────┬─────────────┬──────────┬─────────────────┬──────────┐
-    │ age ┆ amount ┆ family_size ┆ is_adult ┆ is_high_amount  ┆ is_alone │
-    │ --- ┆ ---    ┆ ---         ┆ ---      ┆ ---             ┆ ---      │
-    │ i64 ┆ i64    ┆ i64         ┆ bool     ┆ bool            ┆ bool     │
-    ╞═════╪════════╪═════════════╪══════════╪═════════════════╪══════════╡
-    │ 15  ┆ 100    ┆ 1           ┆ false    ┆ false           ┆ true     │
-    │ 25  ┆ 1500   ┆ 3           ┆ true     ┆ true            ┆ false    │
-    │ 30  ┆ 500    ┆ 1           ┆ true     ┆ false           ┆ true     │
-    │ 17  ┆ 200    ┆ 4           ┆ false    ┆ false           ┆ false    │
-    │ 45  ┆ 2000   ┆ 2           ┆ true     ┆ true            ┆ false    │
-    └─────┴────────┴─────────────┴──────────┴─────────────────┴──────────┘
+    ┌─────┬────────┬─────────────┬──────────┬────────────────┬──────────┐
+    │ age ┆ amount ┆ family_size ┆ is_adult ┆ is_high_amount ┆ is_alone │
+    │ --- ┆ ---    ┆ ---         ┆ ---      ┆ ---            ┆ ---      │
+    │ i64 ┆ i64    ┆ i64         ┆ f64      ┆ f64            ┆ f64      │
+    ╞═════╪════════╪═════════════╪══════════╪════════════════╪══════════╡
+    │ 15  ┆ 100    ┆ 1           ┆ 0.0      ┆ 0.0            ┆ 1.0      │
+    │ 25  ┆ 1500   ┆ 3           ┆ 1.0      ┆ 1.0            ┆ 0.0      │
+    │ 30  ┆ 500    ┆ 1           ┆ 1.0      ┆ 0.0            ┆ 1.0      │
+    │ 17  ┆ 200    ┆ 4           ┆ 0.0      ┆ 0.0            ┆ 0.0      │
+    │ 45  ┆ 2000   ┆ 2           ┆ 1.0      ┆ 1.0            ┆ 0.0      │
+    └─────┴────────┴─────────────┴──────────┴────────────────┴──────────┘
 
     **Example 2: Column-to-column comparison**
 
@@ -150,7 +150,7 @@ class ConditionFeatures(_BaseTransformer):
     ...     'fare': [50.0, 100.0, 30.0, 200.0, 80.0],
     ...     'fare_per_person': [50.0, 33.3, 30.0, 50.0, 40.0]
     ... }
-    >>> fare_X = pl.DataFrame(fare_data)
+    >>> fare_X = pl.DataFrame(fare_X)
     >>> fare_BaseTransformer = ConditionFeatures(
     ...     conditions=[
     ...         {'column': 'fare', 'op': '>', 'value': 100},
@@ -161,17 +161,17 @@ class ConditionFeatures(_BaseTransformer):
     >>> result = fare_BaseTransformer.fit_transform(fare_X)
     >>> result
     shape: (5, 4)
-    ┌───────┬──────────────────┬──────────────┬──────────────────────┐
-    │ fare  ┆ fare_per_person  ┆ is_expensive ┆ paid_more_per_person │
-    │ ---   ┆ ---              ┆ ---          ┆ ---                  │
-    │ f64   ┆ f64              ┆ bool         ┆ bool                 │
-    ╞═══════╪══════════════════╪══════════════╪══════════════════════╡
-    │ 50.0  ┆ 50.0             ┆ false        ┆ false                │
-    │ 100.0 ┆ 33.3             ┆ false        ┆ false                │
-    │ 30.0  ┆ 30.0             ┆ false        ┆ false                │
-    │ 200.0 ┆ 50.0             ┆ true         ┆ false                │
-    │ 80.0  ┆ 40.0             ┆ false        ┆ false                │
-    └───────┴──────────────────┴──────────────┴──────────────────────┘
+    ┌───────┬─────────────────┬──────────────┬──────────────────────┐
+    │ fare  ┆ fare_per_person ┆ is_expensive ┆ paid_more_per_person │
+    │ ---   ┆ ---             ┆ ---          ┆ ---                  │
+    │ f64   ┆ f64             ┆ f64          ┆ f64                  │
+    ╞═══════╪═════════════════╪══════════════╪══════════════════════╡
+    │ 50.0  ┆ 50.0            ┆ 0.0          ┆ 0.0                  │
+    │ 100.0 ┆ 33.3            ┆ 0.0          ┆ 0.0                  │
+    │ 30.0  ┆ 30.0            ┆ 0.0          ┆ 0.0                  │
+    │ 200.0 ┆ 50.0            ┆ 1.0          ┆ 0.0                  │
+    │ 80.0  ┆ 40.0            ┆ 0.0          ┆ 0.0                  │
+    └───────┴─────────────────┴──────────────┴──────────────────────┘
 
     **Example 3: Titanic-style feature engineering**
 
@@ -181,7 +181,7 @@ class ConditionFeatures(_BaseTransformer):
     ...     'SibSp': [1, 1, 0, 1, 0],
     ...     'Parch': [0, 0, 0, 0, 1]
     ... }
-    >>> titanic_X = pl.DataFrame(titanic_data)
+    >>> titanic_X = pl.DataFrame(titanic_X)
     >>> # First add family_size
     >>> titanic_X = titanic_X.with_columns(
     ...     (pl.col('SibSp') + pl.col('Parch')).alias('family_size')
@@ -200,13 +200,13 @@ class ConditionFeatures(_BaseTransformer):
     ┌──────┬────────┬─────────────┬──────────┬────────────────┬──────────┐
     │ Age  ┆ Pclass ┆ family_size ┆ is_child ┆ is_first_class ┆ is_alone │
     │ ---  ┆ ---    ┆ ---         ┆ ---      ┆ ---            ┆ ---      │
-    │ f64  ┆ i64    ┆ i64         ┆ bool     ┆ bool           ┆ bool     │
+    │ f64  ┆ i64    ┆ i64         ┆ f64      ┆ f64            ┆ f64      │
     ╞══════╪════════╪═════════════╪══════════╪════════════════╪══════════╡
-    │ 22.0 ┆ 3      ┆ 1           ┆ false    ┆ false          ┆ false    │
-    │ 38.0 ┆ 1      ┆ 1           ┆ false    ┆ true           ┆ false    │
-    │ 26.0 ┆ 3      ┆ 0           ┆ false    ┆ false          ┆ true     │
-    │ 35.0 ┆ 1      ┆ 1           ┆ false    ┆ true           ┆ false    │
-    │ 12.0 ┆ 3      ┆ 1           ┆ true     ┆ false          ┆ false    │
+    │ 22.0 ┆ 3      ┆ 1           ┆ 0.0      ┆ 0.0            ┆ 0.0      │
+    │ 38.0 ┆ 1      ┆ 1           ┆ 0.0      ┆ 1.0            ┆ 0.0      │
+    │ 26.0 ┆ 3      ┆ 0           ┆ 0.0      ┆ 0.0            ┆ 1.0      │
+    │ 35.0 ┆ 1      ┆ 1           ┆ 0.0      ┆ 1.0            ┆ 0.0      │
+    │ 12.0 ┆ 3      ┆ 1           ┆ 1.0      ┆ 0.0            ┆ 0.0      │
     └──────┴────────┴─────────────┴──────────┴────────────────┴──────────┘
 
     **Example 4: Auto-generated column names**
@@ -225,13 +225,13 @@ class ConditionFeatures(_BaseTransformer):
     ┌─────┬────────┬─────────────┬────────────┬────────────────┬──────────────────┐
     │ age ┆ amount ┆ family_size ┆ age_gte_18 ┆ amount_gt_1000 ┆ family_size_eq_1 │
     │ --- ┆ ---    ┆ ---         ┆ ---        ┆ ---            ┆ ---              │
-    │ i64 ┆ i64    ┆ i64         ┆ bool       ┆ bool           ┆ bool             │
+    │ i64 ┆ i64    ┆ i64         ┆ f64        ┆ f64            ┆ f64              │
     ╞═════╪════════╪═════════════╪════════════╪════════════════╪══════════════════╡
-    │ 15  ┆ 100    ┆ 1           ┆ false      ┆ false          ┆ true             │
-    │ 25  ┆ 1500   ┆ 3           ┆ true       ┆ true           ┆ false            │
-    │ 30  ┆ 500    ┆ 1           ┆ true       ┆ false          ┆ true             │
-    │ 17  ┆ 200    ┆ 4           ┆ false      ┆ false          ┆ false            │
-    │ 45  ┆ 2000   ┆ 2           ┆ true       ┆ true           ┆ false            │
+    │ 15  ┆ 100    ┆ 1           ┆ 0.0        ┆ 0.0            ┆ 1.0              │
+    │ 25  ┆ 1500   ┆ 3           ┆ 1.0        ┆ 1.0            ┆ 0.0              │
+    │ 30  ┆ 500    ┆ 1           ┆ 1.0        ┆ 0.0            ┆ 1.0              │
+    │ 17  ┆ 200    ┆ 4           ┆ 0.0        ┆ 0.0            ┆ 0.0              │
+    │ 45  ┆ 2000   ┆ 2           ┆ 1.0        ┆ 1.0            ┆ 0.0              │
     └─────┴────────┴─────────────┴────────────┴────────────────┴──────────────────┘
 
     **Example 5: Null checks (unary operators)**
@@ -253,17 +253,17 @@ class ConditionFeatures(_BaseTransformer):
     >>> result = null_BaseTransformer.fit_transform(X_nulls)
     >>> result
     shape: (5, 6)
-    ┌──────┬─────────────┬────────┬─────────────┬───────────┬─────────────────┐
-    │ age  ┆ email       ┆ amount ┆ age_missing ┆ has_email ┆ is_high_amount  │
-    │ ---  ┆ ---         ┆ ---    ┆ ---         ┆ ---       ┆ ---             │
-    │ i64  ┆ str         ┆ i64    ┆ bool        ┆ bool      ┆ bool            │
-    ╞══════╪═════════════╪════════╪═════════════╪═══════════╪═════════════════╡
-    │ 25   ┆ a@test.com  ┆ 100    ┆ false       ┆ true      ┆ false           │
-    │ null ┆ b@test.com  ┆ 1500   ┆ true        ┆ true      ┆ true            │
-    │ 30   ┆ null        ┆ 500    ┆ false       ┆ false     ┆ false           │
-    │ 17   ┆ d@test.com  ┆ 200    ┆ false       ┆ true      ┆ false           │
-    │ null ┆ null        ┆ 2000   ┆ true        ┆ false     ┆ true            │
-    └──────┴─────────────┴────────┴─────────────┴───────────┴─────────────────┘
+    ┌──────┬────────────┬────────┬─────────────┬───────────┬────────────────┐
+    │ age  ┆ email      ┆ amount ┆ age_missing ┆ has_email ┆ is_high_amount │
+    │ ---  ┆ ---        ┆ ---    ┆ ---         ┆ ---       ┆ ---            │
+    │ i64  ┆ str        ┆ i64    ┆ f64         ┆ f64       ┆ f64            │
+    ╞══════╪════════════╪════════╪═════════════╪═══════════╪════════════════╡
+    │ 25   ┆ a@test.com ┆ 100    ┆ 0.0         ┆ 1.0       ┆ 0.0            │
+    │ null ┆ b@test.com ┆ 1500   ┆ 1.0         ┆ 1.0       ┆ 1.0            │
+    │ 30   ┆ null       ┆ 500    ┆ 0.0         ┆ 0.0       ┆ 0.0            │
+    │ 17   ┆ d@test.com ┆ 200    ┆ 0.0         ┆ 1.0       ┆ 0.0            │
+    │ null ┆ null       ┆ 2000   ┆ 1.0         ┆ 0.0       ┆ 1.0            │
+    └──────┴────────────┴────────┴─────────────┴───────────┴────────────────┘
 
     Notes
     -----

@@ -80,17 +80,17 @@ class TargetEncoder(_BaseEncoder):
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 2)
-    ┌───────────────┬───────────────┐
-    │ B__target_enc ┆ A__target_enc │
-    │ ---           ┆ ---           │
-    │ f64           ┆ f64           │
-    ╞═══════════════╪═══════════════╡
-    │ 1.0           ┆ 1.0           │
-    │ 0.0           ┆ 0.5           │
-    │ 1.0           ┆ 1.0           │
-    │ 1.0           ┆ 0.5           │
-    │ 0.0           ┆ 0.0           │
-    └───────────────┴───────────────┘
+    ┌───────┬───────────────┐
+    │ B     ┆ A__target_enc │
+    │ ---   ┆ ---           │
+    │ bool  ┆ f64           │
+    ╞═══════╪═══════════════╡
+    │ true  ┆ 1.0           │
+    │ false ┆ 0.5           │
+    │ true  ┆ 1.0           │
+    │ true  ┆ 0.5           │
+    │ false ┆ 0.0           │
+    └───────┴───────────────┘
 
     Drop columns:
 
@@ -99,17 +99,18 @@ class TargetEncoder(_BaseEncoder):
     TargetEncoder(...)
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 4)
-    ┌─────────────┬─────────────┬───────────────┬───────────────┐
-    │ A           │ B           │ A__target_enc │ B__target_enc │
-    │ str         │ bool        │ f64           │ f64           │
-    ╞═════════════╪═════════════╪═══════════════╪═══════════════╡
-    │ foo         │ true        │ 1.0           │ 1.0           │
-    │ bar         │ false       │ 0.5           │ 0.0           │
-    │ foo         │ true        │ 1.0           │ 1.0           │
-    │ bar         │ true        │ 0.5           │ 1.0           │
-    │ baz         │ false       │ 0.0           │ 0.0           │
-    └─────────────┴─────────────┴───────────────┴───────────────┘
+    shape: (5, 3)
+    ┌─────┬───────┬───────────────┐
+    │ A   ┆ B     ┆ A__target_enc │
+    │ --- ┆ ---   ┆ ---           │
+    │ str ┆ bool  ┆ f64           │
+    ╞═════╪═══════╪═══════════════╡
+    │ foo ┆ true  ┆ 1.0           │
+    │ bar ┆ false ┆ 0.5           │
+    │ foo ┆ true  ┆ 1.0           │
+    │ bar ┆ true  ┆ 0.5           │
+    │ baz ┆ false ┆ 0.0           │
+    └─────┴───────┴───────────────┘
 
     Subset of columns:
 
@@ -118,17 +119,18 @@ class TargetEncoder(_BaseEncoder):
     TargetEncoder(...)
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 1)
-    ┌───────────────┐
-    │ A__target_enc │
-    │ f64           │
-    ╞═══════════════╡
-    │ 1.0           │
-    │ 1.0           │
-    │ 1.0           │
-    │ 1.0           │
-    │ 0.0           │
-    └───────────────┘
+    shape: (5, 2)
+    ┌───────┬───────────────┐
+    │ B     ┆ A__target_enc │
+    │ ---   ┆ ---           │
+    │ bool  ┆ f64           │
+    ╞═══════╪═══════════════╡
+    │ true  ┆ 1.0           │
+    │ false ┆ 0.5           │
+    │ true  ┆ 1.0           │
+    │ true  ┆ 0.5           │
+    │ false ┆ 0.0           │
+    └───────┴───────────────┘
 
     """
 

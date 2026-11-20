@@ -81,7 +81,7 @@ class CorrelationFilter(_BaseTransformer):
 
     Examples
     --------
-    >>> from correlation_filter import CorrelationFilter
+    >>> from gators.data_cleaning import CorrelationFilter
     >>> import polars as pl
 
     >>> X ={'A': [1, 2, 3, 4],
@@ -91,35 +91,37 @@ class CorrelationFilter(_BaseTransformer):
     >>> X = pl.DataFrame(X)
     >>> # Example 1
     >>> corr_filter = CorrelationFilter(max_corr=0.9)
-    >>> _ = corr_filter.fit(X, y)
+    >>> _ = corr_filter.fit(X)
     >>> result = corr_filter.transform(X)
     >>> result
-    shape: (4, 2)
-    ┌─────┬─────┐
-    │  C  │  y  │
-    │ i64 │ i64 │
-    ├─────┼─────┤
-    │  1  │  1  │
-    │  2  │  1  │
-    │  1  │  0  │
-    │  2  │  0  │
-    └─────┴─────┘
+    shape: (4, 3)
+    ┌─────┬─────┬─────┐
+    │ A   ┆ C   ┆ y   │
+    │ --- ┆ --- ┆ --- │
+    │ i64 ┆ i64 ┆ i64 │
+    ╞═════╪═════╪═════╡
+    │ 1   ┆ 1   ┆ 1   │
+    │ 2   ┆ 2   ┆ 1   │
+    │ 3   ┆ 1   ┆ 0   │
+    │ 4   ┆ 2   ┆ 0   │
+    └─────┴─────┴─────┘
 
     >>> # Example 2
     >>> corr_filter = CorrelationFilter(subset=['A', 'B'], max_corr=1)
     >>> _ = corr_filter.fit(X)
     >>> result = corr_filter.transform(X)
     >>> result
-    shape: (4, 4)
-    ┌─────┬─────┬─────┬─────┐
-    │  A  │  B  │  C  │  y  │
-    │ i64 │ i64 │ i64 │ i64 │
-    ├─────┼─────┼─────┼─────┤
-    │  1  │  4  │  1  │  1  │
-    │  2  │  3  │  2  │  1  │
-    │  3  │  2  │  1  │  0  │
-    │  4  │  1  │  2  │  0  │
-    └─────┴─────┴─────┴─────┘
+    shape: (4, 3)
+    ┌─────┬─────┬─────┐
+    │ A   ┆ C   ┆ y   │
+    │ --- ┆ --- ┆ --- │
+    │ i64 ┆ i64 ┆ i64 │
+    ╞═════╪═════╪═════╡
+    │ 1   ┆ 1   ┆ 1   │
+    │ 2   ┆ 2   ┆ 1   │
+    │ 3   ┆ 1   ┆ 0   │
+    │ 4   ┆ 2   ┆ 0   │
+    └─────┴─────┴─────┘
     """
 
     subset: ColumnSelection | None = None

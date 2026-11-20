@@ -21,84 +21,47 @@ class DropLowCardinality(_BaseTransformer):
 
     Examples
     --------
-    Initializing and using `DropLowCardinality` transformer.
-
-    Example when `drop_columns` is True and `columns` is None:
-
+    >>> import polars as pl
+    >>> from gators.data_cleaning import DropLowCardinality
     >>> X = pl.DataFrame({
     ...     "col1": ["a", "a", "b", "c"],
-    ...     "col2": ["x", "x", "x", "y"],
+    ...     "col2": ["x", "x", "x", "x"],
     ...     "col3": [1, 2, 3, 4]
     ... })
-    >>> transformer = DropLowCardinality(min_count=2, columns=None, drop_columns=True)
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 1)
-    ┌─────┐
-    │ col3│
-    │ i64 │
-    ├─────┤
-    │  1  │
-    │  2  │
-    │  3  │
-    │  4  │
-    └─────┘
 
-    Example when `drop_columns` is True and `columns` is a subset:
+    With ``subset=None``, every string, boolean and categorical column is checked:
 
-    >>> transformer = DropLowCardinality(min_count=2, subset=['col1'], drop_columns=True)
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
+    >>> transformer = DropLowCardinality(min_count=2)
+    >>> _ = transformer.fit(X)
+    >>> print(transformer.transform(X))
     shape: (4, 2)
-    ┌─────┬─────┐
-    │ col2│ col3│
-    │ str │ i64 │
-    ├─────┼─────┤
-    │  x  │  1  │
-    │  x  │  2  │
-    │  x  │  3  │
-    │  y  │  4  │
-    └─────┴─────┘
+    ┌──────┬──────┐
+    │ col1 ┆ col3 │
+    │ ---  ┆ ---  │
+    │ str  ┆ i64  │
+    ╞══════╪══════╡
+    │ a    ┆ 1    │
+    │ a    ┆ 2    │
+    │ b    ┆ 3    │
+    │ c    ┆ 4    │
+    └──────┴──────┘
 
-    Example when `drop_columns` is False and `columns` is None:
+    With a subset, only those columns are checked:
 
-    >>> transformer = DropLowCardinality(min_count=2, columns=None, drop_columns=False)
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
+    >>> transformer = DropLowCardinality(min_count=2, subset=["col1"])
+    >>> _ = transformer.fit(X)
+    >>> print(transformer.transform(X))
     shape: (4, 3)
-    ┌─────┬─────┬─────┐
-    │ col1│ col2│ col3│
-    │ str │ str │ i64 │
-    ├─────┼─────┼─────┤
-    │  a  │  x  │  1  │
-    │  a  │  x  │  2  │
-    │  b  │  x  │  3  │
-    │  c  │  y  │  4  │
-    └─────┴─────┴─────┘
-
-    Example when `drop_columns` is False and `columns` is a subset:
-
-    >>> transformer = DropLowCardinality(min_count=2, subset=['col1'], drop_columns=False)
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 3)
-    ┌─────┬─────┬─────┐
-    │ col1│ col2│ col3│
-    │ str │ str │ i64 │
-    ├─────┼─────┼─────┤
-    │  a  │  x  │  1  │
-    │  a  │  x  │  2  │
-    │  b  │  x  │  3  │
-    │  c  │  y  │  4  │
-    └─────┴─────┴─────┘
+    ┌──────┬──────┬──────┐
+    │ col1 ┆ col2 ┆ col3 │
+    │ ---  ┆ ---  ┆ ---  │
+    │ str  ┆ str  ┆ i64  │
+    ╞══════╪══════╪══════╡
+    │ a    ┆ x    ┆ 1    │
+    │ a    ┆ x    ┆ 2    │
+    │ b    ┆ x    ┆ 3    │
+    │ c    ┆ x    ┆ 4    │
+    └──────┴──────┴──────┘
     """
 
     min_count: Annotated[int, Field(ge=1)]

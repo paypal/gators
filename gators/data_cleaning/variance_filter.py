@@ -33,19 +33,20 @@ class VarianceFilter(_BaseTransformer):
     ...     "label": [0, 1, 0, 1]
     ... })
     >>> transformer = VarianceFilter(min_std_dev=0.1)
-    >>> transformer.fit(X)
+    >>> _ = transformer.fit(X)
     >>> transformed_X = transformer.transform(X)
     >>> print(transformed_X)
     shape: (4, 3)
-    ┌──────────┬─────────┬───────┐
-    │ feature1 │feature3 │ label │
-    │     i64  │    i64  │  i64  │
-    ├──────────┼────────–┼──────⁠–┤
-    │       1  │      5  │    0  │
-    │       2  │      6  │    1  │
-    │       3  │      7  │    0  │
-    │       4  │      8  │    1  │
-    └──────────┴────────━┴─────–─┘
+    ┌──────────┬──────────┬───────┐
+    │ feature1 ┆ feature3 ┆ label │
+    │ ---      ┆ ---      ┆ ---   │
+    │ i64      ┆ i64      ┆ i64   │
+    ╞══════════╪══════════╪═══════╡
+    │ 1        ┆ 5        ┆ 0     │
+    │ 2        ┆ 6        ┆ 1     │
+    │ 3        ┆ 7        ┆ 0     │
+    │ 4        ┆ 8        ┆ 1     │
+    └──────────┴──────────┴───────┘
 
     Example with specific columns:
 
@@ -55,20 +56,21 @@ class VarianceFilter(_BaseTransformer):
     ...     "feature3": [5, 6, 7, 8],
     ...     "label": [0, 1, 0, 1]
     ... })
-    >>> transformer = VarianceFilter(subset=['feature1’, ‘feature3'], min_std_dev=0.1)
-    >>> transformer.fit(X)
+    >>> transformer = VarianceFilter(subset=['feature1', 'feature3'], min_std_dev=0.1)
+    >>> _ = transformer.fit(X)
     >>> transformed_X = transformer.transform(X)
     >>> print(transformed_X)
     shape: (4, 4)
-    ┌──────────┬─────────┬──────────┬───────┐
-    │ feature1 │feature3 │ feature2 │ label │
-    │     i64  │    i64  │    i64   │  i64  │
-    ├──────────┼────────–┼─────────⁠–┼──────⁠–┤
-    │       1  │      5  │      0.5 │   0   │
-    │       2  │      6  │      0.5 │   1   │
-    │       3  │      7  │      0.5 │   0   │
-    │       4  │      8  │      0.5 │   1   │
-    └──────────┴─────────┴──────────┴──────–┘
+    ┌──────────┬──────────┬──────────┬───────┐
+    │ feature1 ┆ feature2 ┆ feature3 ┆ label │
+    │ ---      ┆ ---      ┆ ---      ┆ ---   │
+    │ i64      ┆ f64      ┆ i64      ┆ i64   │
+    ╞══════════╪══════════╪══════════╪═══════╡
+    │ 1        ┆ 0.5      ┆ 5        ┆ 0     │
+    │ 2        ┆ 0.5      ┆ 6        ┆ 1     │
+    │ 3        ┆ 0.5      ┆ 7        ┆ 0     │
+    │ 4        ┆ 0.5      ┆ 8        ┆ 1     │
+    └──────────┴──────────┴──────────┴───────┘
 
     """
 

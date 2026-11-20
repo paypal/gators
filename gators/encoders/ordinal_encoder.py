@@ -54,16 +54,17 @@ class OrdinalEncoder(_BaseEncoder):
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 2)
-    ┌───────────────┬───────────────┐
-    │ A__ordinal_enc│ B__ordinal_enc│
-    │ f64           │ f64           │
-    ╞═══════════════╪═══════════════╡
-    │ 3.0           │ 2.0           │
-    │ 2.0           │ 1.0           │
-    │ 3.0           │ 2.0           │
-    │ 2.0           │ 2.0           │
-    │ 1.0           │ 1.0           │
-    └───────────────┴───────────────┘
+    ┌───────┬────────────────┐
+    │ B     ┆ A__ordinal_enc │
+    │ ---   ┆ ---            │
+    │ bool  ┆ f64            │
+    ╞═══════╪════════════════╡
+    │ true  ┆ 3.0            │
+    │ false ┆ 2.0            │
+    │ true  ┆ 3.0            │
+    │ true  ┆ 2.0            │
+    │ false ┆ 1.0            │
+    └───────┴────────────────┘
 
     Drop columns:
 
@@ -71,17 +72,18 @@ class OrdinalEncoder(_BaseEncoder):
     >>> _ = encoder.fit(X)
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 4)
-    ┌──────────────┬──────────────┬──────────────┬──────────────┐
-    │ A            │        B     │A__ordinal_enc│B__ordinal_enc│
-    │ str          │        bool  │f64           │ f64          │
-    ╞══════════════╪══════════════╪══════════════╪══════════════╡
-    │ foo          │        true  │3.0           │ 2.0          │
-    │ bar          │        false │2.0           │ 1.0          │
-    │ foo          │        true  │3.0           │ 2.0          │
-    │ bar          │        true  │2.0           │ 2.0          │
-    │ baz          │        false │1.0           │ 1.0          │
-    └──────────────┴──────────────┴──────────────┴──────────────┘
+    shape: (5, 3)
+    ┌─────┬───────┬────────────────┐
+    │ A   ┆ B     ┆ A__ordinal_enc │
+    │ --- ┆ ---   ┆ ---            │
+    │ str ┆ bool  ┆ f64            │
+    ╞═════╪═══════╪════════════════╡
+    │ foo ┆ true  ┆ 3.0            │
+    │ bar ┆ false ┆ 2.0            │
+    │ foo ┆ true  ┆ 3.0            │
+    │ bar ┆ true  ┆ 2.0            │
+    │ baz ┆ false ┆ 1.0            │
+    └─────┴───────┴────────────────┘
 
     Subset of columns:
 
@@ -89,17 +91,18 @@ class OrdinalEncoder(_BaseEncoder):
     >>> _ = encoder.fit(X)
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 1)
-    ┌───────────────┐
-    │ A__ordinal_enc│
-    │ f64           │
-    ╞═══════════════╡
-    │ 3.0           │
-    │ 2.0           │
-    │ 3.0           │
-    │ 2.0           │
-    │ 1.0           │
-    └───────────────┘
+    shape: (5, 2)
+    ┌───────┬────────────────┐
+    │ B     ┆ A__ordinal_enc │
+    │ ---   ┆ ---            │
+    │ bool  ┆ f64            │
+    ╞═══════╪════════════════╡
+    │ true  ┆ 3.0            │
+    │ false ┆ 2.0            │
+    │ true  ┆ 3.0            │
+    │ true  ┆ 2.0            │
+    │ false ┆ 1.0            │
+    └───────┴────────────────┘
 
     >>> encoder = OrdinalEncoder(column_categories={"A": ["foo", "bar", "baz"]})
     >>> encoder.fit_transform(X)["A"].to_list()

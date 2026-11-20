@@ -36,14 +36,15 @@ class SplitExtract(_BaseTransformer):
     >>> result = transformer.transform(X)
     >>> result
     shape: (3, 1)
-    ┌────────────────────┐
-    │ full_name__split_0 │
-    │         str        │
-    ├────────────────────┤
-    │        John        │
-    │        Jane        │
-    │       Alice        │
-    └────────────────────┘
+    ┌──────────────────────┐
+    │ full_name__split___0 │
+    │ ---                  │
+    │ str                  │
+    ╞══════════════════════╡
+    │ John                 │
+    │ Jane                 │
+    │ Alice                │
+    └──────────────────────┘
 
     **Example 2: Extract second part (n=1)**
 
@@ -53,14 +54,15 @@ class SplitExtract(_BaseTransformer):
     >>> result = transformer.transform(X)
     >>> result
     shape: (3, 2)
-    ┌──────────────────┬────────────────────┐
-    │    full_name     │ full_name__split_1 │
-    │       str        │         str        │
-    ├──────────────────┼────────────────────┤
-    │     John Doe     │        Doe         │
-    │    Jane Smith    │       Smith        │
-    │   Alice Johnson  │      Johnson       │
-    └──────────────────┴────────────────────┘
+    ┌───────────────┬──────────────────────┐
+    │ full_name     ┆ full_name__split___1 │
+    │ ---           ┆ ---                  │
+    │ str           ┆ str                  │
+    ╞═══════════════╪══════════════════════╡
+    │ John Doe      ┆ Doe                  │
+    │ Jane Smith    ┆ Smith                │
+    │ Alice Johnson ┆ Johnson              │
+    └───────────────┴──────────────────────┘
     """
 
     subset: ColumnSelection

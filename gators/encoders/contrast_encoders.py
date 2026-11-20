@@ -9,6 +9,8 @@ given in ``column_categories``; the order matters for the Helmert, backward
 difference and polynomial codings.
 """
 
+import re
+import textwrap
 from abc import abstractmethod
 from typing import Any
 
@@ -196,5 +198,18 @@ class PolynomialEncoder(_ContrastEncoder):
         return q[:, 1:]
 
 
+def _fill_parameters(doc: str) -> str:
+    """Insert the shared Parameters section at ``{parameters}``, indented like that line.
+
+    Python 3.13+ strips docstring indentation at compile time and older versions keep
+    it, so the section is re-indented to the placeholder's own indentation.
+    """
+    match = re.search(r"^([ \t]*)\{parameters\}", doc, flags=re.M)
+    indent = match.group(1) if match else ""
+    section = textwrap.indent(textwrap.dedent(_PARAMETERS).strip("\n"), indent).lstrip()
+    # A blank line before the section header, as numpydoc requires.
+    return doc.format(parameters="\n" + indent + section + "\n")
+
+
 for _cls in (SumEncoder, HelmertEncoder, BackwardDifferenceEncoder, PolynomialEncoder):
-    _cls.__doc__ = (_cls.__doc__ or "").format(parameters=_PARAMETERS)
+    _cls.__doc__ = _fill_parameters(_cls.__doc__ or "")

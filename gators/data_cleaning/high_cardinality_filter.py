@@ -46,15 +46,21 @@ class HighCardinalityFilter(_BaseTransformer):
     >>> filter = HighCardinalityFilter(max_unique=100)
     >>> result = filter.fit_transform(X)
     >>> print(result)
-    shape: (1000, 1)
+    shape: (1_000, 1)
     ┌─────────┐
     │ country │
     │ ---     │
     │ str     │
-    ├─────────┤
+    ╞═════════╡
     │ USA     │
     │ USA     │
-    │ ...     │
+    │ USA     │
+    │ USA     │
+    │ USA     │
+    │ …       │
+    │ UK      │
+    │ UK      │
+    │ UK      │
     │ UK      │
     │ UK      │
     └─────────┘

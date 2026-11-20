@@ -56,30 +56,40 @@ class QuantileDiscretizer(_BaseDiscretizer):
     >>> discretizer = QuantileDiscretizer(
     ...     subset=['age', 'income'],
     ...     num_bins=4,
-    ...     drop_columns=True
+    ...     drop_columns=True,
+    ...     inplace=False
     ... )
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (12, 2)
-    ┌─────────────────┬──────────────────┐
-    │ age__dic_quant… ┆ income__dic_qua… │
-    │ ---             ┆ ---              │
-    │ str             ┆ str              │
-    ├─────────────────┼──────────────────┤
-    │ (-inf,33.75]    ┆ (-inf,33750.0]   │
-    │ (-inf,33.75]    ┆ (-inf,33750.0]   │
-    │ ...             ┆ ...              │
-    └─────────────────┴──────────────────┘
+    ┌───────────────────────┬──────────────────────────┐
+    │ age__discretize_quant ┆ income__discretize_quant │
+    │ ---                   ┆ ---                      │
+    │ str                   ┆ str                      │
+    ╞═══════════════════════╪══════════════════════════╡
+    │ (-inf,35.0]           ┆ (-inf,35000.0]           │
+    │ (-inf,35.0]           ┆ (-inf,35000.0]           │
+    │ (-inf,35.0]           ┆ (-inf,35000.0]           │
+    │ (-inf,35.0]           ┆ (-inf,35000.0]           │
+    │ (35.0,50.0]           ┆ (35000.0,60000.0]        │
+    │ …                     ┆ …                        │
+    │ (50.0,60.0]           ┆ (60000.0,80000.0]        │
+    │ (50.0,60.0]           ┆ (60000.0,80000.0]        │
+    │ (60.0,inf)            ┆ (80000.0,inf)            │
+    │ (60.0,inf)            ┆ (80000.0,inf)            │
+    │ (60.0,inf)            ┆ (80000.0,inf)            │
+    └───────────────────────┴──────────────────────────┘
 
     **Example 2: Custom quantiles (deciles)**
 
     >>> discretizer = QuantileDiscretizer(
     ...     subset=['income'],
     ...     quantiles=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
-    ...     drop_columns=False
+    ...     drop_columns=False,
+    ...     inplace=False
     ... )
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
 
     **Example 3: Asymmetric quantiles for skewed data**
@@ -87,9 +97,10 @@ class QuantileDiscretizer(_BaseDiscretizer):
     >>> discretizer_skewed = QuantileDiscretizer(
     ...     subset=['income'],
     ...     quantiles=[0.5, 0.75, 0.9, 0.95, 0.99],
-    ...     drop_columns=True
+    ...     drop_columns=True,
+    ...     inplace=False
     ... )
-    >>> discretizer_skewed.fit(X)
+    >>> _ = discretizer_skewed.fit(X)
     >>> transformed = discretizer_skewed.transform(X)
 
     **Example 4: Tertiles (3 bins)**
@@ -97,9 +108,10 @@ class QuantileDiscretizer(_BaseDiscretizer):
     >>> discretizer_tertile = QuantileDiscretizer(
     ...     subset=['age'],
     ...     quantiles=[0.333, 0.667],
-    ...     drop_columns=True
+    ...     drop_columns=True,
+    ...     inplace=False
     ... )
-    >>> discretizer_tertile.fit(X)
+    >>> _ = discretizer_tertile.fit(X)
     >>> transformed = discretizer_tertile.transform(X)
     """
 

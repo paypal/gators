@@ -29,58 +29,58 @@ class Upper(_BaseTransformer):
     ... })
 
     >>> # Transform to uppercase with default parameters (drop_columns=True)
-    >>> encoder = Upper()
-    >>> encoder.fit(X)
+    >>> encoder = Upper(inplace=False)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 3)
     ┌──────────┬──────────┬──────────┐
-    │ A__upper │ B__upper │ C__upper │
-    │ ---      │ ---      │ ---      │
-    │ str      │ str      │ str      │
-    ├──────────┼──────────┼──────────┤
-    │ CAT      │ YES      │ QUICK    │
-    │ DOG      │ NO       │ BROWN    │
-    │ CAT      │ YES      │ FOX      │
-    │ DOG      │ NO       │ JUMPS    │
-    │ CAT      │ YES      │ OVER     │
+    │ A__upper ┆ B__upper ┆ C__upper │
+    │ ---      ┆ ---      ┆ ---      │
+    │ str      ┆ str      ┆ str      │
+    ╞══════════╪══════════╪══════════╡
+    │ CAT      ┆ YES      ┆ QUICK    │
+    │ DOG      ┆ NO       ┆ BROWN    │
+    │ CAT      ┆ YES      ┆ FOX      │
+    │ DOG      ┆ NO       ┆ JUMPS    │
+    │ CAT      ┆ YES      ┆ OVER     │
     └──────────┴──────────┴──────────┘
 
     >>> # Transform to uppercase with drop_columns=False
-    >>> encoder = Upper(drop_columns=False)
-    >>> encoder.fit(X)
+    >>> encoder = Upper(drop_columns=False, inplace=False)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 6)
-    ┌─────┬──────┬───────┬──────────┬──────────┬──────────┐
-    │ A   │ B    │ C     │ A__upper │ B__upper │ C__upper │
-    │ --- │ ---  │ ---   │ ---      │ ---      │ ---      │
-    │ str │ str  │ str   │ str      │ str      │ str      │
-    ├─────┼──────┼───────┼──────────┼──────────┼──────────┤
-    │ cat │ yes  │ quick │ CAT      │ YES      │ QUICK    │
-    │ dog │ no   │ brown │ DOG      │ NO       │ BROWN    │
-    │ cat │ yes  │ fox   │ CAT      │ YES      │ FOX      │
-    │ dog │ no   │ jumps │ DOG      │ NO       │ JUMPS    │
-    │ cat │ yes  │ over  │ CAT      │ YES      │ OVER     │
-    └─────┴──────┴───────┴──────────┴──────────┴──────────┘
+    ┌─────┬─────┬───────┬──────────┬──────────┬──────────┐
+    │ A   ┆ B   ┆ C     ┆ A__upper ┆ B__upper ┆ C__upper │
+    │ --- ┆ --- ┆ ---   ┆ ---      ┆ ---      ┆ ---      │
+    │ str ┆ str ┆ str   ┆ str      ┆ str      ┆ str      │
+    ╞═════╪═════╪═══════╪══════════╪══════════╪══════════╡
+    │ cat ┆ yes ┆ quick ┆ CAT      ┆ YES      ┆ QUICK    │
+    │ dog ┆ no  ┆ brown ┆ DOG      ┆ NO       ┆ BROWN    │
+    │ cat ┆ yes ┆ fox   ┆ CAT      ┆ YES      ┆ FOX      │
+    │ dog ┆ no  ┆ jumps ┆ DOG      ┆ NO       ┆ JUMPS    │
+    │ cat ┆ yes ┆ over  ┆ CAT      ┆ YES      ┆ OVER     │
+    └─────┴─────┴───────┴──────────┴──────────┴──────────┘
 
     >>> # Transform to uppercase with columns as a subset
-    >>> encoder = Upper(subset=['B'])
-    >>> encoder.fit(X)
+    >>> encoder = Upper(subset=['B'], inplace=False)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 4)
-    ┌─────┬──────┬───────┬──────────┐
-    │ A   │ B    │ C     │ B__upper │
-    │ --- │ ---  │ ---   │ ---      │
-    │ str │ str  │ str   │ str      │
-    ├─────┼──────┼───────┼──────────┤
-    │ cat │ yes  │ quick │ YES      │
-    │ dog │ no   │ brown │ NO       │
-    │ cat │ yes  │ fox   │ YES      │
-    │ dog │ no   │ jumps │ NO       │
-    │ cat │ yes  │ over  │ YES      │
-    └─────┴──────┴───────┴──────────┘
+    shape: (5, 3)
+    ┌─────┬───────┬──────────┐
+    │ A   ┆ C     ┆ B__upper │
+    │ --- ┆ ---   ┆ ---      │
+    │ str ┆ str   ┆ str      │
+    ╞═════╪═══════╪══════════╡
+    │ cat ┆ quick ┆ YES      │
+    │ dog ┆ brown ┆ NO       │
+    │ cat ┆ fox   ┆ YES      │
+    │ dog ┆ jumps ┆ NO       │
+    │ cat ┆ over  ┆ YES      │
+    └─────┴───────┴──────────┘
     """
 
     subset: ColumnSelection | None = None

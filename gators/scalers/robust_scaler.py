@@ -54,7 +54,7 @@ class RobustScaler(_BaseTransformer):
     ...     "income": [1000.0, 2000.0, 3000.0, 4000.0, 5000.0],
     ... })
     >>> scaler = RobustScaler(quantile_range=(0.25, 0.75))
-    >>> scaler.fit(X)
+    >>> _ = scaler.fit(X)
     >>> X_scaled = scaler.transform(X)
     """
 

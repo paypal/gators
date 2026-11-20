@@ -104,7 +104,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute using the mean strategy
     >>> imputer = NumericImputer(strategy='mean', inplace=False)
     >>> imputer.fit(X)
-    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
+    NumericImputer(strategy='mean', subset=None, value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
     >>> transformed_X = imputer.transform(X)
     >>> print(transformed_X)
     shape: (4, 3)
@@ -122,7 +122,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute using a constant value
     >>> imputer_constant = NumericImputer(strategy='constant', value=0, inplace=False)
     >>> imputer_constant.fit(X)
-    NumericImputer(strategy='constant', subset=['A', 'B', 'C'], value=0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
+    NumericImputer(strategy='constant', subset=None, value=0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
     >>> transformed_X_constant = imputer_constant.transform(X)
     >>> print(transformed_X_constant)
     shape: (4, 3)
@@ -140,7 +140,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute with drop_columns=False
     >>> imputer_no_drop = NumericImputer(strategy='mean', drop_columns=False, inplace=False)
     >>> imputer_no_drop.fit(X)
-    NumericImputer(strategy='mean', subset=['A', 'B', 'C'], value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=False, inplace=False)
+    NumericImputer(strategy='mean', subset=None, value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=False, inplace=False)
     >>> transformed_X_no_drop = imputer_no_drop.transform(X)
     >>> print(transformed_X_no_drop)
     shape: (4, 6)

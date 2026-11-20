@@ -20,10 +20,6 @@ class DropHighNaNRatio(_BaseTransformer):
 
     Examples
     --------
-    Initializing and using `DropHighNaNRatio` transformer.
-
-    Example when `drop_columns` is True and `columns` is None:
-
     >>> import polars as pl
     >>> from gators.data_cleaning import DropHighNaNRatio
     >>> X = pl.DataFrame({
@@ -31,75 +27,40 @@ class DropHighNaNRatio(_BaseTransformer):
     ...     "col2": ["x", "x", "x", None],
     ...     "col3": [1, 2, None, None]
     ... })
+
+    With ``subset=None`` every column is checked; ``col3`` is half null:
+
     >>> transformer = DropHighNaNRatio(max_ratio=0.5)
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 1)
-    ┌─────┐
-    │ col1│
-    │ str │
-    ├─────┤
-    │  a  │
-    │ None│
-    │  b  │
-    │  c  │
-    └─────┘
-
-    Example when `drop_columns` is True and `columns` is a subset:
-
-    >>> transformer = DropHighNaNRatio(max_ratio=0.5, subset=['col2', 'col3'])
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
+    >>> _ = transformer.fit(X)
+    >>> print(transformer.transform(X))
     shape: (4, 2)
-    ┌─────┬─────┐
-    │ col1│ col2│
-    │ str │ str │
-    ├─────┼─────┤
-    │  a  │  x  │
-    │ None│  x  │
-    │  b  │  x  │
-    │  c  │ None│
-    └─────┴─────┘
+    ┌──────┬──────┐
+    │ col1 ┆ col2 │
+    │ ---  ┆ ---  │
+    │ str  ┆ str  │
+    ╞══════╪══════╡
+    │ a    ┆ x    │
+    │ null ┆ x    │
+    │ b    ┆ x    │
+    │ c    ┆ null │
+    └──────┴──────┘
 
-    Example when `drop_columns` is False and `columns` is None:
+    With a subset, only those columns can be dropped:
 
-    >>> transformer = DropHighNaNRatio(max_ratio=0.5)
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 3)
-    ┌─────┬─────┬──────┐
-    │ col1│ col2│ col3 │
-    │ str │ str │ i64  │
-    ├─────┼─────┼──────┤
-    │  a  │  x  │   1  │
-    │ None│  x  │   2  │
-    │  b  │  x  │ None │
-    │  c  │ None│ None │
-    └─────┴─────┴──────┘
-
-    Example when `drop_columns` is False and `columns` is a subset:
-
-    >>> transformer = DropHighNaNRatio(max_ratio=0.5, subset=['col2', 'col3'])
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 3)
-    ┌─────┬─────┬──────┐
-    │ col1│ col2│ col3 │
-    │ str │ str │ i64  │
-    ├─────┼─────┼──────┤
-    │  a  │  x  │   1  │
-    │ None│  x  │   2  │
-    │  b  │  x  │ None │
-    │  c  │ None│ None │
-    └─────┴─────┴──────┘
+    >>> transformer = DropHighNaNRatio(max_ratio=0.25, subset=["col2"])
+    >>> _ = transformer.fit(X)
+    >>> print(transformer.transform(X))
+    shape: (4, 2)
+    ┌──────┬──────┐
+    │ col1 ┆ col3 │
+    │ ---  ┆ ---  │
+    │ str  ┆ i64  │
+    ╞══════╪══════╡
+    │ a    ┆ 1    │
+    │ null ┆ 2    │
+    │ b    ┆ null │
+    │ c    ┆ null │
+    └──────┴──────┘
     """
 
     max_ratio: Annotated[float, Field(ge=0.0, le=1.0)]

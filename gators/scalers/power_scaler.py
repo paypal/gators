@@ -41,40 +41,40 @@ class PowerScaler(_BaseTransformer):
 
     >>> X = pl.DataFrame({"sales": [100, 400, 900, 1600],
     ...                    "revenue": [1000, 4000, 9000, 16000]})
-    >>> scaler.fit(X)
+    >>> _ = scaler.fit(X)
 
     Transform the DataFrame:
 
     >>> transformed_X = scaler.transform(X)
     >>> print(transformed_X)
     shape: (4, 2)
-    ┌──────────────────┬─────────────────────┐
-    │ sales__power_0.5 ┆ revenue__power_0.5  │
-    │ ---              ┆ ---                 │
-    │ f64              ┆ f64                 │
-    ├──────────────────┼─────────────────────┤
-    │ 10.0             ┆ 31.62               │
-    │ 20.0             ┆ 63.25               │
-    │ 30.0             ┆ 94.87               │
-    │ 40.0             ┆ 126.49              │
-    └──────────────────┴─────────────────────┘
+    ┌───────┬────────────┐
+    │ sales ┆ revenue    │
+    │ ---   ┆ ---        │
+    │ f64   ┆ f64        │
+    ╞═══════╪════════════╡
+    │ 10.0  ┆ 31.622777  │
+    │ 20.0  ┆ 63.245553  │
+    │ 30.0  ┆ 94.86833   │
+    │ 40.0  ┆ 126.491106 │
+    └───────┴────────────┘
 
     >>> # Square transformation
     >>> scaler2 = PowerScaler(subset=["count"], power=2.0)
     >>> X2 = pl.DataFrame({"count": [1, 2, 3, 4]})
-    >>> scaler2.fit(X2)
+    >>> _ = scaler2.fit(X2)
     >>> scaler2.transform(X2)
     shape: (4, 1)
-    ┌────────────────┐
-    │ count__power_2 │
-    │ ---            │
-    │ f64            │
-    ├────────────────┤
-    │ 1.0            │
-    │ 4.0            │
-    │ 9.0            │
-    │ 16.0           │
-    └────────────────┘
+    ┌───────┐
+    │ count │
+    │ ---   │
+    │ f64   │
+    ╞═══════╡
+    │ 1.0   │
+    │ 4.0   │
+    │ 9.0   │
+    │ 16.0  │
+    └───────┘
     """
 
     subset: ColumnSelection | None = None

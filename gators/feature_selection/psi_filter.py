@@ -111,7 +111,7 @@ class PSIFilter(_BaseSelector):
     ...     "drifted": [float(i + 200) for i in range(100)],
     ... })
     >>> selector = PSIFilter(reference_df=reference, threshold=0.2)
-    >>> selector.fit(current)
+    >>> _ = selector.fit(current)
     >>> X_transformed = selector.transform(current)
     """
 

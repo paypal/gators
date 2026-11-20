@@ -62,7 +62,7 @@ class WeightedSumFeatures(_BaseTransformer):
     ...     column_groups=[['f1', 'f3']],
     ... )
     >>> transformer.fit(X)
-    WeightedSumFeatures(column_groups=[['f1', 'f3']])
+    WeightedSumFeatures(column_groups=[['f1', 'f3']], coefficients=[[1.0, 1.0]], biases=[0.0], new_column_names=['f1__f3__wsum'], drop_columns=False)
     >>> result = transformer.transform(X)
     >>> 'f1__f3__wsum' in result.columns
     True

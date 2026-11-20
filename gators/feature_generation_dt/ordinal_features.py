@@ -72,7 +72,7 @@ class OrdinalFeatures(_BaseTransformer):
 
     Examples
     --------
-    >>> from datetime_ordinal_features import OrdinalFeatures
+    >>> from gators.feature_generation_dt import OrdinalFeatures
     >>> import polars as pl
 
     >>> X ={'date': ['2023-01-01', '2023-02-01', '2023-03-01'],
@@ -84,37 +84,37 @@ class OrdinalFeatures(_BaseTransformer):
 
     **Example 1: Extract year and month from all datetime columns**
 
-    >>> transformer = DatetimeOrdinalFeatures(components=['year', 'month'], drop_columns=True)
-    >>> transformer.fit(X)
-    DatetimeOrdinalFeatures(components=['year', 'month'], drop_columns=True)
+    >>> transformer = OrdinalFeatures(components=['year', 'month'], drop_columns=True)
+    >>> _ = transformer.fit(X)
     >>> result = transformer.transform(X)
     >>> result
     shape: (3, 4)
-    ┌────────────┬──────────────┬────────────────┬─────────────────┐
-    │ date__year │ date__month  │ datetime__year │ datetime__month │
-    │    i64     │     i64      │      i64       │      i64        │
-    ├────────────┼──────────────┼────────────────┼─────────────────┤
-    │   2023     │      1       │      2023      │       1         │
-    │   2023     │      2       │      2023      │       2         │
-    │   2023     │      3       │      2023      │       3         │
-    └────────────┴──────────────┴────────────────┴─────────────────┘
+    ┌────────────┬─────────────┬────────────────┬─────────────────┐
+    │ date__year ┆ date__month ┆ datetime__year ┆ datetime__month │
+    │ ---        ┆ ---         ┆ ---            ┆ ---             │
+    │ f64        ┆ f64         ┆ f64            ┆ f64             │
+    ╞════════════╪═════════════╪════════════════╪═════════════════╡
+    │ 2023.0     ┆ 1.0         ┆ 2023.0         ┆ 1.0             │
+    │ 2023.0     ┆ 2.0         ┆ 2023.0         ┆ 2.0             │
+    │ 2023.0     ┆ 3.0         ┆ 2023.0         ┆ 3.0             │
+    └────────────┴─────────────┴────────────────┴─────────────────┘
 
     **Example 2: Extract from specific column, keep original**
 
-    >>> transformer = DatetimeOrdinalFeatures(subset=['date'], components=['month', 'weekend'], drop_columns=False)
-    >>> transformer.fit(X)
-    DatetimeOrdinalFeatures(subset=['date'], components=['month', 'weekend'], drop_columns=False)
+    >>> transformer = OrdinalFeatures(subset=['date'], components=['month', 'weekend'], drop_columns=False)
+    >>> _ = transformer.fit(X)
     >>> result = transformer.transform(X)
     >>> result
-    shape: (3, 5)
-    ┌────────────┬─────────────────────┬──────────────┬───────────────┐
-    │    date    │       datetime      │ date__month  │ date__weekend │
-    │    date    │      datetime       │     i64      │      bool     │
-    ├────────────┼─────────────────────┼──────────────┼───────────────┤
-    │ 2023-01-01 │ 2023-01-01T00:00:00 │      1       │     true      │
-    │ 2023-02-01 │ 2023-02-01T12:00:00 │      2       │     false     │
-    │ 2023-03-01 │ 2023-03-01T23:59:59 │      3       │     false     │
-    └────────────┴─────────────────────┴──────────────┴───────────────┘
+    shape: (3, 4)
+    ┌────────────┬─────────────────────┬─────────────┬───────────────┐
+    │ date       ┆ datetime            ┆ date__month ┆ date__weekend │
+    │ ---        ┆ ---                 ┆ ---         ┆ ---           │
+    │ date       ┆ datetime[μs]        ┆ f64         ┆ f64           │
+    ╞════════════╪═════════════════════╪═════════════╪═══════════════╡
+    │ 2023-01-01 ┆ 2023-01-01 00:00:00 ┆ 1.0         ┆ 1.0           │
+    │ 2023-02-01 ┆ 2023-02-01 12:00:00 ┆ 2.0         ┆ 0.0           │
+    │ 2023-03-01 ┆ 2023-03-01 23:59:59 ┆ 3.0         ┆ 0.0           │
+    └────────────┴─────────────────────┴─────────────┴───────────────┘
     """
 
     subset: ColumnSelection | None = None

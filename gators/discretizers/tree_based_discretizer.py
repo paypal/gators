@@ -54,21 +54,29 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
     ...     subset=['age', 'income'],
     ...     num_bins=3,
     ...     task='classification',
-    ...     drop_columns=True
+    ...     drop_columns=True,
+    ...     inplace=False
     ... )
-    >>> discretizer.fit(X, target='target')
-    >>> transformed = discretizer.transform(X)
+    >>> _ = discretizer.fit(X.drop('target'), X['target'])
+    >>> transformed = discretizer.transform(X.drop('target'))
     >>> print(transformed)
-    shape: (10, 3)
-    ┌──────────────┬────────────────┬────────┐
-    │ age__dic_tre ┆ income__dic_tr ┆ target │
-    │ e            ┆ ee             ┆ ---    │
-    │ ---          ┆ ---            ┆ i64    │
-    │ str          ┆ str            ┆        │
-    ├──────────────┼────────────────┼────────┤
-    │ (-inf,42.5]  ┆ (-inf,52500.0] ┆ 0      │
-    │ ...          ┆ ...            ┆ ...    │
-    └──────────────┴────────────────┴────────┘
+    shape: (10, 2)
+    ┌───────────────┬──────────────────┐
+    │ age__dic_tree ┆ income__dic_tree │
+    │ ---           ┆ ---              │
+    │ str           ┆ str              │
+    ╞═══════════════╪══════════════════╡
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (47.5,inf)    ┆ (-inf,60000.0]   │
+    │ (47.5,inf)    ┆ (60000.0,inf)    │
+    │ (47.5,inf)    ┆ (60000.0,inf)    │
+    │ (47.5,inf)    ┆ (60000.0,inf)    │
+    │ (47.5,inf)    ┆ (60000.0,inf)    │
+    └───────────────┴──────────────────┘
 
     **Example 2: Regression task**
 
@@ -81,8 +89,8 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
     ...     num_bins=4,
     ...     task='regression'
     ... )
-    >>> discretizer_reg.fit(X_reg, target='target')
-    >>> transformed = discretizer_reg.transform(X_reg)
+    >>> _ = discretizer_reg.fit(X_reg.drop('target'), X_reg['target'])
+    >>> transformed = discretizer_reg.transform(X_reg.drop('target'))
     """
 
     task: str = "classification"

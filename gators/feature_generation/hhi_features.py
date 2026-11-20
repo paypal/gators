@@ -57,7 +57,7 @@ class HHIFeatures(_BaseTransformer):
     ...     column_groups=[['brand_a', 'brand_b', 'brand_c']],
     ... )
     >>> transformer.fit(X)
-    HHIFeatures(column_groups=[['brand_a', 'brand_b', 'brand_c']])
+    HHIFeatures(column_groups=[['brand_a', 'brand_b', 'brand_c']], epsilon=1e-08, new_column_names=['brand_a__brand_b__brand_c__hhi'], drop_columns=False)
     >>> result = transformer.transform(X)
     >>> 'brand_a__brand_b__brand_c__hhi' in result.columns
     True

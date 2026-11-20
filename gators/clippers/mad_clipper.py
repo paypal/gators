@@ -45,54 +45,52 @@ class MADClipper(_BaseClipper):
     >>> # Clip using 3 MADs (default)
     >>> clipper = MADClipper(inplace=False)
     >>> clipper.fit(X)
-    MADClipper(n_mads=3.0, subset=['A', 'B'], drop_columns=True, inplace=False)
+    MADClipper(drop_columns=True, subset=None, inplace=False, n_mads=3.0)
     >>> transformed_X = clipper.transform(X)
     >>> print(transformed_X)
     shape: (12, 2)
-    ┌──────────────┬──────────────┐
-    │ A__clip_mad  ┆ B__clip_mad  │
-    │ ---          ┆ ---          │
-    │ f64          ┆ f64          │
-    ╞══════════════╪══════════════╡
-    │ 10.0         ┆ -12.5        │
-    │ 11.0         ┆ 10.0         │
-    │ 12.0         ┆ 11.0         │
-    │ 13.0         ┆ 12.0         │
-    │ 14.0         ┆ 13.0         │
-    │ 15.0         ┆ 14.0         │
-    │ 16.0         ┆ 15.0         │
-    │ 17.0         ┆ 16.0         │
-    │ 18.0         ┆ 17.0         │
-    │ 19.0         ┆ 18.0         │
-    │ 20.0         ┆ 19.0         │
-    │ 27.5         ┆ 20.0         │
-    └──────────────┴──────────────┘
+    ┌─────────────┬─────────────┐
+    │ A__clip_mad ┆ B__clip_mad │
+    │ ---         ┆ ---         │
+    │ f64         ┆ f64         │
+    ╞═════════════╪═════════════╡
+    │ 10.0        ┆ 5.5         │
+    │ 11.0        ┆ 10.0        │
+    │ 12.0        ┆ 11.0        │
+    │ 13.0        ┆ 12.0        │
+    │ 14.0        ┆ 13.0        │
+    │ …           ┆ …           │
+    │ 17.0        ┆ 16.0        │
+    │ 18.0        ┆ 17.0        │
+    │ 19.0        ┆ 18.0        │
+    │ 20.0        ┆ 19.0        │
+    │ 24.5        ┆ 20.0        │
+    └─────────────┴─────────────┘
 
     >>> # More aggressive clipping with 2 MADs
     >>> clipper_2mad = MADClipper(n_mads=2.0, inplace=False)
     >>> clipper_2mad.fit(X)
-    MADClipper(n_mads=2.0, subset=['A', 'B'], drop_columns=True, inplace=False)
+    MADClipper(drop_columns=True, subset=None, inplace=False, n_mads=2.0)
     >>> transformed_X_2mad = clipper_2mad.transform(X)
     >>> print(transformed_X_2mad)
     shape: (12, 2)
-    ┌──────────────┬──────────────┐
-    │ A__clip_mad  ┆ B__clip_mad  │
-    │ ---          ┆ ---          │
-    │ f64          ┆ f64          │
-    ╞══════════════╪══════════════╡
-    │ 10.0         ┆ -5.0         │
-    │ 11.0         ┆ 10.0         │
-    │ 12.0         ┆ 11.0         │
-    │ 13.0         ┆ 12.0         │
-    │ 14.0         ┆ 13.0         │
-    │ 15.0         ┆ 14.0         │
-    │ 16.0         ┆ 15.0         │
-    │ 17.0         ┆ 16.0         │
-    │ 18.0         ┆ 17.0         │
-    │ 19.0         ┆ 18.0         │
-    │ 20.0         ┆ 19.0         │
-    │ 22.5         ┆ 20.0         │
-    └──────────────┴──────────────┘
+    ┌─────────────┬─────────────┐
+    │ A__clip_mad ┆ B__clip_mad │
+    │ ---         ┆ ---         │
+    │ f64         ┆ f64         │
+    ╞═════════════╪═════════════╡
+    │ 10.0        ┆ 8.5         │
+    │ 11.0        ┆ 10.0        │
+    │ 12.0        ┆ 11.0        │
+    │ 13.0        ┆ 12.0        │
+    │ 14.0        ┆ 13.0        │
+    │ …           ┆ …           │
+    │ 17.0        ┆ 16.0        │
+    │ 18.0        ┆ 17.0        │
+    │ 19.0        ┆ 18.0        │
+    │ 20.0        ┆ 19.0        │
+    │ 21.5        ┆ 20.0        │
+    └─────────────┴─────────────┘
     """
 
     n_mads: float = Field(default=3.0, gt=0.0)

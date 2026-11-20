@@ -56,7 +56,7 @@ class HashEncoder(_BaseTransformer):
     ...     "weight": [1.0, 2.0, 3.0, 4.0, 5.0],
     ... })
     >>> encoder = HashEncoder(n_features=8, inplace=False)
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> X_enc = encoder.transform(X)
     """
 

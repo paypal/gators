@@ -51,7 +51,7 @@ class CorrelationSelector(_BaseSelector):
 
     >>> X = pl.DataFrame({
     ...     "a": [1.0, 2.0, 3.0, 4.0, 5.0],
-    ...     "b": [1.1, 2.1, 3.1, 4.1, 5.1],   # nearly identical to "a"
+    ...     "b": [1.1, 2.0, 3.2, 3.9, 5.1],   # nearly identical to "a" (corr 0.997)
     ...     "c": [5.0, 3.0, 1.0, 4.0, 2.0],   # independent
     ... })
     >>> importance = {"a": 0.9, "b": 0.4, "c": 0.7}
@@ -66,7 +66,7 @@ class CorrelationSelector(_BaseSelector):
     >>> selector.transform(X).columns
     ['a', 'c']
 
-    **Example 2: Stricter threshold keeps both correlated features**
+    **Example 2: A higher threshold (0.999) keeps both correlated features**
 
     >>> selector2 = CorrelationSelector(importance=importance, max_corr=0.999)
     >>> selector2.fit(X)

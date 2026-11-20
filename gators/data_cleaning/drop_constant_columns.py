@@ -42,7 +42,7 @@ class DropConstantColumns(_BaseTransformer):
     │ id  ┆ varying │
     │ --- ┆ ---     │
     │ i64 ┆ i64     │
-    ├─────┼─────────┤
+    ╞═════╪═════════╡
     │ 1   ┆ 10      │
     │ 2   ┆ 20      │
     │ 3   ┆ 30      │
@@ -65,7 +65,7 @@ class DropConstantColumns(_BaseTransformer):
     │ city    │
     │ ---     │
     │ str     │
-    ├─────────┤
+    ╞═════════╡
     │ NYC     │
     │ LA      │
     │ Chicago │
@@ -87,7 +87,7 @@ class DropConstantColumns(_BaseTransformer):
     │ mixed ┆ varying │
     │ ---   ┆ ---     │
     │ i64   ┆ i64     │
-    ├───────┼─────────┤
+    ╞═══════╪═════════╡
     │ 1     ┆ 1       │
     │ null  ┆ 2       │
     │ 1     ┆ 3       │
@@ -103,7 +103,7 @@ class DropConstantColumns(_BaseTransformer):
     │ varying │
     │ ---     │
     │ i64     │
-    ├─────────┤
+    ╞═════════╡
     │ 1       │
     │ 2       │
     │ 3       │
@@ -124,7 +124,7 @@ class DropConstantColumns(_BaseTransformer):
     │ col3 │
     │ ---  │
     │ i64  │
-    ├──────┤
+    ╞══════╡
     │ 10   │
     │ 20   │
     │ 30   │

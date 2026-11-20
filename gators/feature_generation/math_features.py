@@ -68,7 +68,7 @@ class MathFeatures(_BaseTransformer):
 
     Examples
     --------
-    >>> from math_features import MathFeatures
+    >>> from gators.feature_generation import MathFeatures
     >>> import polars as pl
 
     >>> X ={'A': [1, 2, 3, 4],
@@ -80,37 +80,39 @@ class MathFeatures(_BaseTransformer):
 
     >>> transformer = MathFeatures(groups=[['A', 'B'], ['B', 'C']], func=['sum', 'mean'])
     >>> transformer.fit(X)
-    MathFeatures(groups=[['A', 'B'], ['B', 'C']], func=['sum', 'mean'])
+    MathFeatures(groups=[['A', 'B'], ['B', 'C']], func=['sum', 'mean'], drop_columns=False, new_column_names=['A_B', 'B_C'])
     >>> result = transformer.transform(X)
     >>> result
-    shape: (4, 6)
-    ┌─────┬─────┬─────┬────────┬─────-───┬────────┐
-    │  A  │  B  │  C  │ A_B_sum│ A_B_mean│ B_C_sum│
-    │ i64 │ i64 │ i64 │  f64   │  f64    │  f64   │
-    ├─────┼─────┼─────┼────────┼──────-──┼────────┤
-    │  1  │  4  │  1  │  5.0   │  2.5    │  5.0   │
-    │  2  │  3  │  2  │  5.0   │  2.5    │  5.0   │
-    │  3  │  2  │  1  │  5.0   │  2.5    │  3.0   │
-    │  4  │  1  │  2  │  5.0   │  2.5    │  3.0   │
-    └─────┴─────┴─────┴────────┴───────-─┴────────┘
+    shape: (4, 7)
+    ┌─────┬─────┬─────┬─────────┬──────────┬─────────┬──────────┐
+    │ A   ┆ B   ┆ C   ┆ A_B_sum ┆ A_B_mean ┆ B_C_sum ┆ B_C_mean │
+    │ --- ┆ --- ┆ --- ┆ ---     ┆ ---      ┆ ---     ┆ ---      │
+    │ i64 ┆ i64 ┆ i64 ┆ f64     ┆ f64      ┆ f64     ┆ f64      │
+    ╞═════╪═════╪═════╪═════════╪══════════╪═════════╪══════════╡
+    │ 1   ┆ 4   ┆ 1   ┆ 5.0     ┆ 2.5      ┆ 5.0     ┆ 2.5      │
+    │ 2   ┆ 3   ┆ 2   ┆ 5.0     ┆ 2.5      ┆ 5.0     ┆ 2.5      │
+    │ 3   ┆ 2   ┆ 1   ┆ 5.0     ┆ 2.5      ┆ 3.0     ┆ 1.5      │
+    │ 4   ┆ 1   ┆ 2   ┆ 5.0     ┆ 2.5      ┆ 3.0     ┆ 1.5      │
+    └─────┴─────┴─────┴─────────┴──────────┴─────────┴──────────┘
 
     **Example 2: drop_columns=True**
 
     >>> transformer = MathFeatures(groups=[['A', 'B'], ['B', 'C']], func=['sum'], drop_columns=True)
     >>> transformer.fit(X)
-    MathFeatures(groups=[['A', 'B'], ['B', 'C']], func=['sum'], drop_columns=True)
+    MathFeatures(groups=[['A', 'B'], ['B', 'C']], func=['sum'], drop_columns=True, new_column_names=['A_B', 'B_C'])
     >>> result = transformer.transform(X)
     >>> result
     shape: (4, 2)
-    ┌────────┬────────┐
-    │ A_B_sum│ B_C_sum│
-    │  f64   │  f64   │
-    ├────────┼────────┤
-    │  5.0   │  5.0   │
-    │  5.0   │  5.0   │
-    │  5.0   │  3.0   │
-    │  5.0   │  3.0   │
-    └────────┴────────┘
+    ┌─────────┬─────────┐
+    │ A_B_sum ┆ B_C_sum │
+    │ ---     ┆ ---     │
+    │ f64     ┆ f64     │
+    ╞═════════╪═════════╡
+    │ 5.0     ┆ 5.0     │
+    │ 5.0     ┆ 5.0     │
+    │ 5.0     ┆ 3.0     │
+    │ 5.0     ┆ 3.0     │
+    └─────────┴─────────┘
     """
 
     groups: list[list[str]]

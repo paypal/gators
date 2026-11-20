@@ -84,20 +84,20 @@ class IterativeImputer(_BaseTransformer):
     ... })
     >>> imputer = IterativeImputer(max_iter=5)
     >>> imputer.fit(X)
-    IterativeImputer(max_iter=5, subset=['age', 'salary', 'score'], initial_strategy='mean')
+    IterativeImputer(max_iter=5, subset=None, initial_strategy='mean', inplace=True, drop_columns=True)
     >>> imputer.transform(X)
     shape: (5, 3)
-    ┌──────────┬──────────┬──────────┐
-    │ age      ┆ salary   ┆ score    │
-    │ ---      ┆ ---      ┆ ---      │
-    │ f64      ┆ f64      ┆ f64      │
-    ╞══════════╪══════════╪══════════╡
-    │ 25.0     ┆ 50.0     ┆ 5.0      │
-    │ 30.0     ┆ ...      ┆ 8.0      │
-    │ ...      ┆ 70.0     ┆ 7.0      │
-    │ 40.0     ┆ 80.0     ┆ ...      │
-    │ 35.0     ┆ 60.0     ┆ 6.0      │
-    └──────────┴──────────┴──────────┘
+    ┌───────────┬──────────┬──────────┐
+    │ age       ┆ salary   ┆ score    │
+    │ ---       ┆ ---      ┆ ---      │
+    │ f64       ┆ f64      ┆ f64      │
+    ╞═══════════╪══════════╪══════════╡
+    │ 25.0      ┆ 50.0     ┆ 5.0      │
+    │ 30.0      ┆ 73.44006 ┆ 8.0      │
+    │ 43.992828 ┆ 70.0     ┆ 7.0      │
+    │ 40.0      ┆ 80.0     ┆ 8.514043 │
+    │ 35.0      ┆ 60.0     ┆ 6.0      │
+    └───────────┴──────────┴──────────┘
     """
 
     # transform runs the fitted regressions with numpy: a LazyFrame is collected first.

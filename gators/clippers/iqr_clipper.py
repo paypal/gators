@@ -45,54 +45,52 @@ class IQRClipper(_BaseClipper):
     >>> # Clip using 1.5 IQRs (default, standard box plot threshold)
     >>> clipper = IQRClipper(inplace=False)
     >>> clipper.fit(X)
-    IQRClipper(n_iqrs=1.5, subset=['A', 'B'], drop_columns=True, inplace=False)
+    IQRClipper(drop_columns=True, subset=None, inplace=False, n_iqrs=1.5)
     >>> transformed_X = clipper.transform(X)
     >>> print(transformed_X)
     shape: (12, 2)
-    ┌──────────────┬──────────────┐
-    │ A__clip_iqr  ┆ B__clip_iqr  │
-    │ ---          ┆ ---          │
-    │ f64          ┆ f64          │
-    ╞══════════════╪══════════════╡
-    │ 10.0         ┆ 1.25         │
-    │ 11.0         ┆ 10.0         │
-    │ 12.0         ┆ 11.0         │
-    │ 13.0         ┆ 12.0         │
-    │ 14.0         ┆ 13.0         │
-    │ 15.0         ┆ 14.0         │
-    │ 16.0         ┆ 15.0         │
-    │ 17.0         ┆ 16.0         │
-    │ 18.0         ┆ 17.0         │
-    │ 19.0         ┆ 18.0         │
-    │ 20.0         ┆ 19.0         │
-    │ 28.75        ┆ 20.0         │
-    └──────────────┴──────────────┘
+    ┌─────────────┬─────────────┐
+    │ A__clip_iqr ┆ B__clip_iqr │
+    │ ---         ┆ ---         │
+    │ f64         ┆ f64         │
+    ╞═════════════╪═════════════╡
+    │ 10.0        ┆ 4.5         │
+    │ 11.0        ┆ 10.0        │
+    │ 12.0        ┆ 11.0        │
+    │ 13.0        ┆ 12.0        │
+    │ 14.0        ┆ 13.0        │
+    │ …           ┆ …           │
+    │ 17.0        ┆ 16.0        │
+    │ 18.0        ┆ 17.0        │
+    │ 19.0        ┆ 18.0        │
+    │ 20.0        ┆ 19.0        │
+    │ 25.5        ┆ 20.0        │
+    └─────────────┴─────────────┘
 
     >>> # More conservative clipping with 3 IQRs
     >>> clipper_3iqr = IQRClipper(n_iqrs=3.0, inplace=False)
     >>> clipper_3iqr.fit(X)
-    IQRClipper(n_iqrs=3.0, subset=['A', 'B'], drop_columns=True, inplace=False)
+    IQRClipper(drop_columns=True, subset=None, inplace=False, n_iqrs=3.0)
     >>> transformed_X_3iqr = clipper_3iqr.transform(X)
     >>> print(transformed_X_3iqr)
     shape: (12, 2)
-    ┌──────────────┬──────────────┐
-    │ A__clip_iqr  ┆ B__clip_iqr  │
-    │ ---          ┆ ---          │
-    │ f64          ┆ f64          │
-    ╞══════════════╪══════════════╡
-    │ 10.0         ┆ -15.0        │
-    │ 11.0         ┆ 10.0         │
-    │ 12.0         ┆ 11.0         │
-    │ 13.0         ┆ 12.0         │
-    │ 14.0         ┆ 13.0         │
-    │ 15.0         ┆ 14.0         │
-    │ 16.0         ┆ 15.0         │
-    │ 17.0         ┆ 16.0         │
-    │ 18.0         ┆ 17.0         │
-    │ 19.0         ┆ 18.0         │
-    │ 20.0         ┆ 19.0         │
-    │ 43.0         ┆ 20.0         │
-    └──────────────┴──────────────┘
+    ┌─────────────┬─────────────┐
+    │ A__clip_iqr ┆ B__clip_iqr │
+    │ ---         ┆ ---         │
+    │ f64         ┆ f64         │
+    ╞═════════════╪═════════════╡
+    │ 10.0        ┆ -3.0        │
+    │ 11.0        ┆ 10.0        │
+    │ 12.0        ┆ 11.0        │
+    │ 13.0        ┆ 12.0        │
+    │ 14.0        ┆ 13.0        │
+    │ …           ┆ …           │
+    │ 17.0        ┆ 16.0        │
+    │ 18.0        ┆ 17.0        │
+    │ 19.0        ┆ 18.0        │
+    │ 20.0        ┆ 19.0        │
+    │ 33.0        ┆ 20.0        │
+    └─────────────┴─────────────┘
     """
 
     n_iqrs: float = Field(default=1.5, gt=0.0)

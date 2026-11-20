@@ -139,9 +139,10 @@ class TestHighCardinalityFilter:
         filter = HighCardinalityFilter(max_unique=50)
         result = filter.fit_transform(X)
 
-        # All columns removed, Polars creates empty DataFrame with 0 rows
+        # All columns removed. The height of a zero-width frame depends on the Polars
+        # version (0 before 2.0, the input height from 2.0), so only the width is checked.
         assert result.shape[1] == 0
-        assert result.shape[0] == 0
+        assert result.shape[0] in (0, X.height)
 
     def test_empty_dataframe(self):
         """Test with empty DataFrame."""

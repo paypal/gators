@@ -46,15 +46,15 @@ class RoundSignificantDigits(_BaseTransformer):
     RoundSignificantDigits(n_digits=3, subset=None, inplace=True, drop_columns=True)
     >>> print(transformer.transform(X))
     shape: (3, 3)
-    ┌──────────┬───────┬───────┐
-    │ a        ┆ b     ┆ label │
-    │ ---      ┆ ---   ┆ ---   │
-    │ f64      ┆ f64   ┆ str   │
-    ╞══════════╪═══════╪═══════╡
-    │ 0.00123  ┆ 3.14  ┆ x     │
-    │ 1230.0   ┆ 0.0   ┆ y     │
-    │ -9880.0  ┆ 10.0  ┆ z     │
-    └──────────┴───────┴───────┘
+    ┌─────────┬──────┬───────┐
+    │ a       ┆ b    ┆ label │
+    │ ---     ┆ ---  ┆ ---   │
+    │ f64     ┆ f64  ┆ str   │
+    ╞═════════╪══════╪═══════╡
+    │ 0.00123 ┆ 3.14 ┆ x     │
+    │ 1230.0  ┆ 0.0  ┆ y     │
+    │ -9880.0 ┆ 10.0 ┆ z     │
+    └─────────┴──────┴───────┘
 
     **Example 2: Add rounded columns without dropping originals**
 
@@ -65,15 +65,15 @@ class RoundSignificantDigits(_BaseTransformer):
     RoundSignificantDigits(n_digits=2, subset=['a'], inplace=False, drop_columns=False)
     >>> print(transformer.transform(X))
     shape: (3, 4)
-    ┌──────────┬───────┬───────┬───────────────┐
-    │ a        ┆ b     ┆ label ┆ a__round_2sig │
-    │ ---      ┆ ---   ┆ ---   ┆ ---           │
-    │ f64      ┆ f64   ┆ str   ┆ f64           │
-    ╞══════════╪═══════╪═══════╪═══════════════╡
-    │ 0.001234 ┆ 3.14  ┆ x     ┆ 0.0012        │
-    │ 1234.0   ┆ 0.0   ┆ y     ┆ 1200.0        │
-    │ -9876.5  ┆ 10.0  ┆ z     ┆ -9900.0       │
-    └──────────┴───────┴───────┴───────────────┘
+    ┌──────────┬─────────┬───────┬───────────────┐
+    │ a        ┆ b       ┆ label ┆ a__round_2sig │
+    │ ---      ┆ ---     ┆ ---   ┆ ---           │
+    │ f64      ┆ f64     ┆ str   ┆ f64           │
+    ╞══════════╪═════════╪═══════╪═══════════════╡
+    │ 0.001234 ┆ 3.14159 ┆ x     ┆ 0.0012        │
+    │ 1234.0   ┆ 0.0     ┆ y     ┆ 1200.0        │
+    │ -9876.5  ┆ 9.9999  ┆ z     ┆ -9900.0       │
+    └──────────┴─────────┴───────┴───────────────┘
 
     **Example 3: Add rounded columns and drop originals**
 
@@ -84,15 +84,15 @@ class RoundSignificantDigits(_BaseTransformer):
     RoundSignificantDigits(n_digits=2, subset=['a'], inplace=False, drop_columns=True)
     >>> print(transformer.transform(X))
     shape: (3, 3)
-    ┌───────┬───────┬───────────────┐
-    │ b     ┆ label ┆ a__round_2sig │
-    │ ---   ┆ ---   ┆ ---           │
-    │ f64   ┆ str   ┆ f64           │
-    ╞═══════╪═══════╪═══════════════╡
-    │ 3.14  ┆ x     ┆ 0.0012        │
-    │ 0.0   ┆ y     ┆ 1200.0        │
-    │ 10.0  ┆ z     ┆ -9900.0       │
-    └───────┴───────┴───────────────┘
+    ┌─────────┬───────┬───────────────┐
+    │ b       ┆ label ┆ a__round_2sig │
+    │ ---     ┆ ---   ┆ ---           │
+    │ f64     ┆ str   ┆ f64           │
+    ╞═════════╪═══════╪═══════════════╡
+    │ 3.14159 ┆ x     ┆ 0.0012        │
+    │ 0.0     ┆ y     ┆ 1200.0        │
+    │ 9.9999  ┆ z     ┆ -9900.0       │
+    └─────────┴───────┴───────────────┘
 
     Notes
     -----

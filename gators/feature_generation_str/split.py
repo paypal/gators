@@ -40,14 +40,15 @@ class Split(_BaseTransformer):
     >>> result = transformer.transform(X)
     >>> result
     shape: (3, 3)
-    ┌─────────────────────┬─────────────────────┬─────────────────────┐
-    │ full_name__split_0  │ full_name__split_1  │ full_name__split_2  │
-    │         str         │         str         │         str         │
-    ├─────────────────────┼─────────────────────┼─────────────────────┤
-    │        John         │         Doe         │                     │
-    │        Jane         │        Smith        │      Williams       │
-    │       Alice         │       Johnson       │                     │
-    └─────────────────────┴─────────────────────┴─────────────────────┘
+    ┌──────────────────────┬──────────────────────┬──────────────────────┐
+    │ full_name__split___0 ┆ full_name__split___1 ┆ full_name__split___2 │
+    │ ---                  ┆ ---                  ┆ ---                  │
+    │ str                  ┆ str                  ┆ str                  │
+    ╞══════════════════════╪══════════════════════╪══════════════════════╡
+    │ John                 ┆ Doe                  ┆                      │
+    │ Jane                 ┆ Smith                ┆ Williams             │
+    │ Alice                ┆ Johnson              ┆                      │
+    └──────────────────────┴──────────────────────┴──────────────────────┘
 
     **Example 2: Split with max_splits=2 and drop_columns=False**
 
@@ -57,14 +58,15 @@ class Split(_BaseTransformer):
     >>> result = transformer.transform(X)
     >>> result
     shape: (3, 3)
-    ┌──────────────────────┬─────────────────────┬─────────────────────┐
-    │      full_name       │ full_name__split_0  │ full_name__split_1  │
-    │         str          │         str         │         str         │
-    ├──────────────────────┼─────────────────────┼─────────────────────┤
-    │      John Doe        │        John         │         Doe         │
-    │  Jane Smith Williams │        Jane         │        Smith        │
-    │   Alice Johnson      │       Alice         │       Johnson       │
-    └──────────────────────┴─────────────────────┴─────────────────────┘
+    ┌─────────────────────┬──────────────────────┬──────────────────────┐
+    │ full_name           ┆ full_name__split___0 ┆ full_name__split___1 │
+    │ ---                 ┆ ---                  ┆ ---                  │
+    │ str                 ┆ str                  ┆ str                  │
+    ╞═════════════════════╪══════════════════════╪══════════════════════╡
+    │ John Doe            ┆ John                 ┆ Doe                  │
+    │ Jane Smith Williams ┆ Jane                 ┆ Smith                │
+    │ Alice Johnson       ┆ Alice                ┆ Johnson              │
+    └─────────────────────┴──────────────────────┴──────────────────────┘
     """
 
     subset: ColumnSelection

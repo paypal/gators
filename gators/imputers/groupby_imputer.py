@@ -45,7 +45,7 @@ class GroupByImputer(_BaseTransformer):
     >>> # Impute using group median
     >>> imputer = GroupByImputer(group_by_column='district', strategy='median', inplace=False)
     >>> imputer.fit(X)
-    GroupByImputer(group_by_column='district', strategy='median', subset=['value1', 'value2'], drop_columns=True, inplace=False)
+    GroupByImputer(group_by_column='district', strategy='median', subset=None, drop_columns=True, inplace=False)
     >>> transformed_X = imputer.transform(X)
     >>> print(transformed_X)
     shape: (5, 3)
@@ -68,7 +68,7 @@ class GroupByImputer(_BaseTransformer):
     ...     inplace=True
     ... )
     >>> imputer_inplace.fit(X)
-    GroupByImputer(group_by_column='district', strategy='mean', subset=['value1', 'value2'], drop_columns=True, inplace=True)
+    GroupByImputer(group_by_column='district', strategy='mean', subset=None, drop_columns=True, inplace=True)
     >>> transformed_X_inplace = imputer_inplace.transform(X)
     >>> print(transformed_X_inplace)
     shape: (5, 3)

@@ -60,17 +60,17 @@ class TimeBinFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> print(result)
     shape: (5, 2)
-    ┌─────────────────────┬─────────────────────────┐
-    │ timestamp           ┆ timestamp__part_of_day  │
-    │ ---                 ┆ ---                     │
-    │ datetime[μs]        ┆ str                     │
-    ├─────────────────────┼─────────────────────────┤
-    │ 2024-01-15 06:00:00 ┆ morning                 │
-    │ 2024-01-15 10:00:00 ┆ morning                 │
-    │ 2024-01-15 14:00:00 ┆ afternoon               │
-    │ 2024-01-15 20:00:00 ┆ evening                 │
-    │ 2024-07-15 14:00:00 ┆ afternoon               │
-    └─────────────────────┴─────────────────────────┘
+    ┌─────────────────────┬────────────────────────┐
+    │ timestamp           ┆ timestamp__part_of_day │
+    │ ---                 ┆ ---                    │
+    │ datetime[μs]        ┆ str                    │
+    ╞═════════════════════╪════════════════════════╡
+    │ 2024-01-15 06:00:00 ┆ morning                │
+    │ 2024-01-15 10:00:00 ┆ morning                │
+    │ 2024-01-15 14:00:00 ┆ afternoon              │
+    │ 2024-01-15 20:00:00 ┆ evening                │
+    │ 2024-07-15 14:00:00 ┆ afternoon              │
+    └─────────────────────┴────────────────────────┘
 
     **Example 2: Season (northern hemisphere)**
 
@@ -86,7 +86,7 @@ class TimeBinFeatures(_BaseTransformer):
     │ timestamp           ┆ timestamp__season │
     │ ---                 ┆ ---               │
     │ datetime[μs]        ┆ str               │
-    ├─────────────────────┼───────────────────┤
+    ╞═════════════════════╪═══════════════════╡
     │ 2024-01-15 06:00:00 ┆ winter            │
     │ 2024-01-15 10:00:00 ┆ winter            │
     │ 2024-01-15 14:00:00 ┆ winter            │

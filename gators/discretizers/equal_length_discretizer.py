@@ -28,13 +28,13 @@ def compute_equal_length_bins(
     Examples
     --------
     >>> import polars as pl
-    >>> from gators.discretizers import compute_equal_length_bins
+    >>> from gators.discretizers.equal_length_discretizer import compute_equal_length_bins
     >>> X = pl.DataFrame({
     ...     'A': [0.1, 0.2, 0.3, 0.4],
     ...     'B': [10, 20, 30, 40]
     ... })
     >>> bins = compute_equal_length_bins(X, num_bins=3)
-    >>> print(bins)
+    >>> {col: [round(edge, 6) for edge in edges] for col, edges in bins.items()}
     {'A': [0.2, 0.3], 'B': [20.0, 30.0]}
     """
     cols_to_process = subset if subset is not None else X.columns
@@ -90,68 +90,69 @@ class EqualLengthDiscretizer(_BaseDiscretizer):
     ...     'A': [0.1, 0.2, 0.2, 0.4],
     ...     'B': [10, 20, 30, 40]
     ... })
-    >>> discretizer = EqualLengthDiscretizer(num_bins=3, drop_columns=True)
+    >>> discretizer = EqualLengthDiscretizer(num_bins=3, drop_columns=True, inplace=False)
     >>> discretizer.subset=['A', 'B']
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 2)
-    ┌───────────────┬───────────────┐
-    │ A__dic_length │ B__dic_length │
-    │ ---           │ ---           │
-    │ str           │ str           │
-    ├───────────────┼───────────────┤
-    │ (0.1,0.2]     │ (10,20]       │
-    │ (0.1,0.2]     │ (20,30]       │
-    │ (0.2,0.3]     │ (20,30]       │
-    │ (0.3,0.4]     │ (30,40]       │
-    └───────────────┴───────────────┘
+    ┌──────────────────────┬──────────────────────┐
+    │ A__discretize_length ┆ B__discretize_length │
+    │ ---                  ┆ ---                  │
+    │ str                  ┆ str                  │
+    ╞══════════════════════╪══════════════════════╡
+    │ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ (-inf,0.2]           ┆ (20.0,30.0]          │
+    │ (0.3,inf)            ┆ (30.0,inf)           │
+    └──────────────────────┴──────────────────────┘
 
     >>> discretizer.drop_columns = False
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 4)
-    ┌─────┬─────┬───────────────┬───────────────┐
-    │ A   │ B   │ A__dic_length │ B__dic_length │
-    │ --- │ --- │ ---           │ ---           │
-    │ f64 │ i64 │ str           │ str           │
-    ├─────┼─────┼───────────────┼───────────────┤
-    │ 0.1 │ 10  │ (0.1,0.2]     │ (10,20]       │
-    │ 0.2 │ 20  │ (0.1,0.2]     │ (20,30]       │
-    │ 0.2 │ 30  │ (0.2,0.3]     │ (20,30]       │
-    │ 0.4 │ 40  │ (0.3,0.4]     │ (30,40]       │
-    └─────┴─────┴───────────────┴───────────────┘
+    ┌─────┬─────┬──────────────────────┬──────────────────────┐
+    │ A   ┆ B   ┆ A__discretize_length ┆ B__discretize_length │
+    │ --- ┆ --- ┆ ---                  ┆ ---                  │
+    │ f64 ┆ i64 ┆ str                  ┆ str                  │
+    ╞═════╪═════╪══════════════════════╪══════════════════════╡
+    │ 0.1 ┆ 10  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ 0.2 ┆ 20  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ 0.2 ┆ 30  ┆ (-inf,0.2]           ┆ (20.0,30.0]          │
+    │ 0.4 ┆ 40  ┆ (0.3,inf)            ┆ (30.0,inf)           │
+    └─────┴─────┴──────────────────────┴──────────────────────┘
 
-    >>> discretizer.columns = None
+    >>> discretizer.subset = None
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
-    shape: (4, 2)
-    ┌───────────────┬───────────────┐
-    │ A__dic_length │ B__dic_length │
-    │ ---           │ ---           │
-    │ str           │ str           │
-    ├───────────────┼───────────────┤
-    │ (0.1,0.2]     │ (10,20]       │
-    │ (0.1,0.2]     │ (20,30]       │
-    │ (0.2,0.3]     │ (20,30]       │
-    │ (0.3,0.4]     │ (30,40]       │
-    └───────────────┴───────────────┘
+    shape: (4, 4)
+    ┌─────┬─────┬──────────────────────┬──────────────────────┐
+    │ A   ┆ B   ┆ A__discretize_length ┆ B__discretize_length │
+    │ --- ┆ --- ┆ ---                  ┆ ---                  │
+    │ f64 ┆ i64 ┆ str                  ┆ str                  │
+    ╞═════╪═════╪══════════════════════╪══════════════════════╡
+    │ 0.1 ┆ 10  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ 0.2 ┆ 20  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │
+    │ 0.2 ┆ 30  ┆ (-inf,0.2]           ┆ (20.0,30.0]          │
+    │ 0.4 ┆ 40  ┆ (0.3,inf)            ┆ (30.0,inf)           │
+    └─────┴─────┴──────────────────────┴──────────────────────┘
 
     >>> discretizer.subset=['A']
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (4, 3)
-    ┌─────┬─────┬───────────────┐
-    │ A   │ B   │ A__dic_length │
-    │ --- │ --- │ ---           │
-    │ f64 │ i64 │ str           │
-    ├─────┼─────┼───────────────┤
-    │ 0.1 │ 10  │ (0.1,0.2]     │
-    │ 0.2 │ 20  │ (0.2,0.3]     │
-    │ 0.2 │ 30  │ (0.2,0.3]     │
-    │ 0.4 │ 40  │ (0.3,0.4]     │
-    └─────┴─────┴───────────────┘
+    ┌─────┬─────┬──────────────────────┐
+    │ A   ┆ B   ┆ A__discretize_length │
+    │ --- ┆ --- ┆ ---                  │
+    │ f64 ┆ i64 ┆ str                  │
+    ╞═════╪═════╪══════════════════════╡
+    │ 0.1 ┆ 10  ┆ (-inf,0.2]           │
+    │ 0.2 ┆ 20  ┆ (-inf,0.2]           │
+    │ 0.2 ┆ 30  ┆ (-inf,0.2]           │
+    │ 0.4 ┆ 40  ┆ (0.3,inf)            │
+    └─────┴─────┴──────────────────────┘
     """
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "EqualLengthDiscretizer":

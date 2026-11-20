@@ -37,8 +37,10 @@ def map_substring_replacements(X: pl.DataFrame, old: str, new: str) -> dict:
     ... })
     >>> # Replace spaces with underscores in string values
     >>> mapping = map_substring_replacements(X, old=' ', new='_')
-    >>> print(mapping)
-    {'categories': {'cat A': 'cat_A', 'cat B': 'cat_B', 'dog C': 'dog_C'}}
+    >>> list(mapping)
+    ['categories']
+    >>> sorted(mapping['categories'].items())
+    [('cat A', 'cat_A'), ('cat B', 'cat_B'), ('dog C', 'dog_C')]
 
     Notes
     -----

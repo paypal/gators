@@ -139,3 +139,11 @@ def test_transform_as_numerics(sample_dataframe: pl.DataFrame):
 
 if __name__ == "__main__":
     pytest.main()
+
+
+def test_infinite_edges_are_accepted(sample_dataframe: pl.DataFrame):
+    """-inf/inf edges, as the bins docs allow, give the same bins as the inner edges alone."""
+    inf = float("inf")
+    with_inf = CustomDiscretizer(bins={"feature1": [-inf, 2, 3, inf]}).fit(sample_dataframe)
+    inner = CustomDiscretizer(bins={"feature1": [2, 3]}).fit(sample_dataframe)
+    assert_frame_equal(with_inf.transform(sample_dataframe), inner.transform(sample_dataframe))

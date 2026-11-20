@@ -75,19 +75,20 @@ class ComparisonFeatures(_BaseTransformer):
     ...     operators=['>']
     ... )
     >>> transformer.fit(X)
-    ComparisonFeatures(subset_a=['A'], subset_b=['B'], operators=['>'])
+    ComparisonFeatures(subset_a=['A'], subset_b=['B'], operators=['>'], drop_columns=False)
     >>> result = transformer.transform(X)
     >>> result
     shape: (4, 4)
-    ┌──────┬──────┬──────┬─────────┐
-    │  A   │  B   │  C   │ A_gt_B  │
-    │ i64  │ i64  │ i64  │  bool   │
-    ├──────┼──────┼──────┼─────────┤
-    │  10  │  15  │  5   │  false  │
-    │  20  │  10  │  25  │  true   │
-    │  30  │  30  │  20  │  false  │
-    │  40  │  35  │  50  │  true   │
-    └──────┴──────┴──────┴─────────┘
+    ┌─────┬─────┬─────┬────────┐
+    │ A   ┆ B   ┆ C   ┆ A_gt_B │
+    │ --- ┆ --- ┆ --- ┆ ---    │
+    │ i64 ┆ i64 ┆ i64 ┆ f64    │
+    ╞═════╪═════╪═════╪════════╡
+    │ 10  ┆ 15  ┆ 5   ┆ 0.0    │
+    │ 20  ┆ 10  ┆ 25  ┆ 1.0    │
+    │ 30  ┆ 30  ┆ 20  ┆ 0.0    │
+    │ 40  ┆ 35  ┆ 50  ┆ 1.0    │
+    └─────┴─────┴─────┴────────┘
 
     **Example 2: Multiple comparisons with different operators**
 
@@ -99,15 +100,16 @@ class ComparisonFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result
     shape: (4, 6)
-    ┌──────┬──────┬──────┬─────────┬─────────┬─────────┐
-    │  A   │  B   │  C   │ A_gt_B  │ B_lt_C  │ A_gte_C │
-    │ i64  │ i64  │ i64  │  bool   │  bool   │  bool   │
-    ├──────┼──────┼──────┼─────────┼─────────┼─────────┤
-    │  10  │  15  │  5   │  false  │  false  │  true   │
-    │  20  │  10  │  25  │  true   │  true   │  false  │
-    │  30  │  30  │  20  │  false  │  false  │  true   │
-    │  40  │  35  │  50  │  true   │  true   │  false  │
-    └──────┴──────┴──────┴─────────┴─────────┴─────────┘
+    ┌─────┬─────┬─────┬────────┬────────┬─────────┐
+    │ A   ┆ B   ┆ C   ┆ A_gt_B ┆ B_lt_C ┆ A_gte_C │
+    │ --- ┆ --- ┆ --- ┆ ---    ┆ ---    ┆ ---     │
+    │ i64 ┆ i64 ┆ i64 ┆ f64    ┆ f64    ┆ f64     │
+    ╞═════╪═════╪═════╪════════╪════════╪═════════╡
+    │ 10  ┆ 15  ┆ 5   ┆ 0.0    ┆ 0.0    ┆ 1.0     │
+    │ 20  ┆ 10  ┆ 25  ┆ 1.0    ┆ 1.0    ┆ 0.0     │
+    │ 30  ┆ 30  ┆ 20  ┆ 0.0    ┆ 0.0    ┆ 1.0     │
+    │ 40  ┆ 35  ┆ 50  ┆ 1.0    ┆ 1.0    ┆ 0.0     │
+    └─────┴─────┴─────┴────────┴────────┴─────────┘
 
     **Example 3: Null checks (unary operators)**
 
@@ -124,13 +126,14 @@ class ComparisonFeatures(_BaseTransformer):
     >>> result
     shape: (4, 4)
     ┌──────┬──────┬────────────┬────────────────┐
-    │  A   │  B   │ A__is_null │ B__is_not_null │
-    │ i64  │ i64  │  bool      │  bool          │
-    ├──────┼──────┼────────────┼────────────────┤
-    │  10  │  15  │  false     │  true          │
-    │ null │  10  │  true      │  true          │
-    │  30  │ null │  false     │  false         │
-    │ null │  35  │  true      │  true          │
+    │ A    ┆ B    ┆ A__is_null ┆ B__is_not_null │
+    │ ---  ┆ ---  ┆ ---        ┆ ---            │
+    │ i64  ┆ i64  ┆ f64        ┆ f64            │
+    ╞══════╪══════╪════════════╪════════════════╡
+    │ 10   ┆ 15   ┆ 0.0        ┆ 1.0            │
+    │ null ┆ 10   ┆ 1.0        ┆ 1.0            │
+    │ 30   ┆ null ┆ 0.0        ┆ 0.0            │
+    │ null ┆ 35   ┆ 1.0        ┆ 1.0            │
     └──────┴──────┴────────────┴────────────────┘
 
     **Example 4: With drop_columns=True**
@@ -144,15 +147,16 @@ class ComparisonFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result
     shape: (4, 2)
-    ┌──────┬─────────┐
-    │  C   │ A_gt_B  │
-    │ i64  │  bool   │
-    ├──────┼─────────┤
-    │  5   │  false  │
-    │  25  │  true   │
-    │  20  │  false  │
-    │  50  │  true   │
-    └──────┴─────────┘
+    ┌─────┬────────┐
+    │ C   ┆ A_gt_B │
+    │ --- ┆ ---    │
+    │ i64 ┆ f64    │
+    ╞═════╪════════╡
+    │ 5   ┆ 0.0    │
+    │ 25  ┆ 1.0    │
+    │ 20  ┆ 0.0    │
+    │ 50  ┆ 1.0    │
+    └─────┴────────┘
     """
 
     subset_a: list[str]

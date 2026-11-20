@@ -53,7 +53,7 @@ class InformationValueSelector(_BaseSelector):
     ... })
     >>> y = pl.Series("target", [1, 0, 1, 0, 1, 0])
     >>> selector = InformationValueSelector(threshold=0.02)
-    >>> selector.fit(X, y)
+    >>> _ = selector.fit(X, y)
     >>> X_transformed = selector.transform(X)
 
     With a discretizer to score numeric columns:
@@ -63,7 +63,7 @@ class InformationValueSelector(_BaseSelector):
     ...     threshold=0.02,
     ...     discretizer=EqualSizeDiscretizer(num_bins=7),
     ... )
-    >>> selector.fit(X, y)
+    >>> _ = selector.fit(X, y)
     >>> X_transformed = selector.transform(X)  # numeric columns remain numeric
     """
 

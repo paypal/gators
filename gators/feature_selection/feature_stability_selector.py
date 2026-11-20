@@ -58,7 +58,7 @@ class FeatureStabilitySelector(_BaseSelector):
     >>> estimator = RandomForestClassifier(n_estimators=10, random_state=0)
     >>> skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
     >>> selector = FeatureStabilitySelector(estimator=estimator, skf=skf, threshold=0.5)
-    >>> selector.fit(X, y)
+    >>> _ = selector.fit(X, y)
     >>> X_transformed = selector.transform(X)
     """
 

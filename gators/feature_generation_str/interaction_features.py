@@ -32,57 +32,57 @@ class InteractionFeatures(_BaseTransformer):
 
     >>> # Interaction with default parameters (degree=2)
     >>> interaction_features = InteractionFeatures()
-    >>> interaction_features.fit(X)
+    >>> _ = interaction_features.fit(X)
     >>> transformed_X =interaction_features.transform(X)
     >>> print(transformed_X)
-    shape: (5, 4)
-    ┌─────┬─────┬──────┬─────────────┐
-    │ A   │ B   │ C    │ A__B        │
-    │ --- │ --- │ ---  │ ---         │
-    │ str │ str │ str  │ str         │
-    ├─────┼─────┼──────┼─────────────┤
-    │ cat │ x   │ red  │ cat_x       │
-    │ dog │ x   │ blue │ dog_x       │
-    │ cat │ y   │ green│ cat_y       │
-    │ dog │ y   │ blue │ dog_y       │
-    │ cat │ x   │ red  │ cat_x       │
-    └─────┴─────┴──────┴─────────────┘
+    shape: (5, 6)
+    ┌─────┬─────┬───────┬───────┬───────────┬─────────┐
+    │ A   ┆ B   ┆ C     ┆ A__B  ┆ A__C      ┆ B__C    │
+    │ --- ┆ --- ┆ ---   ┆ ---   ┆ ---       ┆ ---     │
+    │ str ┆ str ┆ str   ┆ str   ┆ str       ┆ str     │
+    ╞═════╪═════╪═══════╪═══════╪═══════════╪═════════╡
+    │ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   │
+    │ dog ┆ x   ┆ blue  ┆ dog_x ┆ dog_blue  ┆ x_blue  │
+    │ cat ┆ y   ┆ green ┆ cat_y ┆ cat_green ┆ y_green │
+    │ dog ┆ y   ┆ blue  ┆ dog_y ┆ dog_blue  ┆ y_blue  │
+    │ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   │
+    └─────┴─────┴───────┴───────┴───────────┴─────────┘
 
     >>> # Interaction with degree=3
     >>> interaction_features = InteractionFeatures(degree=3)
-    >>> interaction_features.fit(X)
+    >>> _ = interaction_features.fit(X)
     >>> transformed_X =interaction_features.transform(X)
     >>> print(transformed_X)
-    shape: (5, 8)
-    ┌─────┬─────┬──────┬─────────────┬──────────────┬───────────────┬───────────────┐
-    │ A   │ B   │ C    │ A__B        │ A__C         │ B__C          │ A__B__C       │
-    │ --- │ --- │ ---  │ ---         │ ---          │ ---           │ ---           │
-    │ str │ str │ str  │ str         │ str          │ str           │ str           │
-    ├─────┼─────┼──────┼─────────────┼──────────────┼───────────────┼───────────────┤
-    │ cat │ x   │ red  │ cat_x       │ cat_red      │ x_red         │ cat_x_red     │
-    │ dog │ x   │ blue │ dog_x       │ dog_blue     │ x_blue        │ dog_x_blue    │
-    │ cat │ y   │ green│ cat_y       │ cat_green    │ y_green       │ cat_y_green   │
-    │ dog │ y   │ blue │ dog_y       │ dog_blue     │ y_blue        │ dog_y_blue    │
-    │ cat │ x   │ red  │ cat_x       │ cat_red      │ x_red         │ cat_x_red     │
-    └─────┴─────┴──────┴─────────────┴──────────────┴───────────────┴───────────────┘
+    shape: (5, 7)
+    ┌─────┬─────┬───────┬───────┬───────────┬─────────┬─────────────┐
+    │ A   ┆ B   ┆ C     ┆ A__B  ┆ A__C      ┆ B__C    ┆ A__B__C     │
+    │ --- ┆ --- ┆ ---   ┆ ---   ┆ ---       ┆ ---     ┆ ---         │
+    │ str ┆ str ┆ str   ┆ str   ┆ str       ┆ str     ┆ str         │
+    ╞═════╪═════╪═══════╪═══════╪═══════════╪═════════╪═════════════╡
+    │ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   ┆ cat_x_red   │
+    │ dog ┆ x   ┆ blue  ┆ dog_x ┆ dog_blue  ┆ x_blue  ┆ dog_x_blue  │
+    │ cat ┆ y   ┆ green ┆ cat_y ┆ cat_green ┆ y_green ┆ cat_y_green │
+    │ dog ┆ y   ┆ blue  ┆ dog_y ┆ dog_blue  ┆ y_blue  ┆ dog_y_blue  │
+    │ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   ┆ cat_x_red   │
+    └─────┴─────┴───────┴───────┴───────────┴─────────┴─────────────┘
 
     >>> # Interaction with columns=None
     >>> interaction_features = InteractionFeatures(subset=['A', 'B'])
-    >>> interaction_features.fit(X)
+    >>> _ = interaction_features.fit(X)
     >>> transformed_X =interaction_features.transform(X)
     >>> print(transformed_X)
     shape: (5, 4)
-    ┌─────┬─────┬──────┬─────────────┐
-    │ A   │ B   │ C    │ A__B        │
-    │ --- │ --- │ ---  │ ---         │
-    │ str │ str │ str  │ str         │
-    ├─────┼─────┼──────┼─────────────┤
-    │ cat │ x   │ red  │ cat_x       │
-    │ dog │ x   │ blue │ dog_x       │
-    │ cat │ y   │ green│ cat_y       │
-    │ dog │ y   │ blue │ dog_y       │
-    │ cat │ x   │ red  │ cat_x       │
-    └─────┴─────┴──────┴─────────────┘
+    ┌─────┬─────┬───────┬───────┐
+    │ A   ┆ B   ┆ C     ┆ A__B  │
+    │ --- ┆ --- ┆ ---   ┆ ---   │
+    │ str ┆ str ┆ str   ┆ str   │
+    ╞═════╪═════╪═══════╪═══════╡
+    │ cat ┆ x   ┆ red   ┆ cat_x │
+    │ dog ┆ x   ┆ blue  ┆ dog_x │
+    │ cat ┆ y   ┆ green ┆ cat_y │
+    │ dog ┆ y   ┆ blue  ┆ dog_y │
+    │ cat ┆ x   ┆ red   ┆ cat_x │
+    └─────┴─────┴───────┴───────┘
 
     """
 

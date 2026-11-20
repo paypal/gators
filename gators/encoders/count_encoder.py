@@ -72,19 +72,19 @@ class CountEncoder(_BaseEncoder):
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
     shape: (7, 3)
-    ┌───────┬────────┬────────────────────────┐
-    │ value ┆ other  ┆ category__encode_count │
-    │ ---   ┆ ---    ┆ ---                    │
-    │ i64   ┆ str    ┆ f64                    │
-    ╞═══════╪════════╪════════════════════════╡
-    │ 1     ┆ foo    ┆ 3.0                    │
-    │ 2     ┆ bar    ┆ 2.0                    │
-    │ 3     ┆ baz    ┆ 3.0                    │
-    │ 4     ┆ qux    ┆ 2.0                    │
-    │ 5     ┆ quux   ┆ 2.0                    │
-    │ 6     ┆ corge  ┆ 3.0                    │
-    │ 7     ┆ grault ┆ 2.0                    │
-    └───────┴────────┴────────────────────────┘
+    ┌───────┬────────┬─────────────────────┐
+    │ value ┆ other  ┆ category__count_enc │
+    │ ---   ┆ ---    ┆ ---                 │
+    │ i64   ┆ str    ┆ f64                 │
+    ╞═══════╪════════╪═════════════════════╡
+    │ 1     ┆ foo    ┆ 3.0                 │
+    │ 2     ┆ bar    ┆ 2.0                 │
+    │ 3     ┆ baz    ┆ 3.0                 │
+    │ 4     ┆ qux    ┆ 2.0                 │
+    │ 5     ┆ quux   ┆ 2.0                 │
+    │ 6     ┆ corge  ┆ 3.0                 │
+    │ 7     ┆ grault ┆ 2.0                 │
+    └───────┴────────┴─────────────────────┘
 
     Example with `drop_columns=False` and `columns=None`:
 
@@ -100,20 +100,19 @@ class CountEncoder(_BaseEncoder):
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
     shape: (7, 5)
-    ┌──────────┬───────┬────────┬────────────────────────┬─────────────────────┐
-    │ category ┆ value ┆ other  ┆ category__encode_count ┆ other__encode_count │
-    │ ---      ┆ ---   ┆ ---    ┆ ---                    ┆ ---                 │
-    │ str      ┆ i64   ┆ str    ┆ f64                    ┆ f64                 │
-    ╞══════════╪═══════╪════════╪════════════════════════╪═════════════════════╡
-    │ A        ┆ 1     ┆ foo    ┆ 3.0                    ┆ 1.0                 │
-    │ B        ┆ 2     ┆ bar    ┆ 2.0                    ┆ 1.0                 │
-    │ A        ┆ 3     ┆ baz    ┆ 3.0                    ┆ 1.0                 │
-    │ C        ┆ 4     ┆ qux    ┆ 2.0                    ┆ 1.0                 │
-    │ C        ┆ 5     ┆ quux   ┆ 2.0                    ┆ 1.0                 │
-    │ A        ┆ 6     ┆ corge  ┆ 3.0                    ┆ 1.0                 │
-    │ B        ┆ 7     ┆ grault ┆ 2.0                    ┆ 1.0                 │
-    └──────────┴───────┴────────┴────────────────────────┴─────────────────────┘
-    Frequency encoding:
+    ┌──────────┬───────┬────────┬─────────────────────┬──────────────────┐
+    │ category ┆ value ┆ other  ┆ category__count_enc ┆ other__count_enc │
+    │ ---      ┆ ---   ┆ ---    ┆ ---                 ┆ ---              │
+    │ str      ┆ i64   ┆ str    ┆ f64                 ┆ f64              │
+    ╞══════════╪═══════╪════════╪═════════════════════╪══════════════════╡
+    │ A        ┆ 1     ┆ foo    ┆ 3.0                 ┆ 1.0              │
+    │ B        ┆ 2     ┆ bar    ┆ 2.0                 ┆ 1.0              │
+    │ A        ┆ 3     ┆ baz    ┆ 3.0                 ┆ 1.0              │
+    │ C        ┆ 4     ┆ qux    ┆ 2.0                 ┆ 1.0              │
+    │ C        ┆ 5     ┆ quux   ┆ 2.0                 ┆ 1.0              │
+    │ A        ┆ 6     ┆ corge  ┆ 3.0                 ┆ 1.0              │
+    │ B        ┆ 7     ┆ grault ┆ 2.0                 ┆ 1.0              │
+    └──────────┴───────┴────────┴─────────────────────┴──────────────────┘
 
     >>> X = pl.DataFrame({"A": ["a", "a", "b", "a"]})
     >>> CountEncoder(normalize=True).fit_transform(X)["A"].to_list()

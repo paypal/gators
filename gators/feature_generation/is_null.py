@@ -21,7 +21,7 @@ class IsNull(_BaseTransformer):
 
     Examples
     --------
-    >>> from is_null import IsNull
+    >>> from gators.feature_generation import IsNull
     >>> import polars as pl
 
     >>> X ={'A': [1, None, 3, 4],
@@ -35,15 +35,16 @@ class IsNull(_BaseTransformer):
     >>> result = transformer.transform(X)
     >>> result
     shape: (4, 5)
-    ┌──────┬──────┬─────┬──────────────┬──────────────┐
-    │  A   │  B   │  C  │ A__is_null   │ B__is_null   │
-    │ i64  │ i64  │ i64 │ bool         │ bool         │
-    ├──────┼──────┼─────┼──────────────┼──────────────┤
-    │  1   │  4   │  1  │ false        │ false        │
-    │ null │  3   │  2  │ true         │ false        │
-    │  3   │ null │  1  │ false        │ true         │
-    │  4   │  1   │  2  │ false        │ false        │
-    └──────┴──────┴─────┴──────────────┴──────────────┘
+    ┌──────┬──────┬─────┬────────────┬────────────┐
+    │ A    ┆ B    ┆ C   ┆ A__is_null ┆ B__is_null │
+    │ ---  ┆ ---  ┆ --- ┆ ---        ┆ ---        │
+    │ i64  ┆ i64  ┆ i64 ┆ bool       ┆ bool       │
+    ╞══════╪══════╪═════╪════════════╪════════════╡
+    │ 1    ┆ 4    ┆ 1   ┆ false      ┆ false      │
+    │ null ┆ 3    ┆ 2   ┆ true       ┆ false      │
+    │ 3    ┆ null ┆ 1   ┆ false      ┆ true       │
+    │ 4    ┆ 1    ┆ 2   ┆ false      ┆ false      │
+    └──────┴──────┴─────┴────────────┴────────────┘
     """
 
     subset: ColumnSelection | None = None
