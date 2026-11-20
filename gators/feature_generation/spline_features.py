@@ -9,7 +9,7 @@ import numpy as np
 import polars as pl
 from pydantic import Field, NonNegativeInt, PrivateAttr, field_validator
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _first_row
 
 
 def _extended_knots(base: np.ndarray, degree: int, periodic: bool) -> np.ndarray:
@@ -320,12 +320,13 @@ class SplineFeatures(_BaseTransformer):
             If ``extrapolation='error'`` and a value lies outside the knots.
         """
         if self.extrapolation == "error" and self._subset:
-            outside = X.select(
+            outside = _first_row(
+                X,
                 [
                     ((pl.col(c) < self._knots[c][0]) | (pl.col(c) > self._knots[c][-1])).any()
                     for c in self._subset
-                ]
-            ).row(0)
+                ],
+            )
             bad = [c for c, flag in zip(self._subset, outside, strict=True) if flag]
             if bad:
                 raise ValueError(

@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 import polars as pl
 from pydantic import Field, PositiveInt, PrivateAttr, field_validator
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 
 _MODE_SUFFIX = {"tfidf": "tfidf", "tf": "tf", "count": "count", "binary": "binary"}
 
@@ -292,6 +292,6 @@ class TfidfFeatures(_BaseTransformer):
             result = result.drop(list(temp_col_names.values()))
 
         if self.drop_columns:
-            result = result.drop([c for c in self._subset if c in result.columns])
+            result = result.drop([c for c in self._subset if c in _schema(result)])
 
         return result

@@ -164,7 +164,7 @@ def test_transform_before_fit_raises(X):
 
 
 def test_lazyframe_input(X):
-    out = FunctionTransformer(func="abs", subset=["b"]).fit_transform(X.lazy())
+    out = FunctionTransformer(func="abs", subset=["b"]).fit_transform(X.lazy()).collect()
     assert out["b"].to_list() == [2.0, 0.0, 3.0, 5.0]
 
 

@@ -16,8 +16,13 @@ from ..transformer._base_transformer import _BaseTransformer
 from ..transformer._base_transformer import _source_columns as _transformer_source_columns
 
 
-def _step_stats(X: pl.DataFrame) -> str:
-    """Return a compact stats string for a DataFrame (used by verbose mode)."""
+def _step_stats(X: pl.DataFrame | pl.LazyFrame) -> str:
+    """Return a compact stats string for a frame (used by verbose mode).
+
+    A LazyFrame is not collected: only its column count is reported.
+    """
+    if isinstance(X, pl.LazyFrame):
+        return f"lazy  cols={len(X.collect_schema())}"
     n_nulls = sum(X.null_count().row(0))
     return f"rows={len(X)}  cols={len(X.columns)}  nulls={n_nulls}"
 
@@ -201,8 +206,9 @@ class Pipeline(_BaseTransformer):
 
         Parameters
         ----------
-        X : pl.DataFrame
-            Input DataFrame to fit.
+        X : pl.DataFrame or pl.LazyFrame
+            Input DataFrame to fit. A LazyFrame is collected once, because fitting
+            needs the data.
         y : pl.Series, default=None
             Target series for supervised transformers (e.g., WOEEncoder).
 
@@ -234,18 +240,35 @@ class Pipeline(_BaseTransformer):
 
         return self
 
-    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
+    def transform(self, X: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         """Transform data by applying all transformers in sequence.
 
         Parameters
         ----------
-        X : pl.DataFrame
-            Input DataFrame to transform.
+        X : pl.DataFrame or pl.LazyFrame
+            Input frame to transform. A LazyFrame is passed lazily through every step,
+            so the whole pipeline becomes one Polars query that runs on ``collect()``.
+            Steps that need the data in memory (``KNNImputer``, ``IterativeImputer``)
+            collect it at their position in the pipeline.
 
         Returns
         -------
-        pl.DataFrame
-            Transformed DataFrame.
+        pl.DataFrame or pl.LazyFrame
+            Transformed frame, of the same type as ``X``.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.pipeline import Pipeline
+        >>> from gators.imputers import NumericImputer
+        >>> from gators.scalers import MinmaxScaler
+        >>> X = pl.DataFrame({"a": [0.0, None, 4.0]})
+        >>> pipe = Pipeline(
+        ...     steps=[("impute", NumericImputer(strategy="mean")), ("scale", MinmaxScaler())]
+        ... ).fit(X)
+        >>> out = pipe.transform(X.lazy())
+        >>> type(out).__name__, out.collect()["a"].to_list()
+        ('LazyFrame', [0.0, 0.5, 1.0])
         """
         X_transformed = X
 
@@ -268,7 +291,7 @@ class Pipeline(_BaseTransformer):
 
     def transform_x_y(
         self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
-    ) -> tuple[pl.DataFrame, Any]:
+    ) -> tuple[pl.DataFrame | pl.LazyFrame, Any]:
         """Transform ``X`` through every step and return it with ``y`` realigned.
 
         Row-removing steps drop the same rows from ``y``; the other steps leave it
@@ -277,13 +300,15 @@ class Pipeline(_BaseTransformer):
         Parameters
         ----------
         X : pl.DataFrame or pl.LazyFrame
-            Input DataFrame. A LazyFrame is collected.
+            Input DataFrame. A LazyFrame stays lazy through the steps that keep every
+            row; a row-removing step collects it when ``y`` is given, because ``y`` is
+            aligned by row position.
         y : pl.Series, array-like or None, default=None
             Target aligned with the rows of ``X``.
 
         Returns
         -------
-        tuple[pl.DataFrame, Any]
+        tuple[pl.DataFrame or pl.LazyFrame, Any]
             The transformed frame and the target for its rows.
 
         Raises
@@ -306,8 +331,6 @@ class Pipeline(_BaseTransformer):
         ([1, 2], [0, 1])
         """
         self.check_is_fitted()
-        if isinstance(X, pl.LazyFrame):
-            X = X.collect()
         X_transformed = X
         for step_idx, (name, transformer) in enumerate(self.steps):
             if self.verbose:
@@ -371,7 +394,9 @@ class Pipeline(_BaseTransformer):
                 ) from exc
         return X
 
-    def fit_transform(self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None) -> pl.DataFrame:
+    def fit_transform(
+        self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None
+    ) -> pl.DataFrame | pl.LazyFrame:
         """Fit all transformers and transform the data.
 
         Fits and transforms each transformer sequentially. This is more
@@ -381,15 +406,16 @@ class Pipeline(_BaseTransformer):
         ----------
         X : pl.DataFrame or pl.LazyFrame
             Input DataFrame to fit and transform. A LazyFrame is collected once
-            before fitting.
+            before fitting, and the result is returned as a LazyFrame.
         y : pl.Series, default=None
             Target series for supervised transformers.
 
         Returns
         -------
-        pl.DataFrame
-            Transformed DataFrame. Steps after a row-removing step are fitted on the
-            realigned ``y``; call ``transform_x_y(X, y)`` to get that target as well.
+        pl.DataFrame or pl.LazyFrame
+            Transformed frame, of the same type as ``X``. Steps after a row-removing
+            step are fitted on the realigned ``y``; call ``transform_x_y(X, y)`` to get
+            that target as well.
         """
         return self._fit_transform_x_y(X, y)[0]
 

@@ -6,7 +6,7 @@ from typing import Any, Literal
 import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _first_row, _schema
 
 HandleUnknown = Literal["value", "error", "null"]
 HandleMissing = Literal["category", "value", "error", "null"]
@@ -52,8 +52,8 @@ def _validate_categories(
     ----------
     name : str
         Encoder name used in the error message.
-    X : pl.DataFrame
-        Data to check.
+    X : pl.DataFrame or pl.LazyFrame
+        Data to check. A LazyFrame runs only the check query.
     known : dict[str, Collection]
         Encoded categories per column. ``None`` in a collection means a null is a
         known category.
@@ -72,10 +72,11 @@ def _validate_categories(
         return
     exprs: list[pl.Expr] = []
     labels: list[tuple[str, str]] = []
+    schema = _schema(X)
     for col, cats in known.items():
-        if col not in X.columns:
+        if col not in schema:
             continue
-        dtype = X.schema[col]
+        dtype = schema[col]
         expr = pl.col(col)
         if dtype.base_type() in (pl.Categorical, pl.Enum):
             expr = expr.cast(pl.String)
@@ -91,7 +92,7 @@ def _validate_categories(
             labels.append(("unknown", col))
     if not exprs:
         return
-    flags = X.select(exprs).row(0)
+    flags = _first_row(X, exprs)
     found = [(kind, col) for (kind, col), flag in zip(labels, flags, strict=True) if flag]
     missing = [col for kind, col in found if kind == "missing"]
     unknown = [col for kind, col in found if kind == "unknown"]

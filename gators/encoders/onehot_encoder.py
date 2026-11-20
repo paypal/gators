@@ -5,7 +5,7 @@ from typing import Any, Literal
 import polars as pl
 from pydantic import PositiveFloat, PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 from ._base_encoder import (
     OUTPUT_DTYPES,
     HandleMissing,
@@ -303,14 +303,18 @@ class OneHotEncoder(_BaseTransformer):
             self.handle_missing,
         )
 
-        # Use native Polars to_dummies - single efficient call
         cols_to_encode = list(self._column_categories.keys())
         # Only Categorical/Enum columns need an explicit cast to String before to_dummies;
         # casting an already-String column is a no-op that still costs a full pass, so it's
         # skipped for the common case (subset columns are already strings).
+        schema = _schema(X)
         needs_string_cast = {
-            col for col in cols_to_encode if X[col].dtype.base_type() in (pl.Categorical, pl.Enum)
+            col for col in cols_to_encode if schema[col].base_type() in (pl.Categorical, pl.Enum)
         }
+        if isinstance(X, pl.LazyFrame):
+            return self._transform_lazy(X, needs_string_cast)
+
+        # Use native Polars to_dummies - single efficient call
         X_str = X.select(
             [
                 pl.col(c).cast(pl.String) if c in needs_string_cast else pl.col(c)
@@ -364,12 +368,48 @@ class OneHotEncoder(_BaseTransformer):
 
         return X
 
-    def _override_exprs(self, columns: list[str]) -> list[pl.Expr]:
+    def _transform_lazy(self, X: pl.LazyFrame, needs_string_cast: set[str]) -> pl.LazyFrame:
+        """Return ``transform`` on a LazyFrame, with one expression per indicator column.
+
+        ``to_dummies`` needs the data, so the indicators are built from the categories
+        learned in ``fit`` instead: a row is 1 where the column equals the category. Rows
+        with an unknown category are all zeros, as with ``to_dummies``, before the
+        ``handle_unknown`` and ``handle_missing`` overrides.
+        """
+        missing_as_category = self.handle_missing == "category"
+        dtype = OUTPUT_DTYPES[self.dtype]
+        sources: dict[str, pl.Expr] = {}
+        indicators: dict[str, pl.Expr] = {}
+        for col in self._column_categories:
+            src = pl.col(col).cast(pl.String) if col in needs_string_cast else pl.col(col)
+            sources[col] = src
+            if missing_as_category:
+                src = src.fill_null(_MISSING)
+            for cat, name in zip(
+                self._indicator_categories(col), self._column_mapping[col], strict=True
+            ):
+                indicators[name] = (src == cat).fill_null(False).cast(dtype)
+        exprs = self._override_exprs(
+            list(self._column_categories), indicators=indicators, sources=sources
+        ) or [expr.alias(name) for name, expr in indicators.items()]
+        X = X.with_columns(exprs)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
+        return X
+
+    def _override_exprs(
+        self,
+        columns: list[str],
+        indicators: dict[str, pl.Expr] | None = None,
+        sources: dict[str, pl.Expr] | None = None,
+    ) -> list[pl.Expr]:
         """Return indicator expressions for unknown and missing rows, or [] if none differ.
 
         Each expression reads the source column (as String) and its indicator column.
         Without overrides, ``to_dummies`` already encodes unknown categories as all
-        zeros, which is the default ``handle_unknown="value"`` encoding.
+        zeros, which is the default ``handle_unknown="value"`` encoding. ``indicators``
+        and ``sources`` replace the indicator and source columns by expressions (the
+        lazy path, which has no dummy columns to read).
         """
         unknown_fill = self._unknown_fill()
         override_unknown = unknown_fill != 0.0
@@ -381,7 +421,7 @@ class OneHotEncoder(_BaseTransformer):
         exprs: list[pl.Expr] = []
         for col in columns:
             cats = self._column_categories[col]
-            src = pl.col(col)
+            src = sources[col] if sources is not None else pl.col(col)
             known = [c for c in cats if not (missing_as_category and c == _MISSING)]
             is_unknown = src.is_not_null() & ~src.is_in(known)
             if missing_as_category and _MISSING not in cats:
@@ -396,7 +436,8 @@ class OneHotEncoder(_BaseTransformer):
                 chain: Any = pl.when(first_cond).then(pl.lit(first_value).cast(dtype))
                 for cond, value in rest:
                     chain = chain.when(cond).then(pl.lit(value).cast(dtype))
-                exprs.append(chain.otherwise(pl.col(name)).alias(name))
+                base = indicators[name] if indicators is not None else pl.col(name)
+                exprs.append(chain.otherwise(base).alias(name))
         return exprs
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:

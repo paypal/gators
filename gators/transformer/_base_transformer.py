@@ -3,7 +3,7 @@ import functools
 import pickle
 import warnings
 from pathlib import Path
-from typing import Annotated, Any, TypeAlias, cast
+from typing import Annotated, Any, ClassVar, TypeAlias, cast
 
 import polars as pl
 import polars.selectors as cs
@@ -34,6 +34,34 @@ A selector picks columns by dtype or by name pattern (``cs.float()``,
 It is expanded against the columns of the frame passed to ``fit``; the expanded names are
 available after fitting as ``subset_``.
 """
+
+
+def _schema(X: Any) -> Any:
+    """Return the schema of an eager or lazy frame without collecting it."""
+    return X.collect_schema() if isinstance(X, pl.LazyFrame) else X.schema
+
+
+def _first_row(X: pl.DataFrame | pl.LazyFrame, exprs: list[pl.Expr]) -> tuple[Any, ...]:
+    """Evaluate aggregate expressions on ``X`` and return the single result row.
+
+    A LazyFrame runs only this small query (Polars reads just the columns the expressions
+    use), so a ``transform`` can make a data-dependent check, such as rejecting unseen
+    categories, and still return a lazy result.
+    """
+    out = X.select(exprs)
+    if isinstance(out, pl.LazyFrame):
+        out = out.collect()
+    return out.row(0)
+
+
+def _like(X: pl.DataFrame | pl.LazyFrame, other: pl.DataFrame) -> pl.DataFrame | pl.LazyFrame:
+    """Return ``other`` as a LazyFrame when ``X`` is lazy, so the two can be joined."""
+    return other.lazy() if isinstance(X, pl.LazyFrame) else other
+
+
+def _keep_all_rows() -> pl.Expr:
+    """Return a Boolean expression that is True on every row (a no-op row filter)."""
+    return pl.repeat(True, pl.len(), dtype=pl.Boolean)
 
 
 def _dtypes_match(expected: Any, actual: Any) -> bool:
@@ -85,9 +113,22 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
 
     This class provides common functionality for all transformers.
 
+    Lazy execution: ``transform`` accepts a ``pl.LazyFrame`` and returns a
+    ``pl.LazyFrame``, so a fitted transformer or ``Pipeline`` adds its steps to the
+    query plan and Polars optimises and runs them on ``collect()`` (or
+    ``collect(engine="streaming")``, ``sink_parquet``). ``fit`` needs the data, so it
+    collects a LazyFrame once. ``fit_transform`` collects too and returns its result as
+    a LazyFrame.
+
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
+
+    # Whether ``transform`` builds its output from Polars expressions alone, so it can run
+    # on a LazyFrame. Transformers whose ``transform`` needs the data in memory (numpy
+    # based ones such as ``KNNImputer``) set it to False: a LazyFrame is then collected,
+    # transformed and returned as a LazyFrame again.
+    _lazy_transform: ClassVar[bool] = True
 
     _is_fitted: bool = PrivateAttr(default=False)
     _input_columns: list[str] = PrivateAttr(default_factory=list)
@@ -144,8 +185,9 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
             def wrapped_transform(self: Any, *args: Any, **kw: Any) -> Any:
                 self.check_is_fitted()
                 X = args[0] if args else kw.get("X")
-                if isinstance(X, pl.LazyFrame):
-                    X = X.collect()
+                lazy = isinstance(X, pl.LazyFrame)
+                if lazy and not type(self)._lazy_transform:
+                    X = cast(pl.LazyFrame, X).collect()
                     if args:
                         args = (X, *args[1:])
                     else:
@@ -154,9 +196,30 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                 # schema recorded by a previous fit, so it is not validated.
                 if not self._in_fit:
                     self._validate_schema(X)
-                return original_transform(self, *args, **kw)
+                result = original_transform(self, *args, **kw)
+                if lazy and isinstance(result, pl.DataFrame):
+                    result = result.lazy()
+                return result
 
             cls.transform = wrapped_transform
+
+        if "fit_transform" in cls.__dict__:
+            original_fit_transform = cls.__dict__["fit_transform"]
+
+            @functools.wraps(original_fit_transform)
+            def wrapped_fit_transform(self: Any, *args: Any, **kw: Any) -> Any:
+                X = args[0] if args else kw.get("X")
+                if not isinstance(X, pl.LazyFrame):
+                    return original_fit_transform(self, *args, **kw)
+                X = X.collect()
+                if args:
+                    args = (X, *args[1:])
+                else:
+                    kw = {**kw, "X": X}
+                result = original_fit_transform(self, *args, **kw)
+                return result.lazy() if isinstance(result, pl.DataFrame) else result
+
+            cls.fit_transform = wrapped_fit_transform  # type: ignore[method-assign]
 
         if "inverse_transform" in cls.__dict__:
             original_inv = cls.__dict__["inverse_transform"]
@@ -223,6 +286,8 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
     def _validate_schema(self, X: Any) -> None:
         """Check that ``X`` has the columns ``transform`` reads, with their fitted dtype.
 
+        A LazyFrame is checked against its resolved schema; no data is read.
+
         The checked columns are those returned by ``_required_columns``. Extra columns
         and a different column order are accepted: extra columns pass through untouched
         and columns are looked up by name. A column that was all-null (``pl.Null``) on
@@ -233,12 +298,12 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         SchemaError
             If a fitted column is missing from ``X`` or arrives with another dtype.
         """
-        if not self._input_dtypes or not isinstance(X, pl.DataFrame):
+        if not self._input_dtypes or not isinstance(X, (pl.DataFrame, pl.LazyFrame)):
             return
         required = self._required_columns()
         if required is None:
             required = self._input_columns
-        schema = X.schema
+        schema = _schema(X)
         missing = [c for c in dict.fromkeys(required) if c not in schema]
         if missing:
             raise SchemaError(
@@ -258,7 +323,9 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                 f"{', '.join(mismatched)}. Use `align_schema(X)` to cast them back."
             )
 
-    def align_schema(self, X: pl.DataFrame | pl.LazyFrame, *, fill_missing: bool = False) -> pl.DataFrame:
+    def align_schema(
+        self, X: pl.DataFrame | pl.LazyFrame, *, fill_missing: bool = False
+    ) -> pl.DataFrame | pl.LazyFrame:
         """Return ``X`` aligned to the schema seen by ``fit``.
 
         Keeps the fitted columns in their fitted order, drops any other column, and
@@ -268,15 +335,17 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         Parameters
         ----------
         X : pl.DataFrame or pl.LazyFrame
-            Frame to align. A LazyFrame is collected.
+            Frame to align. A LazyFrame stays lazy: the columns are checked against its
+            schema, and a failed cast raises when the result is collected.
         fill_missing : bool, default=False
             If True, add each missing fitted column as an all-null column of its fitted
             dtype. If False, a missing column raises ``SchemaError``.
 
         Returns
         -------
-        pl.DataFrame
-            Frame with exactly the fitted columns, order and dtypes.
+        pl.DataFrame or pl.LazyFrame
+            Frame with exactly the fitted columns, order and dtypes, of the same type
+            as ``X``.
 
         Raises
         ------
@@ -296,9 +365,7 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         ['a', 'b']
         """
         self.check_is_fitted()
-        if isinstance(X, pl.LazyFrame):
-            X = X.collect()
-        schema = X.schema
+        schema = _schema(X)
         missing = [c for c in self._input_columns if c not in schema]
         if missing and not fill_missing:
             raise SchemaError(
@@ -314,6 +381,8 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                 exprs.append(pl.col(c))
             else:
                 exprs.append(pl.col(c).cast(dtype, strict=True))
+        if isinstance(X, pl.LazyFrame):
+            return X.select(exprs)
         try:
             return X.select(exprs)
         except (pl.exceptions.InvalidOperationError, pl.exceptions.ComputeError) as exc:
@@ -545,28 +614,29 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
 
     def fit_transform(
         self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None
-    ) -> pl.DataFrame:
+    ) -> pl.DataFrame | pl.LazyFrame:
         """Fit to data, then transform it.
 
         Parameters
         ----------
         X : pl.DataFrame or pl.LazyFrame
-            Input DataFrame. A LazyFrame is collected once before fitting.
+            Input DataFrame. A LazyFrame is collected once, because ``fit`` needs the
+            data; the result is then returned as a LazyFrame.
         y : pl.Series or None, default=None
             Target series for supervised transformers.
 
         Returns
         -------
-        pl.DataFrame
-            Transformed DataFrame.
+        pl.DataFrame or pl.LazyFrame
+            Transformed frame, of the same type as ``X``.
         """
         if isinstance(X, pl.LazyFrame):
-            X = X.collect()
+            return cast(pl.DataFrame, self.fit_transform(X.collect(), y)).lazy()
         return cast(pl.DataFrame, self.fit(X, y).transform(X))
 
     def transform_x_y(
         self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
-    ) -> tuple[pl.DataFrame, Any]:
+    ) -> tuple[pl.DataFrame | pl.LazyFrame, Any]:
         """Transform ``X`` and return it with ``y`` realigned to the kept rows.
 
         This is the library's ``y``-aware convention. Transformers that keep every row
@@ -578,13 +648,14 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         Parameters
         ----------
         X : pl.DataFrame or pl.LazyFrame
-            Input DataFrame. A LazyFrame is collected.
+            Input DataFrame. A LazyFrame stays lazy unless the transformer removes rows
+            and ``y`` is given: ``y`` is aligned by row position, so ``X`` is collected.
         y : pl.Series, array-like or None, default=None
             Target aligned with the rows of ``X``.
 
         Returns
         -------
-        tuple[pl.DataFrame, Any]
+        tuple[pl.DataFrame or pl.LazyFrame, Any]
             The transformed frame and the target for its rows.
 
         Examples
@@ -605,7 +676,7 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         leave-one-out style encoders) with ``y`` unchanged. Row-removing transformers
         and ``Pipeline`` override it so ``Pipeline.fit_transform`` realigns ``y``.
         """
-        return self.fit_transform(X, y), y
+        return cast(pl.DataFrame, self.fit_transform(X, y)), y
 
 
 def _filter_target(y: Any, mask: pl.Series) -> Any:
@@ -622,9 +693,10 @@ def _filter_target(y: Any, mask: pl.Series) -> Any:
 class _RowFilterMixin:
     """Mixin for transformers that remove rows of ``X``.
 
-    Subclasses implement ``_row_mask(X)``, returning a Boolean ``pl.Series`` (True keeps
-    the row), and define ``transform`` as ``X.filter(self._row_mask(X))`` so the base
-    class wraps it with the fit check and schema validation. The mixin then provides
+    Subclasses implement ``_keep_expr(schema)``, returning a Boolean ``pl.Expr`` (True
+    keeps the row), and define ``transform`` as
+    ``X.filter(self._keep_expr(_schema(X)))`` so the base class wraps it with the fit
+    check and schema validation, and it runs on a LazyFrame. The mixin then provides
     ``transform_x_y``, which drops the same rows from ``y``, and the fit-time hook used
     by ``Pipeline.fit_transform``.
 
@@ -632,24 +704,25 @@ class _RowFilterMixin:
     ``class DropMissingRows(_RowFilterMixin, _BaseTransformer)``.
     """
 
-    def _row_mask(self, X: pl.DataFrame) -> pl.Series:  # pragma: no cover - abstract
+    def _keep_expr(self, schema: Any) -> pl.Expr:  # pragma: no cover - abstract
         raise NotImplementedError
 
     def transform_x_y(
         self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
-    ) -> tuple[pl.DataFrame, Any]:
+    ) -> tuple[pl.DataFrame | pl.LazyFrame, Any]:
         """Drop rows of ``X`` and return them with the same rows of ``y``.
 
         Parameters
         ----------
         X : pl.DataFrame or pl.LazyFrame
-            Input DataFrame. A LazyFrame is collected.
+            Input DataFrame. A LazyFrame is collected when ``y`` is given, because
+            ``y`` is aligned by row position; without ``y`` it stays lazy.
         y : pl.Series, array-like or None, default=None
             Target aligned with the rows of ``X``.
 
         Returns
         -------
-        tuple[pl.DataFrame, Any]
+        tuple[pl.DataFrame or pl.LazyFrame, Any]
             The kept rows of ``X`` and of ``y`` (``None`` if ``y`` is ``None``).
 
         Raises
@@ -659,6 +732,8 @@ class _RowFilterMixin:
         ValueError
             If ``y`` does not have one value per row of ``X``.
         """
+        if y is None and isinstance(X, pl.LazyFrame):
+            return self.transform(X), None  # type: ignore[attr-defined]
         self.check_is_fitted()  # type: ignore[attr-defined]
         if isinstance(X, pl.LazyFrame):
             X = X.collect()
@@ -668,10 +743,11 @@ class _RowFilterMixin:
             raise ValueError(
                 f"{type(self).__name__}: y has {len(y)} values but X has {X.height} rows."
             )
-        mask = self._row_mask(X)
+        mask = X.select(self._keep_expr(X.schema).alias("keep")).to_series()
         return X.filter(mask), _filter_target(y, mask)
 
     def _fit_transform_x_y(self, X: pl.DataFrame, y: Any = None) -> tuple[pl.DataFrame, Any]:
         """Fit on ``(X, y)``, then drop the same rows from ``X`` and ``y``."""
         self.fit(X, y)  # type: ignore[attr-defined]
-        return self.transform_x_y(X, y)
+        X_out, y_out = self.transform_x_y(X, y)
+        return cast(pl.DataFrame, X_out), y_out

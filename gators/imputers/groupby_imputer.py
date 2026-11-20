@@ -153,44 +153,24 @@ class GroupByImputer(_BaseTransformer):
         pl.DataFrame
             DataFrame with imputed numeric columns based on group statistics.
         """
-        # Join all group statistics to the dataframe first
-        temp_columns = []
         if self._subset is None:
             return X  # pragma: no cover
 
-        for col in self._subset:
-            # Create temporary column name for group statistics
-            temp_col = f"__{col}_group_stat"
-            temp_columns.append(temp_col)
-
-            # Join with group statistics
-            group_stats_X = pl.DataFrame(
-                {
-                    self.group_by_column: list(self._statistics[col].keys()),
-                    temp_col: list(self._statistics[col].values()),
-                }
-            )
-
-            X = X.join(group_stats_X, on=self.group_by_column, how="left")
-
-        # Build transformations for each column
+        # Look up each column's group statistic with replace_strict rather than a join: a
+        # lookup keeps the row order (a join on a LazyFrame does not). A null group, or
+        # one unseen during fit(), gets no statistic and stays null.
         transformations = []
-
         for col in self._subset:
-            temp_col = f"__{col}_group_stat"
-
-            # Fill nulls in the original column with group statistics
-            if self.inplace:
-                transformations.append(pl.col(col).fill_null(pl.col(temp_col)).alias(col))
-            else:
-                new_col = self._column_mapping[col][0]
-                transformations.append(pl.col(col).fill_null(pl.col(temp_col)).alias(new_col))
+            stats = {k: v for k, v in self._statistics[col].items() if k is not None}
+            values = pl.Series(list(stats.values()))
+            group_stat = pl.col(self.group_by_column).replace_strict(
+                list(stats.keys()), values, default=None, return_dtype=values.dtype
+            )
+            name = col if self.inplace else self._column_mapping[col][0]
+            transformations.append(pl.col(col).fill_null(group_stat).alias(name))
 
         # Apply all transformations at once
         X = X.with_columns(transformations)
-
-        # Drop temporary columns
-        X = X.drop(temp_columns)
 
         if not self.inplace and self.drop_columns and self._subset is not None:
             return X.drop(self._subset)

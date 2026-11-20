@@ -5,7 +5,7 @@ import polars as pl
 from pydantic import PrivateAttr, ValidationInfo, field_validator
 
 from ..data_cleaning.cast_columns import _convert_time_zone, _output_is_tz_aware
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 
 COMPONENT_FUNCTIONS: dict[str, Callable] = {
     "century": lambda x: x.dt.century(),
@@ -178,7 +178,7 @@ class OrdinalFeatures(_BaseTransformer):
             return X  # pragma: no cover
 
         # Parse String columns and convert time zones only if needed
-        schema = X.schema
+        schema = _schema(X)
         convert_tz = bool(self.time_zone or self.source_time_zone)
         datetime_conversions = []
         for col in self._subset:

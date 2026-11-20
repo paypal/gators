@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 
 # Strategies whose fill value is a number, which cannot fill a temporal column.
 _NO_TEMPORAL_STRATEGIES = frozenset({"constant", "zero", "one", "gaussian_tail", "iqr_tail"})
@@ -336,6 +336,7 @@ class NumericImputer(_BaseTransformer):
         pl.DataFrame
             DataFrame with imputed numeric columns.
         """
+        schema = _schema(X)
         if self._subset is None:
             return X  # pragma: no cover
         _float_dtypes = {pl.Float32, pl.Float64}
@@ -344,18 +345,18 @@ class NumericImputer(_BaseTransformer):
             columns = self._subset if self.inplace else list(self._column_mapping)
             aliases = columns if self.inplace else [new for [new] in self._column_mapping.values()]
             transformations = [
-                self._interpolate_expr(col, X.schema[col]).alias(alias)
+                self._interpolate_expr(col, schema[col]).alias(alias)
                 for col, alias in zip(columns, aliases, strict=True)
             ]
         elif self.strategy in ["forward", "backward", "zero", "one"]:
             if self.inplace:
                 transformations = [
-                    (pl.col(col).fill_nan(None) if X.schema[col] in _float_dtypes else pl.col(col)).fill_null(strategy=self.strategy)  # type: ignore[arg-type]
+                    (pl.col(col).fill_nan(None) if schema[col] in _float_dtypes else pl.col(col)).fill_null(strategy=self.strategy)  # type: ignore[arg-type]
                     for col in self._subset
                 ]
             else:
                 transformations = [
-                    (pl.col(col).fill_nan(None) if X.schema[col] in _float_dtypes else pl.col(col)).fill_null(strategy=self.strategy).alias(new)  # type: ignore[arg-type]
+                    (pl.col(col).fill_nan(None) if schema[col] in _float_dtypes else pl.col(col)).fill_null(strategy=self.strategy).alias(new)  # type: ignore[arg-type]
                     for col, [new] in self._column_mapping.items()
                 ]
         else:
@@ -367,7 +368,7 @@ class NumericImputer(_BaseTransformer):
 
             def _stat_expr(col: str) -> pl.Expr:
                 stat = self._statistics[col]
-                dtype = X.schema[col]
+                dtype = schema[col]
                 if stat is None:  # temporal column with no observed value
                     return pl.col(col)
                 if dtype.is_temporal():

@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Literal
+from typing import Any, Literal
 
 import polars as pl
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _RowFilterMixin
+from ..transformer._base_transformer import (
+    ColumnSelection,
+    _BaseTransformer,
+    _keep_all_rows,
+    _RowFilterMixin,
+    _schema,
+)
 
 
 class DropDuplicateRows(_RowFilterMixin, _BaseTransformer):
@@ -165,17 +171,17 @@ class DropDuplicateRows(_RowFilterMixin, _BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with duplicates removed.
         """
-        return X.filter(self._row_mask(X))
+        return X.filter(self._keep_expr(_schema(X)))
 
-    def _row_mask(self, X: pl.DataFrame) -> pl.Series:
-        """Return True for the rows ``transform`` keeps."""
-        key = pl.struct(self._subset if self._subset is not None else X.columns)
+    def _keep_expr(self, schema: Any) -> pl.Expr:
+        """Return an expression that is True for the rows ``transform`` keeps."""
+        if not schema:
+            return _keep_all_rows()
+        key = pl.struct(self._subset if self._subset is not None else list(schema))
         if self.keep == "none":
             expr = ~key.is_duplicated()
         elif self.keep == "first":
             expr = key.is_first_distinct()
         else:
             expr = key.is_last_distinct()
-        if X.width == 0:
-            return pl.Series(values=[True] * X.height, dtype=pl.Boolean)
-        return X.select(expr.alias("keep")).to_series()
+        return expr

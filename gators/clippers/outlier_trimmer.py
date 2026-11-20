@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Literal
+from typing import Any, Literal
 
 import polars as pl
 from pydantic import Field, PrivateAttr
 from sklearn.base import clone
 
 from ..data_cleaning.drop_missing_rows import _missing
-from ..transformer._base_transformer import _BaseTransformer, _RowFilterMixin
+from ..transformer._base_transformer import (
+    _BaseTransformer,
+    _keep_all_rows,
+    _RowFilterMixin,
+    _schema,
+)
 from ._base_clipper import _BaseClipper
 from .iqr_clipper import IQRClipper
 
@@ -103,10 +108,10 @@ default=IQRClipper()
         pl.DataFrame
             The kept rows.
         """
-        return X.filter(self._row_mask(X))
+        return X.filter(self._keep_expr(_schema(X)))
 
-    def _row_mask(self, X: pl.DataFrame) -> pl.Series:
-        """Return True for the rows ``transform`` keeps."""
+    def _keep_expr(self, schema: Any) -> pl.Expr:
+        """Return an expression that is True for the rows ``transform`` keeps."""
         assert self._clipper is not None
         conditions = []
         for col, (lower, upper) in self._clipper._clip_bounds.items():
@@ -115,7 +120,7 @@ default=IQRClipper()
                 inside = inside & (pl.col(col) >= lower)
             if upper is not None and self.tail != "left":
                 inside = inside & (pl.col(col) <= upper)
-            conditions.append(_missing(col, X.schema[col]) | inside.fill_null(True))
+            conditions.append(_missing(col, schema[col]) | inside.fill_null(True))
         if not conditions:
-            return pl.Series(values=[True] * X.height, dtype=pl.Boolean)
-        return X.select(pl.all_horizontal(conditions).alias("keep")).to_series()
+            return _keep_all_rows()
+        return pl.all_horizontal(conditions)

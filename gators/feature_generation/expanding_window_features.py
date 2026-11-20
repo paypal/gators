@@ -14,6 +14,12 @@ from ._window_utils import finish_window_expr, numeric_columns, rolling_min_kw, 
 ExpandingFunc = Literal["mean", "std", "var", "min", "max", "sum", "count"]
 
 
+# Rolling window length used for an expanding window. A window at least as long as the
+# frame covers every earlier row; a fixed bound (rather than the frame's height) keeps
+# ``transform`` lazy. Polars gives the same results and speed for any window this long.
+_EXPANDING_WINDOW = 2**40
+
+
 class ExpandingWindowFeatures(_BaseTransformer):
     """Append expanding-window statistics: each row sees every row before it.
 
@@ -150,7 +156,7 @@ class ExpandingWindowFeatures(_BaseTransformer):
         pl.DataFrame
             DataFrame with the feature columns appended.
         """
-        window = max(X.height, 1)
+        window = _EXPANDING_WINDOW
         exprs = [
             finish_window_expr(self._stat(c, fn, window), self.shift, self.by, self._name(c, fn))
             for c in self._subset

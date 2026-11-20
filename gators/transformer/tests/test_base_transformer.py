@@ -557,26 +557,40 @@ class TestLazyFrameSupport:
         assert t._input_columns == ["a", "b"]
 
     def test_transform_with_lazy_frame(self):
+        """transform keeps a LazyFrame lazy and gives the eager result on collect."""
         X = pl.DataFrame({"a": [1.0, 2.0, 3.0]})
         t = ScalerLike()
         t.fit(X)
         result = t.transform(X.lazy())
-        assert isinstance(result, pl.DataFrame)
-        assert_frame_equal(result, t.transform(X))
+        assert isinstance(result, pl.LazyFrame)
+        assert_frame_equal(result.collect(), t.transform(X))
 
     def test_fit_transform_with_lazy_frame(self):
+        """fit_transform collects to fit, then returns its result as a LazyFrame."""
         X = pl.DataFrame({"a": [1.0, 2.0, 3.0]})
         t = ScalerLike()
         result = t.fit_transform(X.lazy())
-        assert isinstance(result, pl.DataFrame)
+        assert isinstance(result, pl.LazyFrame)
         assert t._is_fitted
+        assert_frame_equal(result.collect(), ScalerLike().fit_transform(X))
 
     def test_lazy_frame_collects_once_per_step(self):
         """fit_transform collects the LazyFrame exactly once before fit+transform."""
         X = pl.DataFrame({"a": [1.0, 2.0]})
         t = ScalerLike()
-        result = t.fit_transform(X.lazy())
-        assert isinstance(result, pl.DataFrame)
+        calls = []
+        original_collect = pl.LazyFrame.collect
+
+        def counting_collect(self, *args, **kwargs):
+            calls.append(1)
+            return original_collect(self, *args, **kwargs)
+
+        pl.LazyFrame.collect = counting_collect
+        try:
+            t.fit_transform(X.lazy())
+        finally:
+            pl.LazyFrame.collect = original_collect
+        assert len(calls) == 1
 
     def test_fit_with_lazy_frame_as_keyword_argument(self):
         """LazyFrame passed as X=... keyword arg is collected in wrapped_fit."""
@@ -592,8 +606,8 @@ class TestLazyFrameSupport:
         t = ScalerLike()
         t.fit(X)
         result = t.transform(X=X.lazy())
-        assert isinstance(result, pl.DataFrame)
-        assert_frame_equal(result, t.transform(X))
+        assert isinstance(result, pl.LazyFrame)
+        assert_frame_equal(result.collect(), t.transform(X))
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -889,8 +903,9 @@ class TestSchemaValidation:
     def test_align_schema_lazy_and_fill_missing(self, X):
         t = SubsetTransformer().fit(X)
         aligned = t.align_schema(X.drop("b").lazy(), fill_missing=True)
-        assert aligned.schema == X.schema
-        assert aligned["b"].null_count() == 2
+        assert isinstance(aligned, pl.LazyFrame)
+        assert aligned.collect_schema() == X.schema
+        assert aligned.collect()["b"].null_count() == 2
 
     def test_align_schema_missing_raises(self, X):
         t = SubsetTransformer().fit(X)

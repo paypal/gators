@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Any
 
 import polars as pl
 from pydantic import PrivateAttr, field_validator
@@ -301,35 +300,38 @@ class GroupStatisticsFeatures(_BaseTransformer):
             "rank": [], "pct_rank": [],
         }
 
-        # Join the fitted group statistics onto X (one join per num_col x groupby_col pair).
-        # 'rank'/'pct_rank' need no join (they're computed live below), so pairs whose
-        # func list only contains those are skipped here entirely.
+        # Look up the fitted group statistics as helper columns (one per num_col x
+        # groupby_col x statistic), added in a single with_columns. A lookup keeps the row
+        # order, which a join on a LazyFrame does not. A null group, or one unseen during
+        # fit(), gets a null statistic. 'rank'/'pct_rank' need no lookup (they're computed
+        # live below), so pairs whose func list only contains those are skipped entirely.
         join_columns: list[str] = []
         stat_col_name: dict[tuple[str, str, str], str] = {}
+        lookups: list[pl.Expr] = []
         for num_col in self._subset:
             for groupby_col in self.by:
                 needed = sorted({s for f in self.func for s in _NEEDED[f]})
                 if not needed:
                     continue
                 stats = self._group_stats.get((num_col, groupby_col), {})
-                key_col = f"__gsf_key__{num_col}__{groupby_col}"
-                keys = list(next(iter(stats.values()), {}).keys())
-                lookup_data: dict[str, Any] = {key_col: pl.Series(key_col, keys, dtype=pl.String)}
+                keys = [k for k in next(iter(stats.values()), {}) if k is not None]
+                key = pl.col(groupby_col).cast(pl.String)
                 for s in needed:
                     helper_col = f"__gsf__{num_col}__{groupby_col}__{s}"
                     stat_col_name[(num_col, groupby_col, s)] = helper_col
                     mapping = stats.get(s, {})
-                    lookup_data[helper_col] = pl.Series(
-                        helper_col, [mapping.get(k, float("nan")) for k in keys], dtype=pl.Float64
+                    values = [mapping.get(k, float("nan")) for k in keys]
+                    lookups.append(
+                        key.replace_strict(
+                            pl.Series(keys, dtype=pl.String),
+                            pl.Series(values, dtype=pl.Float64),
+                            default=None,
+                            return_dtype=pl.Float64,
+                        ).alias(helper_col)
                     )
                     join_columns.append(helper_col)
-                lookup = pl.DataFrame(lookup_data)
-                X = X.join(
-                    lookup,
-                    left_on=pl.col(groupby_col).cast(pl.String),
-                    right_on=key_col,
-                    how="left",
-                )
+        if lookups:
+            X = X.with_columns(lookups)
 
         new_columns = []
 

@@ -48,7 +48,7 @@ def test_pipeline_fit_transform():
 
 
 def test_pipeline_fit_transform_lazyframe():
-    """Test fit_transform collects a LazyFrame input before fitting."""
+    """Test fit_transform collects a LazyFrame to fit and returns a LazyFrame."""
     X = pl.LazyFrame({"num_col": [1.0, 2.0, None, 4.0, 5.0], "str_col": ["a", "b", None, "d", "e"]})
 
     steps = [
@@ -62,8 +62,8 @@ def test_pipeline_fit_transform_lazyframe():
     pipe = Pipeline(steps=steps)
     result = pipe.fit_transform(X)
 
-    assert isinstance(result, pl.DataFrame)
-    assert result.null_count().sum_horizontal()[0] == 0
+    assert isinstance(result, pl.LazyFrame)
+    assert result.collect().null_count().sum_horizontal()[0] == 0
 
 
 def test_pipeline_fit_then_transform():

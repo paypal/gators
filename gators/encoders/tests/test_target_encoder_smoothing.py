@@ -202,8 +202,9 @@ def test_cross_fit_lazyframe_and_categorical(X, y_cont):
     Xc = X.with_columns(pl.col("A").cast(pl.Categorical))
     enc = TargetEncoder(cv=3)
     out = enc.fit_transform(Xc.lazy(), y_cont)
+    assert isinstance(out, pl.LazyFrame)
     ref = TargetEncoder(cv=3).fit_transform(X, y_cont)
-    assert_frame_equal(out, ref)
+    assert_frame_equal(out.collect(), ref)
 
 
 # ── multiclass ────────────────────────────────────────────────────────────────

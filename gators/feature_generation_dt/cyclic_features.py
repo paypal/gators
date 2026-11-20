@@ -6,7 +6,7 @@ from typing import Any
 import polars as pl
 from pydantic import PrivateAttr, ValidationInfo, field_validator
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 
 COMPONENT_FUNCTIONS: dict[str, Callable[[Any], Any]] = {
     "semester": lambda x: pl.when(x.dt.quarter() <= 2).then(1).otherwise(2),
@@ -165,7 +165,7 @@ class CyclicFeatures(_BaseTransformer):
         # Parse datetime columns only if needed
         datetime_conversions = []
         for col in self._subset:
-            if X.schema[col] != pl.Datetime:
+            if _schema(X)[col] != pl.Datetime:
                 datetime_conversions.append(pl.col(col).str.to_datetime().alias(col))
 
         if datetime_conversions:

@@ -116,6 +116,20 @@ class _BaseDecomposition(_BaseTransformer):
         self._output_dtypes = dict.fromkeys(names, pl.Float64)
         return self
 
+    def _projection_exprs(self, W: np.ndarray, b: np.ndarray) -> list[pl.Expr]:
+        """Return one expression per component: ``sum_j W[j, i] * x_j + b[i]``.
+
+        Used on a LazyFrame, where the selected columns cannot be read into numpy.
+        A null or NaN in any selected column gives a null component, as in the eager path.
+        """
+        cols = [pl.col(c).cast(pl.Float64) for c in self._subset]
+        any_null = pl.any_horizontal([c.is_null() for c in cols])
+        exprs = []
+        for i, name in enumerate(self.feature_names_out_):
+            z = pl.sum_horizontal([c * float(W[j, i]) for j, c in enumerate(cols)]) + float(b[i])
+            exprs.append(pl.when(any_null).then(None).otherwise(z.fill_nan(None)).alias(name))
+        return exprs
+
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Append the component columns to *X*.
 
@@ -133,13 +147,16 @@ class _BaseDecomposition(_BaseTransformer):
             columns dropped when ``drop_columns=True``).
         """
         W, b = self._projection()
-        Z = X.select(self._subset).to_numpy().astype(np.float64) @ W + b
-        X = X.with_columns(
-            [
-                pl.Series(name, Z[:, i], dtype=pl.Float64, nan_to_null=True)
-                for i, name in enumerate(self.feature_names_out_)
-            ]
-        )
+        if isinstance(X, pl.LazyFrame):
+            X = X.with_columns(self._projection_exprs(W, b))
+        else:
+            Z = X.select(self._subset).to_numpy().astype(np.float64) @ W + b
+            X = X.with_columns(
+                [
+                    pl.Series(name, Z[:, i], dtype=pl.Float64, nan_to_null=True)
+                    for i, name in enumerate(self.feature_names_out_)
+                ]
+            )
         if self.drop_columns:
             X = X.drop(self._subset)
         return X

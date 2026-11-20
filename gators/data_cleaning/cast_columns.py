@@ -4,7 +4,7 @@ from typing import Any, cast
 import polars as pl
 from pydantic import PrivateAttr, model_validator
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 
 
 class CastColumns(_BaseTransformer):
@@ -223,7 +223,7 @@ class CastColumns(_BaseTransformer):
         """
         # Ensure columns is set (should be set during fit)
         columns = cast(list[str], self._subset)
-        schema = X.schema
+        schema = _schema(X)
 
         if self.inplace:
             return X.with_columns(

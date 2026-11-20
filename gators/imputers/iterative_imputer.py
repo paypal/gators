@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 import polars as pl
@@ -99,6 +99,9 @@ class IterativeImputer(_BaseTransformer):
     │ 35.0     ┆ 60.0     ┆ 6.0      │
     └──────────┴──────────┴──────────┘
     """
+
+    # transform runs the fitted regressions with numpy: a LazyFrame is collected first.
+    _lazy_transform: ClassVar[bool] = False
 
     max_iter: PositiveInt = 10
     subset: ColumnSelection | None = None

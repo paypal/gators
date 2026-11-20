@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Literal
+from typing import ClassVar, Literal
 
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
@@ -101,6 +101,9 @@ class KNNImputer(_BaseTransformer):
     │ 37.5 ┆ 75.0   │  ← mean of the 2 nearest neighbours (age=35, age=40)
     └──────┴────────┘
     """
+
+    # transform searches the fitted rows with numpy: a LazyFrame is collected first.
+    _lazy_transform: ClassVar[bool] = False
 
     n_neighbors: PositiveInt = 5
     subset: ColumnSelection | None = None

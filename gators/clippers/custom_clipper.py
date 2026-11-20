@@ -197,7 +197,7 @@ class CustomClipper(_BaseClipper):
         clipped_cols = []
         for col in self._columns:
             lower, upper = self._clip_bounds[col]
-            clipped_col = X[col].clip(lower, upper)
+            clipped_col = pl.col(col).clip(lower, upper)
 
             if self.inplace:
                 clipped_cols.append(clipped_col.alias(col))

@@ -1,11 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 import math
-from typing import Literal
+from typing import Any, Literal
 
 import polars as pl
 from pydantic import Field
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _RowFilterMixin
+from ..transformer._base_transformer import (
+    ColumnSelection,
+    _BaseTransformer,
+    _keep_all_rows,
+    _RowFilterMixin,
+    _schema,
+)
 
 
 class DropMissingRows(_RowFilterMixin, _BaseTransformer):
@@ -117,14 +123,14 @@ class DropMissingRows(_RowFilterMixin, _BaseTransformer):
         pl.DataFrame
             The kept rows.
         """
-        return X.filter(self._row_mask(X))
+        return X.filter(self._keep_expr(_schema(X)))
 
-    def _row_mask(self, X: pl.DataFrame) -> pl.Series:
-        """Return True for the rows ``transform`` keeps."""
+    def _keep_expr(self, schema: Any) -> pl.Expr:
+        """Return an expression that is True for the rows ``transform`` keeps."""
         columns = self._subset or []
         if not columns:
-            return pl.Series(values=[True] * X.height, dtype=pl.Boolean)
-        n_missing = pl.sum_horizontal(_missing(c, X.schema[c]).cast(pl.UInt32) for c in columns)
+            return _keep_all_rows()
+        n_missing = pl.sum_horizontal(_missing(c, schema[c]).cast(pl.UInt32) for c in columns)
         if self.threshold is not None:
             # Integer count of present values needed, robust to float rounding (0.7 * 10).
             required = math.ceil(round(self.threshold * len(columns), 9))
@@ -133,7 +139,7 @@ class DropMissingRows(_RowFilterMixin, _BaseTransformer):
             keep = n_missing < len(columns)
         else:
             keep = n_missing == 0
-        return X.select(keep.alias("keep")).to_series()
+        return keep
 
 
 def _missing(column: str, dtype: pl.DataType) -> pl.Expr:

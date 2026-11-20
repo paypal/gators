@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 
 
 class HashEncoder(_BaseTransformer):
@@ -118,7 +118,7 @@ class HashEncoder(_BaseTransformer):
         pl.DataFrame
             DataFrame with hash-encoded columns.
         """
-        dtypes = dict(zip(X.columns, X.dtypes, strict=False))
+        dtypes = dict(_schema(X))
 
         def _hash_expr(col: str) -> pl.Expr:
             base = (

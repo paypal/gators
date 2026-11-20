@@ -141,9 +141,9 @@ class InteractionFeatures(_BaseTransformer):
         for i in range(2, self.degree + 1):
             for combination in combinations(self._subset, i):
                 new_col_name = "__".join(combination)
-                new_col_expr = X[combination[0]]
+                new_col_expr = pl.col(combination[0])
                 for col in combination[1:]:
-                    new_col_expr = new_col_expr + "_" + X[col]
+                    new_col_expr = new_col_expr + "_" + pl.col(col)
                 transformations.append(new_col_expr.alias(new_col_name))
 
         return X.with_columns(transformations)
