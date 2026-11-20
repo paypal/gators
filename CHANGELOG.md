@@ -69,6 +69,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `get_feature_names_out` returns the exact output columns for every transformer and `Pipeline`;
   about 45 transformers used to return their input columns (A2).
+- `CyclicFeatures` no longer raises on a `Date` column; it tried to parse it as a string.
+- `CustomDiscretizer` accepts `-inf` / `inf` bin edges, as its documentation says, instead of
+  raising a `ShapeError`.
+- `KNNImputer(subset=None)` no longer raises when fitted on a frame without nulls.
+- `compute_iv` returns the features in input column order instead of a random order.
+- Docstring examples run and show the actual output; a test now runs them all.
 
 ## [1.0.1] - 2026-03-13
 
