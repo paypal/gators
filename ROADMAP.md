@@ -33,46 +33,51 @@ preprocessing, and is missing from gators.
 - **Status** is `absent` when gators has no equivalent, and `partial` when
   an existing transformer covers some of it. The detail tables say what
   exists, so only the missing part needs building.
+- **Status** `done` means the item is built and merged. As of 2026-11-20
+  all 35 items are `done` on the `roadmap/wave-0` branch (waves 0 to 3 of
+  the execution plan below). The "What exists today" columns describe
+  gators 1.3.2 before this work; `CHANGELOG.md` `[Unreleased]` lists what
+  each item added.
 
 ## Priority order
 
 | Rank | ID | Feature | Module | Status |
 |---:|---|---|---|---|
-| 1 | E1 | Custom function / Polars-expression transformer | feature_generation | absent |
-| 2 | B1 | One-hot: drop a reference category, cap the number of categories | encoders | partial |
-| 3 | A1 | Column selection by dtype or name pattern | transformer (base `subset`) | partial |
-| 4 | A5 | sklearn meta-estimator compatibility (`clone`, `cross_val_score`, `GridSearchCV`) | transformer | partial |
-| 5 | B2 | Configurable handling of unseen and missing categories | encoders | partial |
-| 6 | A2 | Output feature names for `Pipeline` and every transformer | transformer, pipeline | partial |
-| 7 | A6 | Input schema validation at `transform` | transformer, pipeline | partial |
-| 8 | A3 | `inverse_transform` beyond scalers | encoders, discretizers, pipeline | partial |
-| 9 | B3 | Ordinal encoding with a user-defined or target-ordered order | encoders | partial |
-| 10 | B4 | Target encoding with smoothing, internal cross-fitting and multiclass targets | encoders | partial |
-| 11 | G1 | ONNX converters for feature selectors and the other unconverted transformers | onnx_converters | partial |
-| 12 | D1 | Univariate top-k / percentile selection | feature_selection | partial |
-| 13 | C1 | Automatic lambda estimation for power transforms | scalers | partial |
-| 14 | C2 | Quantile / rank transform to uniform or normal | scalers | absent |
-| 15 | D2 | Selection from a fitted model's importances or coefficients | feature_selection | partial |
-| 16 | F4 | Convert sentinel values to null | data_cleaning | absent |
-| 17 | E2 | PCA / truncated SVD | new `decomposition` module | absent |
-| 18 | F1 | Drop rows with missing values, keeping X and y aligned | data_cleaning, pipeline | absent |
-| 19 | F5 | Categorical, Enum and temporal columns in imputer auto-detection | imputers | partial |
-| 20 | D3 | Recursive feature elimination | feature_selection | absent |
-| 21 | B5 | Frequency (normalised count) encoding | encoders | partial |
-| 22 | E5 | Datetime parsing with a custom format, and time-zone conversion | feature_generation_dt, data_cleaning | partial |
-| 23 | A4 | Lazy end-to-end execution | transformer, pipeline | partial |
-| 24 | C3 | Scaling to a custom range | scalers | absent |
-| 25 | E3 | Expanding, exponentially weighted and shifted window features | feature_generation | partial |
-| 26 | E6 | Period-boundary datetime components | feature_generation_dt | partial |
-| 27 | F2 | Outlier row removal | clippers | partial |
-| 28 | F6 | Interpolation imputation | imputers | partial |
-| 29 | B6 | Label encoding of the target `y` | encoders | absent |
-| 30 | B8 | Output dtype control for encoded and indicator columns | encoders, feature_generation | partial |
-| 31 | C4 | Row-wise normalisation to unit norm | scalers | absent |
-| 32 | E7 | Text vectoriser options: n-gram range, stop words, `max_df`, count mode | feature_generation_str | partial |
-| 33 | E4 | Spline basis features | feature_generation | absent |
-| 34 | F3 | End-of-tail imputation | imputers | partial |
-| 35 | B7 | Contrast and base-N encoders | encoders | partial |
+| 1 | E1 | Custom function / Polars-expression transformer | feature_generation | done |
+| 2 | B1 | One-hot: drop a reference category, cap the number of categories | encoders | done |
+| 3 | A1 | Column selection by dtype or name pattern | transformer (base `subset`) | done |
+| 4 | A5 | sklearn meta-estimator compatibility (`clone`, `cross_val_score`, `GridSearchCV`) | transformer | done |
+| 5 | B2 | Configurable handling of unseen and missing categories | encoders | done |
+| 6 | A2 | Output feature names for `Pipeline` and every transformer | transformer, pipeline | done |
+| 7 | A6 | Input schema validation at `transform` | transformer, pipeline | done |
+| 8 | A3 | `inverse_transform` beyond scalers | encoders, discretizers, pipeline | done |
+| 9 | B3 | Ordinal encoding with a user-defined or target-ordered order | encoders | done |
+| 10 | B4 | Target encoding with smoothing, internal cross-fitting and multiclass targets | encoders | done |
+| 11 | G1 | ONNX converters for feature selectors and the other unconverted transformers | onnx_converters | done |
+| 12 | D1 | Univariate top-k / percentile selection | feature_selection | done |
+| 13 | C1 | Automatic lambda estimation for power transforms | scalers | done |
+| 14 | C2 | Quantile / rank transform to uniform or normal | scalers | done |
+| 15 | D2 | Selection from a fitted model's importances or coefficients | feature_selection | done |
+| 16 | F4 | Convert sentinel values to null | data_cleaning | done |
+| 17 | E2 | PCA / truncated SVD | new `decomposition` module | done |
+| 18 | F1 | Drop rows with missing values, keeping X and y aligned | data_cleaning, pipeline | done |
+| 19 | F5 | Categorical, Enum and temporal columns in imputer auto-detection | imputers | done |
+| 20 | D3 | Recursive feature elimination | feature_selection | done |
+| 21 | B5 | Frequency (normalised count) encoding | encoders | done |
+| 22 | E5 | Datetime parsing with a custom format, and time-zone conversion | feature_generation_dt, data_cleaning | done |
+| 23 | A4 | Lazy end-to-end execution | transformer, pipeline | done |
+| 24 | C3 | Scaling to a custom range | scalers | done |
+| 25 | E3 | Expanding, exponentially weighted and shifted window features | feature_generation | done |
+| 26 | E6 | Period-boundary datetime components | feature_generation_dt | done |
+| 27 | F2 | Outlier row removal | clippers | done |
+| 28 | F6 | Interpolation imputation | imputers | done |
+| 29 | B6 | Label encoding of the target `y` | encoders | done |
+| 30 | B8 | Output dtype control for encoded and indicator columns | encoders, feature_generation | done |
+| 31 | C4 | Row-wise normalisation to unit norm | scalers | done |
+| 32 | E7 | Text vectoriser options: n-gram range, stop words, `max_df`, count mode | feature_generation_str | done |
+| 33 | E4 | Spline basis features | feature_generation | done |
+| 34 | F3 | End-of-tail imputation | imputers | done |
+| 35 | B7 | Contrast and base-N encoders | encoders | done |
 
 ## Open work
 

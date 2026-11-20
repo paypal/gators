@@ -44,9 +44,10 @@ Key Features
 * 🚀 **Lightning Fast**: Benchmarked faster than scikit-learn and feature-engine on common preprocessing tasks
 * 🔄 **Unified API**: Consistent sklearn-style ``.fit()`` and ``.transform()`` interface
 * 📦 **Production Ready**: Deploy the same Python code from notebook to production
-* 🎯 **Comprehensive**: 108 preprocessing transformers across 11 categories
+* 🎯 **Comprehensive**: 131 preprocessing transformers across 12 categories
 * 🔗 **Pipeline Support**: Chain transformers seamlessly with the Pipeline class
-* 📤 **ONNX Export**: Export fitted pipelines to ONNX for low-latency inference (most transformers supported; a handful of ``feature_generation_str`` transformers can't convert due to ONNX's limited string-tensor op support)
+* 💤 **Lazy Execution**: ``transform`` on a Polars ``LazyFrame`` returns a ``LazyFrame``, so a fitted pipeline runs as one optimised Polars query, streaming included
+* 📤 **ONNX Export**: Export fitted pipelines to ONNX for low-latency inference (most transformers supported; string transformers that need tokenization or fuzzy matching, and steps that read other rows or remove rows, can't convert)
 * 🎓 **Easy to Learn**: If you know sklearn, you already know Gators
 
 Benchmarks
@@ -149,20 +150,21 @@ Quick Start
 What Can Gators Do?
 ===================
 
-**108 transformers across 11 categories:**
+**131 transformers across 12 categories:**
 
-* 🧹 :doc:`Data Cleaning <api/data_cleaning>` - Quality filters, deduplication, rounding, and type casting (16)
-* ✂️ :doc:`Clippers <api/clippers>` - Custom, Gaussian, IQR, MAD, and Quantile outlier clipping (5)
-* 🧩 :doc:`Encoders <api/encoders>` - OneHot, Target, WOE, CatBoost, Binary, Hash, and more (10)
-* 🎯 :doc:`Numeric Features <api/feature_generation>` - Polynomial, ratio, Fourier, aggregation, rule-based (21)
+* 🧹 :doc:`Data Cleaning <api/data_cleaning>` - Quality filters, deduplication, missing-row removal, sentinel values, rounding, and type casting (18)
+* ✂️ :doc:`Clippers <api/clippers>` - Custom, Gaussian, IQR, MAD, and Quantile outlier clipping, and outlier row removal (6)
+* 🧩 :doc:`Encoders <api/encoders>` - OneHot, Target, WOE, CatBoost, Binary, base-N, contrast, Hash, target labels, and more (16)
+* 🎯 :doc:`Numeric Features <api/feature_generation>` - Polynomial, ratio, Fourier, splines, custom functions, rolling, expanding and EWM windows, aggregation, rule-based (25)
 * 📝 :doc:`String Features <api/feature_generation_str>` - Length, patterns, n-grams, TF-IDF, regex extraction (19)
 * 📅 :doc:`DateTime Features <api/feature_generation_dt>` - Cyclical encoding, holidays, business hours, time windows (8)
-* 🔄 :doc:`Imputation <api/imputers>` - Numeric, string, boolean, KNN, iterative, and group-based strategies (6)
+* 🔄 :doc:`Imputation <api/imputers>` - Numeric (incl. end-of-tail and interpolation), string, boolean, KNN, iterative, and group-based strategies (6)
 * 📊 :doc:`Discretization <api/discretizers>` - Equal-width, quantile, tree-based binning, and more (7)
-* ⚖️ :doc:`Scalers <api/scalers>` - Standard, min-max, robust, Box-Cox, Yeo-Johnson, and more (9)
-* ✨ :doc:`Feature Selection <api/feature_selection>` - Correlation, stability, IV, mutual information, permutation (6)
+* ⚖️ :doc:`Scalers <api/scalers>` - Standard, min-max, max-abs, robust, quantile, Box-Cox, Yeo-Johnson, row normalisation, and more (12)
+* 📐 :doc:`Decomposition <api/decomposition>` - PCA and truncated SVD (2)
+* ✨ :doc:`Feature Selection <api/feature_selection>` - Correlation, stability, IV, mutual information, permutation, k-best, model-based, RFE (11)
 * 🔗 :doc:`Pipeline <api/pipeline>` - Chain transformers seamlessly (1)
-* 📤 **ONNX Export** - Export most fitted pipelines to ONNX for language-agnostic inference (a handful of ``feature_generation_str`` transformers aren't convertible)
+* 📤 **ONNX Export** - Export most fitted pipelines to ONNX for language-agnostic inference (see the :doc:`ONNX Export API <api/onnx_converters>` for the exceptions)
   
 
 Credits

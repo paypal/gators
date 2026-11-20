@@ -30,9 +30,10 @@ Built by the PSP Data Team at PayPal, Gators makes data preprocessing and featur
 - **🚀 Lightning Fast**: Benchmarked faster than scikit-learn and feature-engine on common preprocessing tasks
 - **🔄 Unified API**: Consistent sklearn-style `.fit()` and `.transform()` interface
 - **📦 Production Ready**: Deploy the same Python code from notebook to production
-- **🎯 Comprehensive**: 108 preprocessing transformers across 11 categories
+- **🎯 Comprehensive**: 131 preprocessing transformers across 12 categories
 - **🔗 Pipeline Support**: Chain transformers seamlessly with the Pipeline class
-- **📤 ONNX Export**: Export fitted pipelines to ONNX for low-latency inference (most transformers supported; a handful of `feature_generation_str` transformers can't convert due to ONNX's limited string-tensor op support)
+- **💤 Lazy Execution**: `transform` on a Polars `LazyFrame` returns a `LazyFrame`, so a fitted pipeline runs as one optimised Polars query, streaming included
+- **📤 ONNX Export**: Export fitted pipelines to ONNX for low-latency inference (most transformers supported; see [ONNX Export](#-onnx-export) for the exceptions)
 - **🎓 Easy to Learn**: If you know sklearn, you already know Gators
 
 ## 📊 Benchmarks
@@ -65,7 +66,7 @@ See [`benchmarks/`](benchmarks/) for full methodology, caveats, and raw results.
 
 ## �🛠️ What Can Gators Do?
 
-### 🧹 Data Cleaning (16)
+### 🧹 Data Cleaning (18)
 Clean and prepare your data with powerful transformers:
 - `CastColumns` - Convert column data types
 - `CorrelationFilter` - Remove highly correlated features
@@ -75,6 +76,7 @@ Clean and prepare your data with powerful transformers:
 - `DropDuplicateRows` - Remove duplicate rows
 - `DropHighNaNRatio` - Remove columns with high missing value ratio
 - `DropLowCardinality` - Remove low-cardinality columns
+- `DropMissingRows` - Remove rows with missing values, keeping `y` aligned
 - `DropNearConstantColumns` - Remove near-constant columns
 - `HighCardinalityFilter` - Filter high-cardinality features
 - `RenameColumns` - Rename columns
@@ -82,30 +84,38 @@ Clean and prepare your data with powerful transformers:
 - `RoundDigits` - Round numeric columns to a fixed number of decimal places
 - `RoundSignificantDigits` - Round numeric columns to a fixed number of significant figures
 - `SelectColumns` - Keep only specified columns
+- `SentinelToNull` - Convert sentinel values (`-999`, `"N/A"`, `inf`) to null
 - `VarianceFilter` - Remove low-variance features
 
-### ✂️ Clippers (5)
-Detect and clip outliers:
+### ✂️ Clippers (6)
+Detect and clip or remove outliers:
 - `CustomClipper` - Custom min/max bounds per column
 - `GaussianClipper` - Clip based on mean ± n standard deviations
 - `IQRClipper` - Clip based on interquartile range
 - `MADClipper` - Clip based on median absolute deviation
+- `OutlierTrimmer` - Remove rows outside any clipper's bounds, keeping `y` aligned
 - `QuantileClipper` - Clip based on quantile thresholds
 
-### 🔢 Categorical Encoding (10)
+### 🔢 Categorical Encoding (16)
 Transform categorical variables with advanced encoding techniques:
+- `BackwardDifferenceEncoder` - Backward-difference contrast coding
+- `BaseNEncoder` - Base-N representation encoding
 - `BinaryEncoder` - Binary representation encoding
 - `CatBoostEncoder` - CatBoost-style target encoding
-- `CountEncoder` - Frequency-based encoding
+- `CountEncoder` - Count or frequency encoding
 - `HashEncoder` - Hashing trick for high-cardinality features
+- `HelmertEncoder` - Helmert contrast coding
+- `LabelEncoder` - Encode target labels `y` as integers and back
 - `LeaveOneOutEncoder` - Leave-one-out target encoding
-- `OneHotEncoder` - Classic one-hot encoding
-- `OrdinalEncoder` - Frequency-ordered ordinal encoding
+- `OneHotEncoder` - Classic one-hot encoding, with a dropped reference and a category cap
+- `OrdinalEncoder` - Ordinal encoding by frequency, a given order or the target mean
+- `PolynomialEncoder` - Orthogonal polynomial contrast coding
 - `RareCategoryEncoder` - Replace rare/infrequent categories with a single label
-- `TargetEncoder` - Target mean encoding for supervised learning
+- `SumEncoder` - Sum (deviation) contrast coding
+- `TargetEncoder` - Target mean encoding with smoothing, cross-fitting and multiclass targets
 - `WOEEncoder` - Weight of Evidence encoding
 
-### 🎯 Feature Generation - Numeric (21)
+### 🎯 Feature Generation - Numeric (25)
 Create powerful numeric features:
 
 **Mathematical Operations:**
@@ -114,6 +124,7 @@ Create powerful numeric features:
 - `DistanceFeatures` - Calculate distance features
 - `EntropyFeatures` - Generate Shannon entropy features
 - `FourierFeatures` - Generate Fourier basis features
+- `FunctionTransformer` - Apply a named function, a callable or Polars expressions
 - `GeneralizedRatioFeatures` - Generate generalized ratio features
 - `HHIFeatures` - Herfindahl–Hirschman Index features
 - `IsNull` - Generate null-indicator features
@@ -122,9 +133,12 @@ Create powerful numeric features:
 - `PolynomialFeatures` - Generate polynomial and interaction features
 - `RatioFeatures` - Create ratio features between columns
 - `ScalarMathFeatures` - Apply scalar operations to columns
+- `SplineFeatures` - Generate B-spline basis features
 - `WeightedSumFeatures` - Weighted sum of features
 
 **Aggregation & Statistics:**
+- `EWMFeatures` - Generate exponentially weighted statistics
+- `ExpandingWindowFeatures` - Generate expanding-window statistics
 - `GroupLagFeatures` - Generate lag features by group
 - `GroupStatisticsFeatures` - Generate group-based statistics
 - `RollingStatisticsFeatures` - Generate rolling-window statistics
@@ -175,7 +189,7 @@ Handle missing data intelligently:
 - `GroupByImputer` - Group-based imputation (median/mean per group)
 - `IterativeImputer` - Multivariate iterative imputation
 - `KNNImputer` - K-nearest neighbours imputation
-- `NumericImputer` - Impute numeric columns (mean, median, mode, constant, forward/backward fill)
+- `NumericImputer` - Impute numeric columns (mean, median, mode, constant, end of tail, forward/backward fill, interpolation)
 - `StringImputer` - Impute string columns (mode or constant)
 
 ### 📊 Discretization (7)
@@ -188,19 +202,27 @@ Convert continuous variables into bins:
 - `QuantileDiscretizer` - Quantile-based binning
 - `TreeBasedDiscretizer` - Decision tree-based optimal binning
 
-### ⚖️ Feature Scalers (9)
+### ⚖️ Feature Scalers (12)
 Normalize and transform your features:
 - `ArcSinSquareRootScaler` - Arcsine square-root transformation
 - `ArcSinhScaler` - Inverse hyperbolic sine transformation
-- `BoxCox` - Box-Cox power transformation
+- `BoxCox` - Box-Cox power transformation, with lambdas estimated in `fit`
 - `Log1pScaler` - Log1p scaling — log(1 + x)
-- `MinmaxScaler` - Min-max normalization to [0, 1]
+- `MaxAbsScaler` - Scale by the maximum absolute value to [-1, 1]
+- `MinmaxScaler` - Min-max normalization to [0, 1] or a custom range
+- `Normalizer` - Row-wise scaling to unit l1, l2 or max norm
 - `PowerScaler` - Power transformation
+- `QuantileTransformer` - Map to a uniform or normal distribution through quantiles
 - `RobustScaler` - Median/IQR-based robust scaling
 - `StandardScaler` - Z-score standardization
-- `YeoJohnson` - Yeo-Johnson power transformation
+- `YeoJohnson` - Yeo-Johnson power transformation, with lambdas estimated in `fit`
 
-### ✨ Feature Selection (6)
+### 📐 Decomposition (2)
+Reduce dimensionality:
+- `PCA` - Principal component analysis, with optional whitening
+- `TruncatedSVD` - Truncated singular value decomposition
+
+### ✨ Feature Selection (11)
 Select the most informative features:
 - `CorrelationSelector` - Drop features by pairwise Pearson correlation
 - `FeatureStabilitySelector` - Keep features stable across data splits
@@ -208,10 +230,24 @@ Select the most informative features:
 - `MutualInformationSelector` - Filter by mutual information with target
 - `PermutationImportanceSelector` - Filter by permutation feature importance
 - `PSIFilter` - Filter by Population Stability Index
+- `RFE` - Recursive feature elimination
+- `RFECV` - Recursive feature elimination with cross-validated feature count
+- `SelectFromModel` - Select by a fitted model's importances or coefficients
+- `SelectKBest` - Keep the k best features by a univariate score
+- `SelectPercentile` - Keep a percentile of features by a univariate score
 
 ### 🔗 Pipeline (1)
 Chain all transformers together:
 - `Pipeline` - sklearn-compatible pipeline for chaining transformers
+
+A fitted transformer or `Pipeline` also runs lazily: `transform` on a `pl.LazyFrame` returns
+a `pl.LazyFrame`, so the whole pipeline becomes one Polars query that runs on `collect()`
+(or `collect(engine="streaming")`, `sink_parquet`). `fit` needs the data and collects once.
+`KNNImputer` and `IterativeImputer` compute with NumPy, so they collect the frame at their step.
+
+```python
+X_out = fitted_pipeline.transform(pl.scan_parquet("big.parquet")).collect(engine="streaming")
+```
 
 ### 📤 ONNX Export
 Export a fitted `Pipeline` or single transformer to a validated ONNX graph for low-latency, language-agnostic inference:
@@ -223,11 +259,21 @@ model = pipeline_to_onnx(fitted_pipeline)  # → onnx.ModelProto
 # Run with onnxruntime, Triton, or any ONNX-compatible runtime
 ```
 
-Most transformers are supported, but a handful of `feature_generation_str` transformers
-(`CharacterStatistics`, `NGram`, `Occurrences`, `PatternDetector`, `RegexExtractFeatures`,
-`StringSimilarity`, `WordStatistics`) have no ONNX converter: they rely on variable-length
-tokenization, list aggregates, or fuzzy string distance that ONNX's string-tensor op set
-cannot express. Use `check_pipeline_onnx_compatibility(pipeline)` to audit a pipeline before
+Most transformers are supported. These are not:
+
+- String transformers that need variable-length tokenization, list aggregates, string slicing
+  or length, or fuzzy string distance, which ONNX's string-tensor op set cannot express:
+  `CharacterStatistics`, `ExtractSubstring`, `Length`, `NGram`, `Occurrences`,
+  `PatternDetector`, `RegexExtractFeatures`, `StringSimilarity`, `WordStatistics`.
+- Steps that read other rows or remove rows, since an ONNX graph maps each row on its own:
+  `EWMFeatures`, `ExpandingWindowFeatures`, `GroupLagFeatures`, `RollingStatisticsFeatures`,
+  `TimeWindowFeatures`, `DropDuplicateRows`, `DropMissingRows`, `OutlierTrimmer`.
+- `LabelEncoder`, which encodes the target `y`, not `X`.
+
+Some converters also reject particular settings: `FunctionTransformer` with a callable or
+expressions, `GroupStatisticsFeatures` with `rank`/`pct_rank`, `IterativeImputer` with
+`max_iter > 1`, `Replace` with regex patterns, and datetime components extracted in a time zone
+other than UTC. Use `check_pipeline_onnx_compatibility(pipeline)` to audit a pipeline before
 exporting - unsupported steps raise `OnnxNotSupportedError` (or pass through unchanged with
 `errors="coerce"`).
 

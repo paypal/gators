@@ -24,35 +24,37 @@ Complete reference for all Gators transformers, organized by functionality.
 Overview
 --------
 
-Gators provides **108 transformers** across 11 categories, all with a consistent sklearn-compatible API.
+Gators provides **131 transformers** across 12 categories, all with a consistent sklearn-compatible API.
 Each transformer implements ``.fit()`` and ``.transform()`` methods and works seamlessly with Polars DataFrames.
+``transform`` also accepts a ``LazyFrame`` and returns a ``LazyFrame``, so a fitted ``Pipeline`` runs as
+one Polars query; ``fit`` collects a ``LazyFrame`` once.
 
 
 Data Cleaning
 ~~~~~~~~~~~~~
 
-Quality filters, type casting, deduplication, rounding, and data quality transformations. **(16 transformers)**
+Quality filters, type casting, deduplication, missing-row removal, sentinel-to-null conversion, rounding, and data quality transformations. **(18 transformers)**
 
 :doc:`View Data Cleaning API <api/data_cleaning>`
 
 Clippers
 ~~~~~~~~
 
-Outlier detection and clipping strategies: Custom, Gaussian, IQR, MAD, and Quantile. **(5 transformers)**
+Outlier detection and clipping strategies: Custom, Gaussian, IQR, MAD, and Quantile, plus OutlierTrimmer to remove outlier rows. **(6 transformers)**
 
 :doc:`View Clippers API <api/clippers>`
 
 Encoders
 ~~~~~~~~
 
-Categorical encoding: Binary, CatBoost, Count, Hash, LeaveOneOut, OneHot, Ordinal, RareCategory, Target, WOE. **(10 transformers)**
+Categorical encoding: BackwardDifference, BaseN, Binary, CatBoost, Count, Hash, Helmert, LeaveOneOut, OneHot, Ordinal, Polynomial, RareCategory, Sum, Target, WOE, and LabelEncoder for the target. **(16 transformers)**
 
 :doc:`View Encoders API <api/encoders>`
 
 Feature Generation
 ~~~~~~~~~~~~~~~~~~
 
-Create numeric features: polynomial, ratios, Fourier, group aggregations, rolling windows, and custom rules. **(21 transformers)**
+Create numeric features: polynomial, splines, ratios, Fourier, custom functions, group aggregations, rolling, expanding and exponentially weighted windows, and custom rules. **(25 transformers)**
 
 :doc:`View Feature Generation API <api/feature_generation>`
 
@@ -73,7 +75,7 @@ Temporal feature engineering: cyclic encoding, holidays, business hours, time wi
 Imputers
 ~~~~~~~~
 
-Handle missing values with mean, median, mode, constant, KNN, iterative, or group-based strategies. **(6 transformers)**
+Handle missing values with mean, median, mode, constant, end-of-tail, interpolation, KNN, iterative, or group-based strategies. **(6 transformers)**
 
 :doc:`View Imputers API <api/imputers>`
 
@@ -87,7 +89,7 @@ Bin continuous variables using equal-width, quantile, geometric, k-means, tree-b
 Scalers
 ~~~~~~~
 
-Normalize and transform features: Standard, MinMax, Robust, BoxCox, Yeo-Johnson, Log1p, and more. **(9 transformers)**
+Normalize and transform features: Standard, MinMax, MaxAbs, Robust, Quantile, BoxCox, Yeo-Johnson, Log1p, row-wise Normalizer, and more. **(12 transformers)**
 
 :doc:`View Scalers API <api/scalers>`
 
@@ -108,7 +110,7 @@ Chain multiple transformers together for streamlined preprocessing workflows.
 Feature Selection
 ~~~~~~~~~~~~~~~~~
 
-Select important features using Pearson correlation, Information Value, mutual information, permutation importance, and Population Stability Index.
+Select important features using Pearson correlation, Information Value, mutual information, permutation importance, Population Stability Index, univariate top-k or percentile scores, a fitted model's importances, and recursive feature elimination. **(11 transformers)**
 
 :doc:`View Feature Selection API <api/feature_selection>`
 
@@ -127,9 +129,14 @@ Export any fitted ``Pipeline`` or single transformer to a validated ONNX graph f
     # Export a single transformer
     onnx_model = to_onnx_graph(fitted_transformer)
 
-All transformer classes are covered by ONNX converters, with the exception of a small set of
-transformers whose operations have no ONNX-representable equivalent (e.g. window/partition
-aggregations, fuzzy string distance, and variable-length tokenization) - see each transformer's
+Most transformer classes are covered by ONNX converters. The exceptions are transformers whose
+operations have no ONNX-representable equivalent: string transformers that need variable-length
+tokenization, string slicing or length, or fuzzy string distance (``CharacterStatistics``,
+``ExtractSubstring``, ``Length``, ``NGram``, ``Occurrences``, ``PatternDetector``,
+``RegexExtractFeatures``, ``StringSimilarity``, ``WordStatistics``); steps that read other rows or
+remove rows (``EWMFeatures``, ``ExpandingWindowFeatures``, ``GroupLagFeatures``,
+``RollingStatisticsFeatures``, ``TimeWindowFeatures``, ``DropDuplicateRows``, ``DropMissingRows``,
+``OutlierTrimmer``); and ``LabelEncoder``, which encodes the target ``y``. See each transformer's
 docstring for ONNX support notes.
 
 :doc:`View ONNX Export API <api/onnx_converters>`
