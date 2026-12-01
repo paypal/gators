@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
 ### Added
 - **Lazy execution**: `transform` accepts a `pl.LazyFrame` and returns a `pl.LazyFrame`, so a
   fitted transformer or `Pipeline` becomes part of one Polars query that runs on `collect()`,
@@ -75,6 +77,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `KNNImputer(subset=None)` no longer raises when fitted on a frame without nulls.
 - `compute_iv` returns the features in input column order instead of a random order.
 - Docstring examples run and show the actual output; a test now runs them all.
+- `Pipeline.get_initial_features()` and `trim_to()` work without the `onnx` extra; the
+  column tracing they rely on no longer imports onnx (#30).
+- `TreeBasedDiscretizer` no longer needs pandas; it reads the split thresholds from
+  `booster_.dump_model()` (#29).
+- `TargetEncoder` encodes a column whose categories `min_count` all dropped as unknown instead
+  of leaving it unencoded.
+- The clippers and `OutlierTrimmer` pass a frame with no numeric column through unchanged.
 
 ## [1.0.1] - 2026-03-13
 
