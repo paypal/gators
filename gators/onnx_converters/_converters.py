@@ -9,6 +9,7 @@ import polars as pl
 from ..pipeline.pipeline import Pipeline
 from ..transformer._base_transformer import _BaseTransformer
 from ._exceptions import OnnxNotSupportedError
+from ._output_columns import get_output_columns  # noqa: F401  (re-export)
 
 # Try to import ONNX, but allow module to load even if it's not installed
 _ONNX_AVAILABLE = False
@@ -162,33 +163,6 @@ def get_output_onnx_type(transformer, col: str) -> int:
             return TensorProto.STRING  # pragma: no cover
         return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
     return TensorProto.UNDEFINED
-
-
-@singledispatch
-def get_output_columns(transformer, input_columns: list[str]) -> list[str]:
-    """Return the column names produced after applying ``transformer``.
-
-    Falls back to the _BaseTransformer handler which uses _column_mapping when
-    present. Register per transformer type to override (e.g. OneHotEncoder).
-    """
-    return list(input_columns)  # pragma: no cover
-
-
-@get_output_columns.register(_BaseTransformer)
-def _base_transformer_output_columns(transformer: _BaseTransformer, input_columns: list[str]) -> list[str]:
-    """Smart default: derive output columns from _column_mapping when non-empty.
-
-    ``_column_mapping`` maps each source column to a LIST of generated column names
-    (supports both 1:1 and 1:many transformers).
-    """
-    col_map: dict[str, list[str]] = getattr(transformer, "_column_mapping", {})
-    if not col_map:
-        return list(input_columns)
-    new_cols = [name for names in col_map.values() for name in names]
-    if getattr(transformer, "drop_columns", True):
-        dropped = set(col_map)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
 
 
 @singledispatch

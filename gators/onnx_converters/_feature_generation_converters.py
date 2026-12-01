@@ -79,12 +79,12 @@ from ._converters import (
     _POLARS_TO_ONNX,
     _onnx_type_to_numpy,
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     to_onnx_nodes,
 )
 from ._encoder_converters import dtype_onnx_type
 from ._exceptions import OnnxNotSupportedError
+from ._output_columns import _cmp_col_name, get_output_columns  # noqa: F401
 
 try:
     import numpy as np
@@ -122,11 +122,6 @@ def _cast_numeric(bool_tensor: str, out: str, onnx_type: int) -> onnx.NodeProto:
 
 
 # ── ScalarMathFeatures ────────────────────────────────────────────────────────
-
-@get_output_columns.register(ScalarMathFeatures)
-def _smf_output_cols(transformer: ScalarMathFeatures, input_columns: list[str]) -> list[str]:
-    new = transformer.new_column_names or transformer._generated_column_names
-    return list(input_columns) + list(new)
 
 
 @get_output_onnx_type.register(ScalarMathFeatures)
@@ -196,10 +191,6 @@ def _smf_to_onnx(
 
 # ── IsNull ────────────────────────────────────────────────────────────────────
 
-@get_output_columns.register(IsNull)
-def _isnull_output_cols(transformer: IsNull, input_columns: list[str]) -> list[str]:
-    return list(input_columns) + [name for names in transformer._column_mapping.values() for name in names]
-
 
 @get_input_onnx_type.register(IsNull)
 def _isnull_input_onnx_type(transformer: IsNull, col: str) -> int:
@@ -262,14 +253,6 @@ def _isnull_to_onnx(
 
 # ── RatioFeatures ─────────────────────────────────────────────────────────────
 
-@get_output_columns.register(RatioFeatures)
-def _ratio_output_cols(transformer: RatioFeatures, input_columns: list[str]) -> list[str]:
-    new = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer.numerator_columns) | set(transformer.denominator_columns)
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
-
 
 @get_output_onnx_type.register(RatioFeatures)
 def _ratio_output_onnx_type(transformer: RatioFeatures, col: str) -> int:
@@ -323,14 +306,6 @@ def _ratio_to_onnx(
 
 
 # ── WeightedSumFeatures ───────────────────────────────────────────────────────
-
-@get_output_columns.register(WeightedSumFeatures)
-def _wsum_output_cols(transformer: WeightedSumFeatures, input_columns: list[str]) -> list[str]:
-    new = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = {c for group in transformer.column_groups for c in group}
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
 
 
 @to_onnx_nodes.register(WeightedSumFeatures)
@@ -386,14 +361,6 @@ def _wsum_to_onnx(
 
 # ── AsymmetryIndexFeatures ────────────────────────────────────────────────────
 
-@get_output_columns.register(AsymmetryIndexFeatures)
-def _asym_output_cols(transformer: AsymmetryIndexFeatures, input_columns: list[str]) -> list[str]:
-    new = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer.x_columns) | set(transformer.y_columns)
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
-
 
 @to_onnx_nodes.register(AsymmetryIndexFeatures)
 def _asym_to_onnx(
@@ -440,19 +407,6 @@ def _asym_to_onnx(
 
 
 # ── FourierFeatures ───────────────────────────────────────────────────────────
-
-@get_output_columns.register(FourierFeatures)
-def _fourier_output_cols(transformer: FourierFeatures, input_columns: list[str]) -> list[str]:
-    new: list[str] = []
-    for col in transformer._subset:
-        for period in transformer._column_periods[col]:
-            period_str = f"{period:g}"
-            for k in range(1, transformer.n_harmonics + 1):
-                new.append(f"{col}__fourier_sin_p{period_str}_k{k}")
-                new.append(f"{col}__fourier_cos_p{period_str}_k{k}")
-    if transformer.drop_columns:
-        return [c for c in input_columns if c not in set(transformer._subset)] + new
-    return list(input_columns) + new
 
 
 @to_onnx_nodes.register(FourierFeatures)
@@ -501,20 +455,6 @@ def _fourier_to_onnx(
 
 
 # ── PolynomialFeatures ────────────────────────────────────────────────────────
-
-@get_output_columns.register(PolynomialFeatures)
-def _poly_output_cols(transformer: PolynomialFeatures, input_columns: list[str]) -> list[str]:
-    if transformer._subset is None:  # pragma: no cover
-        return list(input_columns)
-    new: list[str] = []
-    if transformer.include_bias:
-        new.append("bias")
-    for deg in range(2, transformer.degree + 1):
-        for combo in combinations_with_replacement(transformer._subset, deg):
-            if transformer.interaction_only and len(set(combo)) != deg:
-                continue
-            new.append("__".join(combo))
-    return list(input_columns) + new
 
 
 @to_onnx_nodes.register(PolynomialFeatures)
@@ -570,7 +510,6 @@ def _poly_to_onnx(
 
 # ── ComparisonFeatures ────────────────────────────────────────────────────────
 
-_CMP_OP_NAMES = {">": "gt", "<": "lt", ">=": "gte", "<=": "lte", "==": "eq", "!=": "ne"}
 _CMP_ONNX_OPS = {
     ">": "Greater",
     "<": "Less",
@@ -578,24 +517,6 @@ _CMP_ONNX_OPS = {
     "<=": "LessOrEqual",
     "==": "Equal",
 }
-
-
-def _cmp_col_name(col_a: str, col_b: str, op: str) -> str:
-    if op in ("is_null", "is_not_null"):
-        return f"{col_a}__{op}"
-    return f"{col_a}_{_CMP_OP_NAMES[op]}_{col_b}"
-
-
-@get_output_columns.register(ComparisonFeatures)
-def _cmp_output_cols(transformer: ComparisonFeatures, input_columns: list[str]) -> list[str]:
-    new = [
-        _cmp_col_name(a, b, op)
-        for a, b, op in zip(transformer.subset_a, transformer.subset_b, transformer.operators, strict=False)
-    ]
-    if transformer.drop_columns:
-        dropped = set(transformer.subset_a) | set(transformer.subset_b)
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
 
 
 @get_output_onnx_type.register(ComparisonFeatures)
@@ -658,10 +579,6 @@ def _cmp_to_onnx(
 
 
 # ── ConditionFeatures ─────────────────────────────────────────────────────────
-
-@get_output_columns.register(ConditionFeatures)
-def _cond_output_cols(transformer: ConditionFeatures, input_columns: list[str]) -> list[str]:
-    return list(input_columns) + list(transformer._generated_column_names)
 
 
 @get_output_onnx_type.register(ConditionFeatures)
@@ -738,14 +655,6 @@ def _cond_to_onnx(
 
 # ── HHIFeatures ───────────────────────────────────────────────────────────────
 
-@get_output_columns.register(HHIFeatures)
-def _hhi_output_cols(transformer: HHIFeatures, input_columns: list[str]) -> list[str]:
-    new = list(transformer.new_column_names or [])
-    if transformer.drop_columns:
-        dropped = {c for group in transformer.column_groups for c in group}
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
-
 
 @to_onnx_nodes.register(HHIFeatures)
 def _hhi_to_onnx_nodes(
@@ -813,14 +722,6 @@ def _hhi_to_onnx_nodes(
 
 
 # ── EntropyFeatures ───────────────────────────────────────────────────────────
-
-@get_output_columns.register(EntropyFeatures)
-def _entropy_output_cols(transformer: EntropyFeatures, input_columns: list[str]) -> list[str]:
-    new = list(transformer.new_column_names or [])
-    if transformer.drop_columns:
-        dropped = {c for group in transformer.column_groups for c in group}
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
 
 
 @to_onnx_nodes.register(EntropyFeatures)
@@ -1120,19 +1021,6 @@ def _emit_row_agg(
 
 # ── MathFeatures ──────────────────────────────────────────────────────────────
 
-@get_output_columns.register(MathFeatures)
-def _math_output_cols(transformer: MathFeatures, input_columns: list[str]) -> list[str]:
-    new = []
-    for group in transformer.groups:
-        group_key = "_".join(group)
-        mapped = transformer._column_mapping.get(group_key, [group_key])[0]
-        for op in transformer.func:
-            new.append(f"{mapped}_{op}")
-    if transformer.drop_columns:
-        dropped = {c for group in transformer.groups for c in group}
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
-
 
 @get_output_onnx_type.register(MathFeatures)
 def _math_output_onnx_type(transformer: MathFeatures, col: str) -> int:
@@ -1184,14 +1072,6 @@ def _math_to_onnx(
 
 # ── RowStatisticsFeatures ─────────────────────────────────────────────────────
 
-@get_output_columns.register(RowStatisticsFeatures)
-def _rowstats_output_cols(transformer: RowStatisticsFeatures, input_columns: list[str]) -> list[str]:
-    new = list(transformer.new_column_names or [])
-    if transformer.drop_columns:
-        dropped = {c for cols in transformer.column_groups.values() for c in cols}
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
-
 
 @to_onnx_nodes.register(RowStatisticsFeatures)
 def _rowstats_to_onnx(
@@ -1220,18 +1100,6 @@ def _rowstats_to_onnx(
 
 
 # ── ConcentrationIndexFeatures ────────────────────────────────────────────────
-
-@get_output_columns.register(ConcentrationIndexFeatures)
-def _conc_output_cols(transformer: ConcentrationIndexFeatures, input_columns: list[str]) -> list[str]:
-    new = list(transformer.new_column_names or [])
-    if transformer.drop_columns:
-        dropped = {
-            col
-            for num, denoms in zip(transformer.numerator_columns, transformer.denominator_columns, strict=False)
-            for col in [num] + denoms
-        }
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
 
 
 @to_onnx_nodes.register(ConcentrationIndexFeatures)
@@ -1274,19 +1142,6 @@ def _conc_to_onnx(
 
 
 # ── GeneralizedRatioFeatures ──────────────────────────────────────────────────
-
-@get_output_columns.register(GeneralizedRatioFeatures)
-def _gratio_output_cols(transformer: GeneralizedRatioFeatures, input_columns: list[str]) -> list[str]:
-    new = list(transformer.new_column_names or [])
-    if transformer.drop_columns:
-        dropped = {
-            col
-            for groups in (transformer.numerator_columns, transformer.denominator_columns)
-            for group in groups
-            for col in group
-        }
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
 
 
 @to_onnx_nodes.register(GeneralizedRatioFeatures)
@@ -1378,10 +1233,6 @@ def _gratio_to_onnx(
 
 # ── PlanRotationFeatures ──────────────────────────────────────────────────────
 
-@get_output_columns.register(PlanRotationFeatures)
-def _planrot_output_cols(transformer: PlanRotationFeatures, input_columns: list[str]) -> list[str]:
-    return list(input_columns) + list(transformer.column_names)
-
 
 @to_onnx_nodes.register(PlanRotationFeatures)
 def _planrot_to_onnx(
@@ -1435,14 +1286,6 @@ def _planrot_to_onnx(
 
 
 # ── DistanceFeatures ──────────────────────────────────────────────────────────
-
-@get_output_columns.register(DistanceFeatures)
-def _dist_output_cols(transformer: DistanceFeatures, input_columns: list[str]) -> list[str]:
-    new = list(transformer.new_column_names or [])
-    if transformer.drop_columns:
-        dropped = set(transformer.lats + transformer.longs)
-        return [c for c in input_columns if c not in dropped] + new
-    return list(input_columns) + new
 
 
 @to_onnx_nodes.register(DistanceFeatures)
@@ -1541,10 +1384,6 @@ def _dist_to_onnx(
 
 # ── RuleFeatures ──────────────────────────────────────────────────────────────
 
-@get_output_columns.register(RuleFeatures)
-def _rule_output_cols(transformer: RuleFeatures, input_columns: list[str]) -> list[str]:
-    return list(input_columns) + list(transformer.new_column_names)
-
 
 @to_onnx_nodes.register(RuleFeatures)
 def _rule_to_onnx(
@@ -1627,14 +1466,6 @@ def _rule_to_onnx(
 
 
 # ── GroupStatisticsFeatures ───────────────────────────────────────────────────
-
-@get_output_columns.register(GroupStatisticsFeatures)
-def _gsf_output_columns(transformer: GroupStatisticsFeatures, input_columns: list[str]) -> list[str]:
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
 
 
 @get_input_onnx_type.register(GroupStatisticsFeatures)
@@ -1847,14 +1678,6 @@ def _ft_check_supported(transformer: FunctionTransformer) -> None:
         )
 
 
-@get_output_columns.register(FunctionTransformer)
-def _ft_output_cols(transformer: FunctionTransformer, input_columns: list[str]) -> list[str]:
-    if transformer.exprs is not None:
-        return list(input_columns) + [c for c in transformer.exprs if c not in input_columns]
-    new = [n for n in transformer._new_column_names.values() if n not in input_columns]
-    return list(input_columns) + new
-
-
 @get_output_onnx_type.register(FunctionTransformer)
 def _ft_output_onnx_type(transformer: FunctionTransformer, col: str) -> int:
     if isinstance(transformer.func, str):
@@ -1867,7 +1690,7 @@ def _ft_output_onnx_type(transformer: FunctionTransformer, col: str) -> int:
         if col in sources:
             return _compute_float_type(transformer, sources[col])
     declared = transformer._output_dtypes.get(col)
-    if declared is not None:
+    if declared is not None:  # pragma: no cover - only a callable ``func``, which has no converter
         return _POLARS_TO_ONNX.get(declared, TensorProto.UNDEFINED)
     return get_input_onnx_type(transformer, col)
 
@@ -1978,7 +1801,7 @@ def _spline_to_onnx(
         base, coef = transformer._knots[col], transformer._coef[col]
         n_intervals = len(base) - 1
 
-        def const(name: str, value: float) -> str:
+        def const(name: str, value: float, ft: int = ft) -> str:
             initializers.append(_make_init(name, float(value), ft))
             return name
 

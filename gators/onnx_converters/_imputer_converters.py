@@ -31,12 +31,11 @@ from ..imputers.string_imputer import StringImputer
 from ._converters import (
     _onnx_type_to_numpy,
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
-    resolve_declared_output_dtype,
     to_onnx_nodes,
 )
 from ._exceptions import OnnxNotSupportedError
+from ._output_columns import get_output_columns  # noqa: F401
 
 try:
     import numpy as np
@@ -59,21 +58,6 @@ def _make_init(name: str, value: float, onnx_type: int) -> onnx.TensorProto:
 
 # Strategies that compute fill values from the batch at transform time — not storable as ONNX initializers.
 _IMPUTER_UNFIXED_STRATEGIES = frozenset({"forward", "backward", "interpolate"})
-
-
-def _imputer_output_cols(transformer: Any, input_columns: list[str]) -> list[str]:
-    if transformer.inplace or not transformer._column_mapping:
-        return list(input_columns)
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer._column_mapping)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
-
-
-@get_output_columns.register(NumericImputer)
-def _numeric_imputer_output_cols(transformer: NumericImputer, input_columns: list[str]) -> list[str]:
-    return _imputer_output_cols(transformer, input_columns)
 
 
 # ── NumericImputer ────────────────────────────────────────────────────────────
@@ -402,10 +386,6 @@ def _iterative_imputer_to_onnx_nodes(
 
 # ── StringImputer ─────────────────────────────────────────────────────────────
 
-@get_output_columns.register(StringImputer)
-def _string_imputer_output_cols(transformer: StringImputer, input_columns: list[str]) -> list[str]:
-    return _imputer_output_cols(transformer, input_columns)
-
 
 @get_input_onnx_type.register(StringImputer)
 def _string_imputer_input_type(transformer: StringImputer, col: str) -> int:
@@ -417,12 +397,8 @@ def _string_imputer_output_type(transformer: StringImputer, col: str) -> int:
     # Imputed columns are strings in ONNX even when the Polars dtype is Categorical or Enum.
     imputed = set(transformer._subset or [])
     imputed.update(name for names in transformer._column_mapping.values() for name in names)
-    if col in imputed:
-        return TensorProto.STRING
-    declared = resolve_declared_output_dtype(transformer, col)
-    if declared is not None:
-        return declared
-    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
+    # Every declared output (``_output_dtypes``) is an imputed column, so the rest are FLOAT.
+    return TensorProto.STRING if col in imputed else TensorProto.FLOAT
 
 
 @to_onnx_nodes.register(StringImputer)
@@ -479,10 +455,6 @@ def _string_imputer_to_onnx_nodes(
 
 
 # ── GroupByImputer ────────────────────────────────────────────────────────────
-
-@get_output_columns.register(GroupByImputer)
-def _groupby_imputer_output_cols(transformer: GroupByImputer, input_columns: list[str]) -> list[str]:
-    return _imputer_output_cols(transformer, input_columns)
 
 
 @get_input_onnx_type.register(GroupByImputer)
@@ -571,12 +543,6 @@ def _groupby_imputer_to_onnx_nodes(
 # so this block can be appended without touching the header.
 
 from ..imputers.knn_imputer import _INT_DTYPES, KNNImputer  # noqa: E402
-
-
-@get_output_columns.register(KNNImputer)
-def _knn_imputer_output_cols(transformer: KNNImputer, input_columns: list[str]) -> list[str]:
-    # KNNImputer always fills in place, whatever ``inplace``/``drop_columns`` say.
-    return list(input_columns)
 
 
 @to_onnx_nodes.register(KNNImputer)

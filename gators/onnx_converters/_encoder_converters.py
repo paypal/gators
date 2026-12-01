@@ -30,6 +30,8 @@ TargetEncoder:
 
 from __future__ import annotations
 
+from typing import Any
+
 import polars as pl
 
 from ..encoders._base_encoder import _BaseEncoder
@@ -40,11 +42,11 @@ from ..encoders.rare_category_encoder import RareCategoryEncoder
 from ..encoders.target_encoder import TargetEncoder
 from ._converters import (
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     resolve_declared_output_dtype,
     to_onnx_nodes,
 )
+from ._output_columns import get_output_columns  # noqa: F401
 
 try:
     import onnx
@@ -88,17 +90,6 @@ def _nan_if_none(value: float | None) -> float:
 # ── _BaseEncoder: input/output type hooks ─────────────────────────────────────
 
 
-@get_output_columns.register(_BaseEncoder)
-def _encoder_output_columns(transformer: _BaseEncoder, input_columns: list[str]) -> list[str]:
-    if transformer.inplace or not transformer._column_mapping:
-        return list(input_columns)
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer._column_mapping)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
-
-
 @get_input_onnx_type.register(_BaseEncoder)
 def _encoder_input_onnx_type(transformer: _BaseEncoder, col: str) -> int:
     if col not in transformer.mapping_:
@@ -106,10 +97,10 @@ def _encoder_input_onnx_type(transformer: _BaseEncoder, col: str) -> int:
     first_key = next((k for k in transformer.mapping_[col] if k is not None), None)
     if isinstance(first_key, str):
         # 'true'/'false' keys from a Boolean Polars column → FLOAT (0.0/1.0 in ONNX).
-        # But if _input_dtypes says the column is actually String, keep STRING.
+        # A String, Categorical or Enum column keeps STRING.
         if first_key.lower() in ("true", "false"):
             col_dtype = (transformer._input_dtypes or {}).get(col)
-            if col_dtype != pl.String:
+            if not _is_string_dtype(col_dtype):
                 return TensorProto.FLOAT
         return TensorProto.STRING
     return TensorProto.FLOAT
@@ -133,17 +124,6 @@ def _encoder_output_onnx_type(transformer: _BaseEncoder, col: str) -> int:
 # ── OneHotEncoder: schema hooks ───────────────────────────────────────────────
 
 
-@get_output_columns.register(OneHotEncoder)
-def _ohe_output_columns(transformer: OneHotEncoder, input_columns: list[str]) -> list[str]:
-    subset = set(transformer._subset or [])
-    if transformer.drop_columns:
-        result = [col for col in input_columns if col not in subset]
-    else:
-        result = list(input_columns)
-    result += [name for names in transformer._column_mapping.values() for name in names]
-    return result
-
-
 @get_input_onnx_type.register(OneHotEncoder)
 def _ohe_input_onnx_type(transformer: OneHotEncoder, col: str) -> int:
     return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
@@ -159,6 +139,11 @@ def _ohe_output_onnx_type(transformer: OneHotEncoder, col: str) -> int:
     if col in dtypes:
         return get_input_onnx_type(transformer, col)
     return dtype_onnx_type(transformer.dtype)
+
+
+def _is_string_dtype(dtype: Any) -> bool:
+    """Return True for a String, Categorical or Enum Polars dtype (fed to ONNX as strings)."""
+    return dtype is not None and dtype.base_type() in (pl.String, pl.Categorical, pl.Enum)
 
 
 def _lookup_nodes(
@@ -180,12 +165,17 @@ def _lookup_nodes(
     mapping = transformer._effective_mapping(learned, fill)
     first_key = next((k for k in mapping if k is not None), None)
     col_dtype = (transformer._input_dtypes or {}).get(col)
-    # is_bool_str: keys 'true'/'false' from a Boolean column → FLOAT input; not for String columns
+    # is_bool_str: keys 'true'/'false' from a Boolean column → FLOAT input; not for string-like columns
     is_bool_str = (
         isinstance(first_key, str)
         and first_key.lower() in ("true", "false")
-        and col_dtype != pl.String
+        and not _is_string_dtype(col_dtype)
     )
+    # With no known category (e.g. all dropped by ``min_count``) the fitted dtype decides the
+    # key type, and one placeholder key keeps the LabelEncoder valid: every value is unknown.
+    if first_key is None and _is_string_dtype(col_dtype):
+        first_key = ""
+        mapping = mapping or {"": default}
     if isinstance(first_key, bool):
         nodes.append(
             oh.make_node(
@@ -240,8 +230,9 @@ def _lookup_nodes(
                 inputs=[in_name],
                 outputs=[out_name],
                 domain="ai.onnx.ml",
-                keys_floats=[float(k) for k in mapping if k is not None],
-                values_floats=[_nan_if_none(v) for k, v in mapping.items() if k is not None],
+                keys_floats=[float(k) for k in mapping if k is not None] or [float("nan")],
+                values_floats=[_nan_if_none(v) for k, v in mapping.items() if k is not None]
+                or [default],
                 default_float=default,
             )
         )
@@ -364,19 +355,6 @@ def _ohe_to_onnx_nodes(
 # ── RareCategoryEncoder: schema hooks ─────────────────────────────────────────
 
 
-@get_output_columns.register(RareCategoryEncoder)
-def _rare_encoder_output_columns(
-    transformer: RareCategoryEncoder, input_columns: list[str]
-) -> list[str]:
-    if transformer.inplace or not transformer._column_mapping:
-        return list(input_columns)
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer._column_mapping)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
-
-
 @get_input_onnx_type.register(RareCategoryEncoder)
 def _rare_encoder_input_onnx_type(transformer: RareCategoryEncoder, col: str) -> int:
     return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
@@ -478,17 +456,6 @@ def _rare_encoder_to_onnx_nodes(
 # ── HashEncoder ───────────────────────────────────────────────────────────────
 
 
-@get_output_columns.register(HashEncoder)
-def _hash_encoder_output_columns(transformer: HashEncoder, input_columns: list[str]) -> list[str]:
-    if transformer.inplace or not transformer._column_mapping:
-        return list(input_columns)
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer._column_mapping)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
-
-
 @get_input_onnx_type.register(HashEncoder)
 def _hash_encoder_input_type(transformer: HashEncoder, col: str) -> int:
     return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
@@ -558,21 +525,6 @@ def _hash_encoder_to_onnx_nodes(
 # ── BinaryEncoder, BaseNEncoder and contrast encoders (_TableEncoder) ─────────────────────────────────────────────────────────────
 
 
-@get_output_columns.register(_TableEncoder)
-def _binary_encoder_output_columns(
-    transformer: _TableEncoder, input_columns: list[str]
-) -> list[str]:
-    subset = set(transformer._subset or [])
-    result = (
-        [c for c in input_columns if c not in subset]
-        if transformer.drop_columns
-        else list(input_columns)
-    )
-    for col in transformer._subset or []:
-        result += transformer._column_mapping.get(col, [])
-    return result
-
-
 @get_input_onnx_type.register(_TableEncoder)
 def _binary_encoder_input_onnx_type(transformer: _TableEncoder, col: str) -> int:
     return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
@@ -635,28 +587,18 @@ def _binary_encoder_to_onnx_nodes(
 # ── TargetEncoder ─────────────────────────────────────────────────────────────
 
 
-@get_output_columns.register(TargetEncoder)
-def _target_encoder_output_columns(
-    transformer: TargetEncoder, input_columns: list[str]
-) -> list[str]:
-    if not transformer._multiclass:
-        return _encoder_output_columns(transformer, input_columns)
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.inplace or transformer.drop_columns:
-        dropped = set(transformer._column_mapping)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
-
-
 @get_input_onnx_type.register(TargetEncoder)
 def _target_encoder_input_onnx_type(transformer: TargetEncoder, col: str) -> int:
     known = transformer._known_categories()
     if col not in known:
         return TensorProto.FLOAT
     first_key = next((k for k in known[col] if k is not None), None)
+    if first_key is None and _is_string_dtype((transformer._input_dtypes or {}).get(col)):
+        return TensorProto.STRING
     if isinstance(first_key, str):
+        # Unreachable for TargetEncoder (Boolean columns learn bool keys); kept for safety.
         if first_key.lower() in ("true", "false"):
-            if (transformer._input_dtypes or {}).get(col) != pl.String:
+            if not _is_string_dtype((transformer._input_dtypes or {}).get(col)):  # pragma: no cover
                 return TensorProto.FLOAT
         return TensorProto.STRING
     return TensorProto.FLOAT
@@ -678,7 +620,7 @@ def _target_encoder_to_onnx_nodes(
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
     multiclass = transformer._multiclass
     for col in transformer._subset or []:
-        if col not in known or col not in input_names:
+        if col not in known or col not in input_names:  # pragma: no cover
             continue
         for name in transformer._column_mapping.get(col, []):
             key = name if multiclass else col

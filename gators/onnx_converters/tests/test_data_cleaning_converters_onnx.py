@@ -444,3 +444,20 @@ def test_cast_columns_datetime_in_pipeline():
     pipe.fit(X)
     out = run_onnx(pipeline_to_onnx(pipe), X)
     assert "ts_i64__is_business_hour" in out
+
+
+def test_replace_column_without_pairs_passes_through():
+    from gators.data_cleaning import Replace
+
+    X = pl.DataFrame({"A": ["a", "b"]})
+    out = run_onnx(to_onnx_graph(Replace(to_replace={"A": {}}).fit(X)), X)
+    assert out["A"].tolist() == ["a", "b"]
+
+
+def test_sentinel_to_null_column_without_sentinels_passes_through():
+    from gators.data_cleaning import SentinelToNull
+
+    X = pl.DataFrame({"A": ["a", "b"], "B": [1.0, -999.0]})
+    out = run_onnx(to_onnx_graph(SentinelToNull(values=[-999.0]).fit(X)), X)
+    assert out["A"].tolist() == ["a", "b"]
+    assert np.isnan(out["B"][1])

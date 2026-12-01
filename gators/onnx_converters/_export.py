@@ -11,10 +11,10 @@ from ._converters import (
     _FLOAT_DATATYPE_TO_PL,
     apply_float_dtype,
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     to_onnx_nodes,
 )
+from ._output_columns import _flatten_steps, get_output_columns
 
 try:
     import onnx
@@ -48,29 +48,6 @@ def _opsets(nodes: list[onnx.NodeProto]) -> list[onnx.OperatorSetIdProto]:
     if any(getattr(n, "domain", "") == "ai.onnx.ml" for n in nodes):
         base.append(oh.make_opsetid("ai.onnx.ml", _ML_OPSET))
     return base
-
-
-def _flatten_steps(pipeline: Pipeline, prefix: str = "") -> list[tuple[str, Any]]:
-    """Return the steps of ``pipeline`` with every nested ``Pipeline`` expanded in place.
-
-    A nested pipeline's steps are named ``"{outer}__{inner}"``.
-    """
-    flat: list[tuple[str, Any]] = []
-    for name, step in pipeline.steps:
-        if isinstance(step, Pipeline):
-            flat += _flatten_steps(step, prefix=f"{prefix}{name}__")
-        else:
-            flat.append((f"{prefix}{name}", step))
-    return flat
-
-
-@get_output_columns.register(Pipeline)
-def _pipeline_output_columns(pipeline: Pipeline, input_columns: list[str]) -> list[str]:
-    """Chain ``get_output_columns`` through the steps of a (nested) pipeline."""
-    columns = list(input_columns)
-    for _, step in _flatten_steps(pipeline):
-        columns = get_output_columns(step, columns)
-    return columns
 
 
 @to_onnx_nodes.register(Pipeline)

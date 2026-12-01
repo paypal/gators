@@ -112,3 +112,10 @@ def test_spline_integer_input_and_pipeline():
     test = pl.DataFrame({"n": [-4, 1, 5, 12]})
     out = run_onnx(pipeline_to_onnx(pipe), test)
     assert_onnx_close(out, pipe.transform(test), atol=1e-9)
+
+
+@pytest.mark.parametrize("extrapolation", ["continue", "error"])
+def test_spline_single_interval(extrapolation):
+    X = pl.DataFrame({"x": [0.0, 1.0, 2.0, 3.0]})
+    spline = SplineFeatures(n_knots=2, degree=1, extrapolation=extrapolation).fit(X)
+    assert_onnx_close(run_onnx(to_onnx_graph(spline), X), spline.transform(X), atol=1e-6)

@@ -213,3 +213,11 @@ def test_normalizer_float32_and_int():
     X32 = pl.DataFrame({"A": [3.0, 1.0], "B": [4.0, 2.0]}).cast(pl.Float32)
     _compare(Normalizer(), X32, float_datatype="float32")
     _compare(Normalizer(norm="l1"), pl.DataFrame({"A": [3, 1], "B": [4, 2]}), atol=1e-9)
+
+
+def test_normalizer_without_numeric_column_passes_through():
+    from gators.scalers import Normalizer
+
+    X = pl.DataFrame({"A": ["a", "b"]})
+    out = run_onnx(to_onnx_graph(Normalizer().fit(X)), X)
+    assert out["A"].tolist() == ["a", "b"]

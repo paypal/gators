@@ -61,12 +61,18 @@ from ..feature_generation_str.upper import Upper
 from ..transformer._base_transformer import _BaseTransformer
 from ._converters import (
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     resolve_declared_output_dtype,
     to_onnx_nodes,
 )
 from ._exceptions import OnnxNotSupportedError
+from ._output_columns import (  # noqa: F401
+    _ew_generated_cols,
+    _if_generated_cols,
+    _sw_generated_cols,
+    _tfidf_generated_cols,
+    get_output_columns,
+)
 
 try:
     import onnx
@@ -116,16 +122,6 @@ def _pad_split_output(y_name: str, min_width: int, prefix: str, nodes: list, ini
     padded_name = f"{prefix}__padded"
     nodes.append(oh.make_node("Concat", inputs=[y_name, pad_block_name], outputs=[padded_name], axis=1))
     return padded_name
-
-
-def _str_normalizer_output_columns(transformer: _BaseTransformer, input_columns: list[str]) -> list[str]:
-    if transformer.inplace or not transformer._column_mapping:
-        return list(input_columns)
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer._column_mapping)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
 
 
 def _str_normalizer_input_type(transformer: _BaseTransformer, col: str) -> int:
@@ -189,10 +185,6 @@ def _str_normalizer_nodes(
 
 # ── Lower ─────────────────────────────────────────────────────────────────────
 
-@get_output_columns.register(Lower)
-def _lower_output_cols(transformer: Lower, input_columns: list[str]) -> list[str]:
-    return _str_normalizer_output_columns(transformer, input_columns)
-
 
 @get_input_onnx_type.register(Lower)
 def _lower_input_type(transformer: Lower, col: str) -> int:
@@ -216,10 +208,6 @@ def _lower_to_onnx_nodes(
 
 
 # ── Upper ─────────────────────────────────────────────────────────────────────
-
-@get_output_columns.register(Upper)
-def _upper_output_cols(transformer: Upper, input_columns: list[str]) -> list[str]:
-    return _str_normalizer_output_columns(transformer, input_columns)
 
 
 @get_input_onnx_type.register(Upper)
@@ -255,19 +243,6 @@ def _to_onnx_type(dtype) -> int:
 
 
 # ── Split ─────────────────────────────────────────────────────────────────────
-
-@get_output_columns.register(Split)
-def _split_output_cols(transformer: Split, input_columns: list[str]) -> list[str]:
-    by_clean = transformer.by.replace(" ", "_")
-    new_cols = [
-        f"{col}__split_{by_clean}_{i}"
-        for col in transformer._subset
-        for i in range(transformer.max_splits)
-    ]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
 
 
 @get_input_onnx_type.register(Split)
@@ -347,15 +322,6 @@ def _split_to_onnx_nodes(
 
 # ── SplitExtract ──────────────────────────────────────────────────────────────
 
-@get_output_columns.register(SplitExtract)
-def _split_extract_output_cols(transformer: SplitExtract, input_columns: list[str]) -> list[str]:
-    by_clean = transformer.by.replace(" ", "_")
-    new_cols = [f"{col}__split_{by_clean}_{transformer.n}" for col in transformer._subset]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
-
 
 @get_input_onnx_type.register(SplitExtract)
 def _split_extract_input_type(transformer: SplitExtract, col: str) -> int:
@@ -431,12 +397,6 @@ def _split_extract_to_onnx_nodes(
 
 
 # ── CombineFeatures ───────────────────────────────────────────────────────────
-
-@get_output_columns.register(CombineFeatures)
-def _cf_output_columns(transformer: CombineFeatures, input_columns: list[str]) -> list[str]:
-    all_group_cols = {col for group in transformer.column_groups for col in group}
-    base = [c for c in input_columns if c not in all_group_cols] if transformer.drop_columns else list(input_columns)
-    return base + list(transformer.new_column_names or [])
 
 
 @get_input_onnx_type.register(CombineFeatures)
@@ -529,16 +489,6 @@ def _cf_to_onnx_nodes(
 
 # ── ExtractSubstring ──────────────────────────────────────────────────────────
 
-@get_output_columns.register(ExtractSubstring)
-def _extract_substring_output_cols(transformer: ExtractSubstring, input_columns: list[str]) -> list[str]:
-    end_str = "None" if transformer.end is None else str(transformer.end)
-    new_cols = [
-        f"{col}__start{transformer.start}_end{end_str}"
-        for col in (transformer._subset or [])
-        if col in set(input_columns)
-    ]
-    return list(input_columns) + new_cols
-
 
 @get_input_onnx_type.register(ExtractSubstring)
 def _extract_substring_input_type(transformer: ExtractSubstring, col: str) -> int:
@@ -586,19 +536,6 @@ def _extract_substring_to_onnx_nodes(
 
 
 # ── InteractionFeatures ───────────────────────────────────────────────────────
-
-def _if_generated_cols(transformer: InteractionFeatures) -> list[str]:
-    from itertools import combinations as _comb
-    cols = []
-    for i in range(2, transformer.degree + 1):
-        for combo in _comb(transformer._subset or [], i):
-            cols.append("__".join(combo))
-    return cols
-
-
-@get_output_columns.register(InteractionFeatures)
-def _if_output_columns(transformer: InteractionFeatures, input_columns: list[str]) -> list[str]:
-    return list(input_columns) + _if_generated_cols(transformer)
 
 
 @get_input_onnx_type.register(InteractionFeatures)
@@ -685,22 +622,6 @@ def _if_to_onnx_nodes(
 
 
 # ── TfidfFeatures ─────────────────────────────────────────────────────────────
-
-def _tfidf_generated_cols(transformer: TfidfFeatures) -> list[str]:
-    return [
-        transformer._feature_name(col, term)
-        for col in (transformer._subset or [])
-        for term in transformer._vocabulary.get(col, [])
-    ]
-
-
-@get_output_columns.register(TfidfFeatures)
-def _tfidf_output_columns(transformer: TfidfFeatures, input_columns: list[str]) -> list[str]:
-    generated = _tfidf_generated_cols(transformer)
-    if transformer.drop_columns:
-        dropped = set(transformer._subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
 
 
 @get_input_onnx_type.register(TfidfFeatures)
@@ -945,11 +866,6 @@ def _tfidf_to_onnx_nodes(
 
 # ── Contains ──────────────────────────────────────────────────────────────────
 
-@get_output_columns.register(Contains)
-def _co_output_columns(transformer: Contains, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__contains_{sub}" for col, subs in transformer.contains_dict.items() for sub in subs]
-    return list(input_columns) + generated
-
 
 @get_input_onnx_type.register(Contains)
 def _co_input_type(transformer: Contains, col: str) -> int:
@@ -1017,16 +933,6 @@ def _co_to_onnx_nodes(
 
 # ── Startswith / Endswith ─────────────────────────────────────────────────────
 
-def _sw_generated_cols(transformer: Startswith) -> list[str]:
-    return [f"{col}__startswith_{sub}" for col, subs in transformer.startswith_dict.items() for sub in subs]
-
-def _ew_generated_cols(transformer: Endswith) -> list[str]:
-    return [f"{col}__endswith_{sub}" for col, subs in transformer.endswith_dict.items() for sub in subs]
-
-
-def _sw_ew_output_columns(generated: list[str], input_columns: list[str]) -> list[str]:
-    return list(input_columns) + generated
-
 
 def _sw_ew_input_type(source_cols: set[str], transformer, col: str) -> int:
     if col in source_cols:
@@ -1040,9 +946,6 @@ def _sw_ew_input_type(source_cols: set[str], transformer, col: str) -> int:
 
 # ── Startswith ──
 
-@get_output_columns.register(Startswith)
-def _sw_output_columns(transformer: Startswith, input_columns: list[str]) -> list[str]:
-    return _sw_ew_output_columns(_sw_generated_cols(transformer), input_columns)
 
 @get_input_onnx_type.register(Startswith)
 def _sw_input_type(transformer: Startswith, col: str) -> int:
@@ -1126,9 +1029,6 @@ def _sw_to_onnx_nodes(
 
 # ── Endswith ──
 
-@get_output_columns.register(Endswith)
-def _ew_output_columns(transformer: Endswith, input_columns: list[str]) -> list[str]:
-    return _sw_ew_output_columns(_ew_generated_cols(transformer), input_columns)
 
 @get_input_onnx_type.register(Endswith)
 def _ew_input_type(transformer: Endswith, col: str) -> int:

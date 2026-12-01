@@ -73,3 +73,31 @@ def test_binary_string_target_with_dtype(X, X_new):
     enc = TargetEncoder(subset=["cat"], smooth="auto", dtype="float32").fit(X, y)
     model = to_onnx_graph(enc)
     assert_onnx_close(run_onnx(model, X_new), enc.transform(X_new), atol=1e-5)
+
+
+def test_boolean_column(X):
+    Xb = pl.DataFrame({"F": [True, False, True, False]})
+    enc = TargetEncoder(subset=["F"]).fit(Xb, pl.Series([1.0, 0.0, 1.0, 1.0]))
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), Xb), enc.transform(Xb), atol=1e-6)
+
+
+@pytest.mark.parametrize("params", [{}, {"smooth": 2.0}, {"inplace": False}])
+def test_column_with_every_category_below_min_count(params):
+    X = pl.DataFrame({"A": ["a", "b", "a", "b"], "B": ["c", "c", "c", "d"]})
+    y = pl.Series([1.0, 0.0, 1.0, 0.0])
+    enc = TargetEncoder(min_count=3, **params).fit(X, y)
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), X), enc.transform(X), atol=1e-6)
+
+
+def test_numeric_column_with_every_category_below_min_count():
+    X = pl.DataFrame({"N": [1, 2, 1, 2]})
+    y = pl.Series([1.0, 0.0, 1.0, 0.0])
+    enc = TargetEncoder(subset=["N"], min_count=3, smooth=1.0).fit(X, y)
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), X), enc.transform(X), atol=1e-6)
+
+
+@pytest.mark.parametrize("dtype", [pl.String, pl.Categorical, pl.Enum(["true", "false"])])
+def test_string_like_column_with_boolean_spelled_categories(dtype):
+    X = pl.DataFrame({"F": ["true", "false", "true", "false"]}).cast({"F": dtype})
+    enc = TargetEncoder().fit(X, pl.Series([1.0, 0.0, 1.0, 1.0]))
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), X), enc.transform(X), atol=1e-6)

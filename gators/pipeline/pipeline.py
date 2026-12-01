@@ -644,11 +644,7 @@ class Pipeline(_BaseTransformer):
         """
         self.check_is_fitted()
 
-        try:
-            from ..onnx_converters import get_output_columns as _get_output_columns
-        except ImportError:  # pragma: no cover
-            # Fallback when onnx is not installed: return all initial columns
-            return list(self._input_columns)
+        from ..onnx_converters import get_output_columns as _get_output_columns
 
         # ── Phase 1: forward simulation ──────────────────────────────────────
         # Compute the column list at each step boundary [0=initial, 1=after step 0, …]
@@ -747,10 +743,7 @@ class Pipeline(_BaseTransformer):
         """
         self.check_is_fitted()
 
-        try:
-            from ..onnx_converters import get_output_columns as _goc
-        except ImportError:  # pragma: no cover
-            return Pipeline(steps=list(self.steps), verbose=self.verbose)
+        from ..onnx_converters import get_output_columns as _goc
 
         # Forward simulation: column set at each boundary
         col_at: list[list[str]] = [list(self._input_columns)]

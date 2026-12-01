@@ -52,12 +52,12 @@ from ..feature_generation_dt.time_bin_features import TimeBinFeatures
 from ._converters import (
     _POLARS_TO_ONNX,
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     resolve_declared_output_dtype,
     to_onnx_nodes,
 )
 from ._exceptions import OnnxNotSupportedError
+from ._output_columns import _UNIT_NAMES, _diff_cols_used, get_output_columns  # noqa: F401
 
 try:
     import numpy as np
@@ -141,17 +141,6 @@ def _check_utc_extraction(transformer: object, cols: list[str], name: str) -> No
 
 
 # ── schema hooks ──────────────────────────────────────────────────────────────
-
-@get_output_columns.register(BusinessTimeFeatures)
-def _btf_output_columns(transformer: BusinessTimeFeatures, input_columns: list[str]) -> list[str]:
-    from ..feature_generation_dt.business_time_features import _ALL_FEATURES_ORDER
-
-    ordered_features = [f for f in _ALL_FEATURES_ORDER if f in transformer.features]
-    generated = [f"{col}__{feature}" for col in (transformer._subset or []) for feature in ordered_features]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
 
 
 @get_input_onnx_type.register(BusinessTimeFeatures)
@@ -406,14 +395,6 @@ def _extract_components(ts_in: str, p: str, unit: str,
 
 # ── OrdinalFeatures ───────────────────────────────────────────────────────────
 
-@get_output_columns.register(OrdinalFeatures)
-def _of_output_columns(transformer: OrdinalFeatures, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__{comp}" for col in (transformer._subset or []) for comp in transformer.components]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
 
 @get_input_onnx_type.register(OrdinalFeatures)
 def _of_input_type(transformer: OrdinalFeatures, col: str) -> int:
@@ -619,19 +600,6 @@ def _period_boundary(comp: str, month: str, day: str, dim: str | None,
 
 # ── CyclicFeatures ────────────────────────────────────────────────────────────
 
-@get_output_columns.register(CyclicFeatures)
-def _cf_output_columns(transformer: CyclicFeatures, input_columns: list[str]) -> list[str]:
-    generated = [
-        f"{col}__{comp}__sin{int(a) if a == int(a) else round(a, 2)}"
-        for col in (transformer._subset or [])
-        for comp in transformer.components
-        for a in transformer.angles
-    ]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
 
 @get_input_onnx_type.register(CyclicFeatures)
 def _cf_input_type(transformer: CyclicFeatures, col: str) -> int:
@@ -807,35 +775,6 @@ def _cf_to_onnx_nodes(
 
 
 # ── DiffFeatures ──────────────────────────────────────────────────────────────
-
-_UNIT_NAMES = {"d": "days", "h": "hours", "m": "minutes", "s": "seconds"}
-
-
-def _diff_cols_used(transformer: DiffFeatures) -> set[str]:
-    cols: set[str] = set()
-    if transformer.column_pairs:
-        for a, b in transformer.column_pairs:
-            cols.update([a, b])
-    if transformer.reference_dates:
-        cols.update(transformer.reference_dates.keys())
-    return cols
-
-
-@get_output_columns.register(DiffFeatures)
-def _df_output_columns(transformer: DiffFeatures, input_columns: list[str]) -> list[str]:
-    generated: list[str] = []
-    if transformer.column_pairs:
-        for a, b in transformer.column_pairs:
-            for u in transformer.units:
-                generated.append(f"{a}_minus_{b}__{_UNIT_NAMES[u]}")
-    if transformer.reference_dates:
-        for col in transformer.reference_dates:
-            for u in transformer.units:
-                generated.append(f"{col}_since_ref__{_UNIT_NAMES[u]}")
-    dt_cols = _diff_cols_used(transformer)
-    if transformer.drop_columns:
-        return [c for c in input_columns if c not in dt_cols] + generated
-    return list(input_columns) + generated
 
 
 @get_input_onnx_type.register(DiffFeatures)
@@ -1131,15 +1070,6 @@ def _compute_days_in_month(month: str, is_leap: str,
     return dim
 
 
-@get_output_columns.register(TimeBinFeatures)
-def _tbf_output_columns(transformer: TimeBinFeatures, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__{b}" for col in (transformer._subset or []) for b in transformer.bin_types]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
-
 @get_input_onnx_type.register(TimeBinFeatures)
 def _tbf_input_type(transformer: TimeBinFeatures, col: str) -> int:
     if col in (transformer._subset or []):
@@ -1386,15 +1316,6 @@ def _ref_dt_to_ticks(ref_dt: _datetime, time_unit: str) -> int:
     return int(total_seconds * scale)
 
 
-@get_output_columns.register(DurationToDatetime)
-def _dtd_output_columns(transformer: DurationToDatetime, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__datetime" for col in transformer._subset]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset)
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
-
 @get_input_onnx_type.register(DurationToDatetime)
 def _dtd_input_type(transformer: DurationToDatetime, col: str) -> int:
     # Numeric offset columns are int64
@@ -1541,22 +1462,6 @@ def _holiday_days_array(transformer: HolidayFeatures) -> np.ndarray:
         sorted((d - _HOLIDAY_EPOCH).days for d in transformer._holidays),
         dtype=np.int64,
     ).reshape(1, -1)
-
-
-@get_output_columns.register(HolidayFeatures)
-def _hf_output_columns(transformer: HolidayFeatures, input_columns: list[str]) -> list[str]:
-    dist_feats = {"nearest_holiday_distance", "days_to_holiday", "days_from_holiday"}
-    generated = [
-        f"{col}__{feat}"
-        for col in (transformer._subset or [])
-        for feat in transformer.features
-        # distance features are only generated when holidays were fitted (mirrors Polars)
-        if feat not in dist_feats or transformer._holidays
-    ]
-    if transformer.drop_columns:
-        dropped = set(transformer._subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
 
 
 @get_input_onnx_type.register(HolidayFeatures)

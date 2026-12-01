@@ -16,7 +16,8 @@ Identity node. New selectors inherit it by subclassing ``_BaseSelector``.
 from __future__ import annotations
 
 from ..feature_selection._base_selector import _BaseSelector
-from ._converters import get_output_columns, to_onnx_nodes
+from ._converters import to_onnx_nodes
+from ._output_columns import get_output_columns  # noqa: F401
 
 try:
     import onnx
@@ -26,13 +27,6 @@ except ImportError as exc:  # pragma: no cover
         "The 'onnx' package is required for ONNX export. "
         "Install it with: pip install gators[onnx]"
     ) from exc
-
-
-@get_output_columns.register(_BaseSelector)
-def _selector_output_columns(transformer: _BaseSelector, input_columns: list[str]) -> list[str]:
-    """Return ``input_columns`` without the columns the selector drops."""
-    dropped = set(transformer._columns_to_drop)
-    return [c for c in input_columns if c not in dropped]
 
 
 @to_onnx_nodes.register(_BaseSelector)

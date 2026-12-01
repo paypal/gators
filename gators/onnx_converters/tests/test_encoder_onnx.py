@@ -552,3 +552,11 @@ def test_woe_encoder_default_used_for_unknown(target):
     enc = WOEEncoder(subset=["cat"], default=-3.0).fit(X, target)
     X_new = pl.DataFrame({"cat": ["foo", "UNSEEN"]})
     assert_onnx_close(run_onnx(to_onnx_graph(enc), X_new), enc.transform(X_new))
+
+
+@pytest.mark.parametrize("dtype", [pl.Categorical, pl.Enum(["true", "false"])])
+@pytest.mark.parametrize("encoder", [OrdinalEncoder, CountEncoder])
+def test_categorical_column_with_boolean_spelled_categories(encoder, dtype):
+    X = pl.DataFrame({"F": ["true", "false", "true", "false"]}).cast({"F": dtype})
+    enc = encoder().fit(X)
+    assert_onnx_close(run_onnx(to_onnx_graph(enc), X), enc.transform(X), atol=1e-6)

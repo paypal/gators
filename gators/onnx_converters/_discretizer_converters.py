@@ -33,10 +33,10 @@ from ._converters import (
     _POLARS_TO_ONNX,
     _onnx_type_to_numpy,
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     to_onnx_nodes,
 )
+from ._output_columns import get_output_columns  # noqa: F401
 
 try:
     import numpy as np
@@ -52,22 +52,6 @@ except ImportError as exc:  # pragma: no cover
 
 
 # ── Schema hook ───────────────────────────────────────────────────────────────
-
-@get_output_columns.register(_BaseDiscretizer)
-def _discretizer_output_columns(transformer: _BaseDiscretizer, input_columns: list[str]) -> list[str]:
-    targeted = set(transformer._column_mapping)
-    if transformer.drop_columns:
-        passthrough = [c for c in input_columns if c not in targeted]
-    else:
-        passthrough = list(input_columns)
-    # inplace=True → output cols keep original names (same as input)
-    # inplace=False → _column_mapping values give the new names
-    if transformer.inplace:
-        return list(input_columns)  # columns stay in place; output schema unchanged
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        return passthrough + new_cols
-    return passthrough + new_cols
 
 
 # ── ONNX nodes ────────────────────────────────────────────────────────────────

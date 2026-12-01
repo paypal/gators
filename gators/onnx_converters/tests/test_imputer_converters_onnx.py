@@ -509,3 +509,13 @@ def test_numeric_imputer_date_column_passes_through():
     out = run_onnx(to_onnx_graph(imputer), X)
     assert list(out["A__impute_median"]) == [1.0, 2.0, 3.0]
     assert "D__impute_median" in out
+
+
+@pytest.mark.parametrize("params", [{}, {"inplace": False, "drop_columns": False}])
+def test_numeric_imputer_temporal_column_passes_through(params):
+    import datetime as dt
+
+    X = pl.DataFrame({"d": [dt.date(2020, 1, 1), None], "v": [1.0, None]})
+    imp = NumericImputer(strategy="median", subset=["d", "v"], **params).fit(X)
+    names = [o.name for o in to_onnx_graph(imp).graph.output]
+    assert names == imp.transform(X).columns

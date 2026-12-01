@@ -19,10 +19,10 @@ import onnx.numpy_helper
 from ..decomposition._base_decomposition import _BaseDecomposition
 from ._converters import (
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     to_onnx_nodes,
 )
+from ._output_columns import get_output_columns  # noqa: F401
 
 try:
     import onnx
@@ -38,15 +38,6 @@ except ImportError as exc:  # pragma: no cover
 def _compute_type(transformer: _BaseDecomposition) -> int:
     types = {get_input_onnx_type(transformer, col) for col in transformer._subset or []}
     return TensorProto.DOUBLE if TensorProto.DOUBLE in types else TensorProto.FLOAT
-
-
-@get_output_columns.register(_BaseDecomposition)
-def _decomposition_output_columns(transformer: _BaseDecomposition, input_columns: list[str]) -> list[str]:
-    generated = transformer.feature_names_out_
-    if transformer.drop_columns:
-        dropped = set(transformer._subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
 
 
 @get_output_onnx_type.register(_BaseDecomposition)

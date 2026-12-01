@@ -2,6 +2,9 @@
 # OnnxNotSupportedError has no onnx dependency and must always be importable.
 from ._exceptions import OnnxNotSupportedError
 
+# Output-column tracing has no onnx dependency and must always be importable.
+from ._output_columns import get_output_columns
+
 try:
     from . import (
         _clipper_converters,  # noqa: F401
@@ -24,7 +27,6 @@ try:
     from ._converters import (
         check_pipeline_onnx_compatibility,
         get_input_onnx_type,
-        get_output_columns,
         get_output_onnx_type,
         to_onnx_nodes,
     )
@@ -36,7 +38,7 @@ except ImportError as _e:  # pragma: no cover
         raise _msg
 
     to_onnx_nodes = _unavailable  # type: ignore[assignment]
-    get_input_onnx_type = get_output_columns = get_output_onnx_type = _unavailable  # type: ignore[assignment]
+    get_input_onnx_type = get_output_onnx_type = _unavailable  # type: ignore[assignment]
 
 try:
     from ._export import (

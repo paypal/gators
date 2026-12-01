@@ -178,15 +178,15 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
             tree.fit(X_col, y.to_numpy() if hasattr(y, "to_numpy") else y)
 
             # Extract split thresholds from LightGBM tree structure
-            thresholds = []
-            tree_X = tree.booster_.trees_to_dataframe()
-
-            # Get all split nodes (not leaf nodes)
-            split_nodes = tree_X[tree_X["split_gain"].notna()]
-
-            # Extract threshold values from split nodes
-            if not split_nodes.empty:
-                thresholds = split_nodes["threshold"].dropna().tolist()
+            thresholds: list = []
+            for tree_info in tree.booster_.dump_model()["tree_info"]:
+                stack = [tree_info["tree_structure"]]
+                while stack:
+                    node = stack.pop()
+                    if "split_index" in node:
+                        thresholds.append(float(node["threshold"]))
+                        stack.append(node["left_child"])
+                        stack.append(node["right_child"])
 
             # Sort and deduplicate thresholds to create bin boundaries
             if thresholds:

@@ -824,3 +824,44 @@ def test_inverse_transform_requires_fit():
 
     with pytest.raises(NotFittedError):
         Pipeline(steps=[("std", StandardScaler())]).inverse_transform(pl.DataFrame({"A": [1.0]}))
+
+
+def test_column_tracing_works_without_onnx():
+    """get_initial_features/trim_to must not depend on the optional onnx extra."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys\n"
+        "class B:\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        "        if name.split('.')[0] in ('onnx', 'onnxruntime'):\n"
+        "            raise ImportError(name)\n"
+        "sys.meta_path.insert(0, B())\n"
+        "import polars as pl\n"
+        "from gators.data_cleaning import DropColumns\n"
+        "from gators.pipeline import Pipeline\n"
+        "X = pl.DataFrame({'A': [1.0, 2.0], 'B': [3.0, 4.0], 'C': [5.0, 6.0]})\n"
+        "pipe = Pipeline(steps=[('drop', DropColumns(subset=['C']))]).fit(X)\n"
+        "print(pipe.get_initial_features())\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "['A', 'B']"
+
+
+def test_inverse_transform_accepts_lazy_frame():
+    from gators.scalers import MinmaxScaler
+
+    X = pl.DataFrame({"A": [1.0, 2.0, 3.0]})
+    pipe = Pipeline(steps=[("mm", MinmaxScaler())]).fit(X)
+    out = pipe.inverse_transform(pipe.transform(X).lazy())
+    assert out["A"].to_list() == [1.0, 2.0, 3.0]
+
+
+def test_fit_transform_x_y_collects_lazy_input():
+    X = pl.DataFrame({"A": [1.0, None, 3.0]})
+    pipe = Pipeline(steps=[("imp", NumericImputer(strategy="mean"))])
+    out, y = pipe._fit_transform_x_y(X.lazy(), None)
+    assert out["A"].to_list() == [1.0, 2.0, 3.0]
+    assert y is None

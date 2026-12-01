@@ -49,11 +49,11 @@ from ._converters import (
     _POLARS_TO_ONNX,
     _onnx_type_to_numpy,
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     to_onnx_nodes,
 )
 from ._exceptions import OnnxNotSupportedError
+from ._output_columns import get_output_columns  # noqa: F401
 
 try:
     import numpy as np
@@ -73,10 +73,6 @@ except ImportError as exc:  # pragma: no cover
 # schema.  get_output_columns removes the dropped columns; to_onnx_nodes emits
 # Identity pass-through for every surviving column.
 
-def _drop_output_cols(input_columns: list[str], to_drop: list[str]) -> list[str]:
-    dropped = set(to_drop or [])
-    return [c for c in input_columns if c not in dropped]
-
 
 def _identity_passthrough(input_names: dict[str, str], output_names: dict[str, str]) -> tuple[list[onnx.NodeProto], list]:
     return [
@@ -86,19 +82,9 @@ def _identity_passthrough(input_names: dict[str, str], output_names: dict[str, s
     ], []
 
 
-@get_output_columns.register(DropColumns)
-def _(transformer: DropColumns, input_columns: list[str]) -> list[str]:
-    return _drop_output_cols(input_columns, transformer._subset or [])
-
-
 @to_onnx_nodes.register(DropColumns)
 def _(transformer: DropColumns, input_names, output_names, errors="coerce"):
     return _identity_passthrough(input_names, output_names)
-
-
-@get_output_columns.register(SelectColumns)
-def _(transformer: SelectColumns, input_columns: list[str]) -> list[str]:
-    return [c for c in transformer._subset if c in input_columns]
 
 
 @to_onnx_nodes.register(SelectColumns)
@@ -106,19 +92,9 @@ def _(transformer: SelectColumns, input_names, output_names, errors="coerce"):
     return _identity_passthrough(input_names, output_names)
 
 
-@get_output_columns.register(DropConstantColumns)
-def _(transformer: DropConstantColumns, input_columns: list[str]) -> list[str]:
-    return _drop_output_cols(input_columns, transformer._to_drop)
-
-
 @to_onnx_nodes.register(DropConstantColumns)
 def _(transformer: DropConstantColumns, input_names, output_names, errors="coerce"):
     return _identity_passthrough(input_names, output_names)
-
-
-@get_output_columns.register(DropHighNaNRatio)
-def _(transformer: DropHighNaNRatio, input_columns: list[str]) -> list[str]:
-    return _drop_output_cols(input_columns, transformer._to_drop)
 
 
 @to_onnx_nodes.register(DropHighNaNRatio)
@@ -126,19 +102,9 @@ def _(transformer: DropHighNaNRatio, input_names, output_names, errors="coerce")
     return _identity_passthrough(input_names, output_names)
 
 
-@get_output_columns.register(DropNearConstantColumns)
-def _(transformer: DropNearConstantColumns, input_columns: list[str]) -> list[str]:
-    return _drop_output_cols(input_columns, transformer._to_drop)
-
-
 @to_onnx_nodes.register(DropNearConstantColumns)
 def _(transformer: DropNearConstantColumns, input_names, output_names, errors="coerce"):
     return _identity_passthrough(input_names, output_names)
-
-
-@get_output_columns.register(DropDuplicateColumns)
-def _(transformer: DropDuplicateColumns, input_columns: list[str]) -> list[str]:
-    return _drop_output_cols(input_columns, transformer.columns_to_drop_)
 
 
 @to_onnx_nodes.register(DropDuplicateColumns)
@@ -146,19 +112,9 @@ def _(transformer: DropDuplicateColumns, input_names, output_names, errors="coer
     return _identity_passthrough(input_names, output_names)
 
 
-@get_output_columns.register(VarianceFilter)
-def _(transformer: VarianceFilter, input_columns: list[str]) -> list[str]:
-    return _drop_output_cols(input_columns, transformer._to_drop)
-
-
 @to_onnx_nodes.register(VarianceFilter)
 def _(transformer: VarianceFilter, input_names, output_names, errors="coerce"):
     return _identity_passthrough(input_names, output_names)
-
-
-@get_output_columns.register(CorrelationFilter)
-def _(transformer: CorrelationFilter, input_columns: list[str]) -> list[str]:
-    return _drop_output_cols(input_columns, transformer._to_drop)
 
 
 @to_onnx_nodes.register(CorrelationFilter)
@@ -179,11 +135,6 @@ def _rename_input_onnx_type(transformer: RenameColumns, col: str) -> int:
     if dtype in (pl.String, pl.Utf8):
         return TensorProto.STRING
     return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
-
-
-@get_output_columns.register(RenameColumns)
-def _(transformer: RenameColumns, input_columns: list[str]) -> list[str]:
-    return [transformer.column_mapping.get(c, c) for c in input_columns]
 
 
 @get_output_onnx_type.register(RenameColumns)
@@ -256,17 +207,6 @@ _CAST_DTYPE_TO_ONNX: dict[Any, int] = {
     pl.UInt64: TensorProto.UINT64,
     pl.Boolean: TensorProto.BOOL,
 }
-
-
-@get_output_columns.register(CastColumns)
-def _cast_output_cols(transformer: CastColumns, input_columns: list[str]) -> list[str]:
-    if transformer.inplace or not transformer._column_mapping:
-        return list(input_columns)
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer._column_mapping)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
 
 
 @get_input_onnx_type.register(CastColumns)
@@ -464,16 +404,6 @@ def _cast_columns_to_onnx_nodes(
 
 # ── RoundSignificantDigits ────────────────────────────────────────────────────
 
-@get_output_columns.register(RoundSignificantDigits)
-def _rsd_output_columns(transformer: RoundSignificantDigits, input_columns: list[str]) -> list[str]:
-    if transformer.inplace:
-        return list(input_columns)
-    subset = set(transformer._subset or [])
-    new_cols = [transformer._column_mapping[c][0] for c in (transformer._subset or [])]
-    if transformer.drop_columns:
-        return [c for c in input_columns if c not in subset] + new_cols
-    return list(input_columns) + new_cols
-
 
 @to_onnx_nodes.register(RoundSignificantDigits)
 def _rsd_to_onnx_nodes(
@@ -571,25 +501,11 @@ from ..data_cleaning.high_cardinality_filter import HighCardinalityFilter  # noq
 from ..data_cleaning.replace import Replace  # noqa: E402
 
 
-@get_output_columns.register(DropLowCardinality)
-def _drop_low_cardinality_output_cols(
-    transformer: DropLowCardinality, input_columns: list[str]
-) -> list[str]:
-    return _drop_output_cols(input_columns, transformer._to_drop)
-
-
 @to_onnx_nodes.register(DropLowCardinality)
 def _drop_low_cardinality_to_onnx_nodes(
     transformer: DropLowCardinality, input_names, output_names, errors="coerce"
 ):
     return _identity_passthrough(input_names, output_names)
-
-
-@get_output_columns.register(HighCardinalityFilter)
-def _high_cardinality_filter_output_cols(
-    transformer: HighCardinalityFilter, input_columns: list[str]
-) -> list[str]:
-    return _drop_output_cols(input_columns, transformer._to_drop)
 
 
 @to_onnx_nodes.register(HighCardinalityFilter)
