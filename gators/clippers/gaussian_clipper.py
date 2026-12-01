@@ -167,6 +167,10 @@ class GaussianClipper(_BaseClipper):
             self._column_mapping = {col: [f"{col}__clip_gaussian"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
+        if not self._subset:  # no numeric column to clip
+            self._clip_bounds = {}
+            return self
+
         # Compute mean and std for each column in a single pass
         stats = X.select(
             [pl.col(c).mean().alias(f"{c}_mean") for c in self._subset]

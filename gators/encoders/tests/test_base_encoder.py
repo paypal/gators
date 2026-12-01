@@ -143,3 +143,16 @@ def test_missing_category_default_value():
 
 if __name__ == "__main__":
     pytest.main()
+
+
+def test_validate_categories_skips_columns_absent_from_x():
+    from gators.encoders._base_encoder import _validate_categories
+
+    X = pl.DataFrame({"A": ["a", "zzz"]})
+    _validate_categories("Enc", X, {"B": ["a"]}, "error", "error")
+
+
+def test_validate_categories_with_nothing_known_is_noop():
+    from gators.encoders._base_encoder import _validate_categories
+
+    _validate_categories("Enc", pl.DataFrame({"A": ["a"]}), {}, "error", "value")

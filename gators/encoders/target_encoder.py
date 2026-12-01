@@ -256,17 +256,18 @@ class TargetEncoder(_BaseEncoder):
         prior_of: dict[str, float] = {}
         groups = stats.partition_by("variable", as_dict=True)
         for col in X.columns:
+            # A column whose categories ``min_count`` all dropped keeps an empty
+            # mapping, so every value is encoded as an unknown category.
             group = groups.get((col,))
-            if group is None:
-                continue
-            values = group["value"].to_list()
+            values = [] if group is None else group["value"].to_list()
             keys = self._output_names(col) if self._multiclass else [col]
             for i, key in enumerate(keys):
-                mapping[key] = dict(zip(values, group[f"e{i}"].to_list(), strict=True))
+                encoded = [] if group is None else group[f"e{i}"].to_list()
+                mapping[key] = dict(zip(values, encoded, strict=True))
                 prior_of[key] = priors[i]
         return mapping, prior_of
 
-    def fit(self, X: pl.DataFrame, y: pl.Series) -> "TargetEncoder":
+    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "TargetEncoder":
         """Fit the transformer by computing the target encoding of each category.
 
         Parameters
@@ -346,8 +347,6 @@ class TargetEncoder(_BaseEncoder):
         for col in self._subset or []:
             for name in self._column_mapping.get(col, []):
                 key = name if self._multiclass else col
-                if key not in mapping:
-                    continue
                 out = col if self.inplace and not self._multiclass else name
                 exprs.append(
                     self._encode_expr(col, mapping[key], self._prior(key, priors)).alias(out)
@@ -422,7 +421,7 @@ class TargetEncoder(_BaseEncoder):
         >>> enc.transform(X)["A"].round(3).to_list()
         [0.667, 0.667, 0.667, 0.667, 0.667, 0.667]
         """
-        if isinstance(X, pl.LazyFrame):
+        if isinstance(X, pl.LazyFrame):  # pragma: no cover - the base wrapper collects first
             X = X.collect()
         self.fit(X, y)
         if self.cv is None:

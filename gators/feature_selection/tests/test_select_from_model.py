@@ -143,3 +143,12 @@ def test_no_numeric_columns():
     sel = SelectFromModel(estimator=LinearRegression()).fit(X, pl.Series([0.0, 1.0]))
     assert sel.transform(X).columns == ["s"]
     assert sel.estimator_ is None
+
+
+def test_auto_importance_getter_requires_coef_or_importances():
+    from sklearn.cluster import KMeans
+
+    X = pl.DataFrame({"A": [1.0, 2.0, 3.0, 4.0]})
+    sel = SelectFromModel(estimator=KMeans(n_clusters=2, n_init=1, random_state=0))
+    with pytest.raises(ValueError, match="neither `coef_` nor `feature_importances_`"):
+        sel.fit(X, pl.Series([0, 1, 0, 1]))

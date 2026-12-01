@@ -58,3 +58,11 @@ def test_subset_param_unchanged_and_clone(X):
     scaler = MaxAbsScaler().fit(X)
     assert scaler.subset is None
     assert clone(scaler).get_params() == scaler.get_params()
+
+
+def test_inverse_transform_keeps_scaled_columns_when_drop_columns_false():
+    X = pl.DataFrame({"A": [1.0, -2.0]})
+    scaler = MaxAbsScaler(inplace=False, drop_columns=False).fit(X)
+    out = scaler.inverse_transform(scaler.transform(X).drop("A"))
+    assert out.columns == ["A__maxabs_scale", "A"]
+    assert out["A"].to_list() == [1.0, -2.0]

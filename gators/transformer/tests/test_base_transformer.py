@@ -920,3 +920,106 @@ class TestSchemaValidation:
     def test_align_schema_requires_fit(self, X):
         with pytest.raises(NotFittedError):
             SubsetTransformer().align_schema(X)
+
+
+# ---------------------------------------------------------------------------
+# Fallbacks of get_feature_names_out when transform fails on an empty frame
+# ---------------------------------------------------------------------------
+
+
+class _FailsOnEmpty:
+    """Mixin whose transform raises on an empty frame, so the schema probe fails."""
+
+    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        if X.height == 0:
+            raise RuntimeError("needs rows")
+        return X
+
+
+class EmptyFailingNoMapping(_FailsOnEmpty, _BaseTransformer):
+    def fit(self, X, y=None):
+        return self
+
+    transform = _FailsOnEmpty.transform
+
+
+class EmptyFailingSelector(_FailsOnEmpty, _BaseTransformer):
+    _selected_features: list[str] = PrivateAttr(default_factory=list)
+
+    def fit(self, X, y=None):
+        self._selected_features = [X.columns[0]]
+        return self
+
+    transform = _FailsOnEmpty.transform
+
+
+class EmptyFailingMapped(_FailsOnEmpty, _BaseTransformer):
+    inplace: bool = False
+    drop_columns: bool = True
+    _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+
+    def fit(self, X, y=None):
+        self._column_mapping = {X.columns[0]: [f"{X.columns[0]}__new"]}
+        return self
+
+    transform = _FailsOnEmpty.transform
+
+
+class TestFeatureNamesOutFallback:
+    X = pl.DataFrame({"a": [1.0], "b": [2.0]})
+
+    def test_no_mapping(self):
+        assert EmptyFailingNoMapping().fit(self.X).get_feature_names_out() == ["a", "b"]
+
+    def test_selected_features(self):
+        assert EmptyFailingSelector().fit(self.X).get_feature_names_out() == ["a"]
+
+    @pytest.mark.parametrize(
+        ("params", "expected"),
+        [
+            ({"inplace": True}, ["a", "b"]),
+            ({"drop_columns": True}, ["b", "a__new"]),
+            ({"drop_columns": False}, ["a", "b", "a__new"]),
+        ],
+    )
+    def test_column_mapping(self, params, expected):
+        t = EmptyFailingMapped(**params).fit(self.X)
+        assert t.get_feature_names_out() == expected
+
+    def test_no_recorded_schema_skips_probe(self):
+        t = ScalerLike().fit(self.X)
+        t._input_dtypes = {}
+        assert t._probe_feature_names_out() is None
+        assert t.get_feature_names_out() == ["a__scaled", "b__scaled"]
+
+
+class TestLazyKeywordArguments:
+    def test_eager_only_transform_collects_lazy_keyword_frame(self):
+        from gators.imputers import KNNImputer
+
+        X = pl.DataFrame({"a": [1.0, None, 3.0], "b": [1.0, 2.0, 3.0]})
+        imp = KNNImputer(n_neighbors=1).fit(X)
+        out = imp.transform(X=X.lazy())
+        assert_frame_equal(out.collect() if isinstance(out, pl.LazyFrame) else out, imp.transform(X))
+
+    def test_fit_transform_lazy_keyword_frame(self):
+        from gators.encoders import TargetEncoder
+
+        X = pl.DataFrame({"A": ["a", "b", "a", "b"]})
+        y = pl.Series([1.0, 0.0, 1.0, 0.0])
+        out = TargetEncoder(cv=2, shuffle=False).fit_transform(X=X.lazy(), y=y)
+        assert isinstance(out, pl.LazyFrame)
+
+    def test_selector_subset_needs_a_dataframe(self):
+        with pytest.raises(TypeError, match="selector subset needs a polars DataFrame"):
+            StandardScaler(subset=cs.numeric()).fit(np.array([[1.0]]))
+
+
+def test_like_and_filter_target_helpers():
+    from gators.transformer._base_transformer import _filter_target, _like
+
+    other = pl.DataFrame({"a": [1]})
+    assert isinstance(_like(pl.LazyFrame(), other), pl.LazyFrame)
+    assert _like(pl.DataFrame(), other) is other
+    y = pl.DataFrame({"y": [1, 2]})
+    assert_frame_equal(_filter_target(y, pl.Series([True, False])), pl.DataFrame({"y": [1]}))

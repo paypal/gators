@@ -227,3 +227,9 @@ def test_given_column_categories_are_kept():
     encoder = OneHotEncoder(column_categories={"c": ["a"]}).fit(pl.DataFrame({"c": ["a", "b"]}))
     assert encoder.column_categories == {"c": ["a"]}
     assert encoder.subset_ == ["c"]
+
+
+def test_inverse_transform_without_categorical_column_is_identity():
+    X = pl.DataFrame({"A": [1.0, 2.0]})
+    enc = OneHotEncoder().fit(X)
+    assert_frame_equal(enc.inverse_transform(X), X)

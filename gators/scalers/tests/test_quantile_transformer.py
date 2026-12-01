@@ -99,3 +99,17 @@ def test_invalid_params():
         QuantileTransformer(n_quantiles=1)
     with pytest.raises(ValidationError):
         QuantileTransformer(output_distribution="lognormal")
+
+
+def test_no_numeric_column_passes_through():
+    X = pl.DataFrame({"A": ["x", "y"]})
+    qt = QuantileTransformer().fit(X)
+    assert qt.transform(X).equals(X)
+
+
+def test_inverse_transform_keeps_quantile_columns_when_drop_columns_false():
+    X = pl.DataFrame({"A": [1.0, -2.0, 3.0]})
+    qt = QuantileTransformer(inplace=False, drop_columns=False).fit(X)
+    out = qt.inverse_transform(qt.transform(X).drop("A"))
+    assert out.columns == ["A__quantile", "A"]
+    np.testing.assert_allclose(out["A"].to_numpy(), [1.0, -2.0, 3.0])

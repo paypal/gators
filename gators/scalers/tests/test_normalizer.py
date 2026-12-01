@@ -61,3 +61,8 @@ def test_params_unchanged_and_clone(X):
 def test_invalid_norm():
     with pytest.raises(ValidationError):
         Normalizer(norm="l3")
+
+
+def test_no_numeric_column_passes_through():
+    X = pl.DataFrame({"A": ["x", "y"]})
+    assert Normalizer().fit(X).transform(X).equals(X)
