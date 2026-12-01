@@ -13,6 +13,20 @@ sk_preprocessing = pytest.importorskip("sklearn.preprocessing")
 sk_model_selection = pytest.importorskip("sklearn.model_selection")
 
 
+def _sk_accepts_cv_splitter() -> bool:
+    """sklearn < 1.8 TargetEncoder only takes an int ``cv``, not a splitter."""
+    try:
+        sk_preprocessing.TargetEncoder(cv=sk_model_selection.KFold(2))._validate_params()
+    except Exception:
+        return False
+    return True
+
+
+needs_cv_splitter = pytest.mark.skipif(
+    not _sk_accepts_cv_splitter(), reason="sklearn TargetEncoder does not accept a CV splitter"
+)
+
+
 @pytest.fixture
 def X():
     return pl.DataFrame(
@@ -146,6 +160,7 @@ def test_multiclass_matches_sklearn(X, y_multi, smooth):
 # ── internal cross-fitting ────────────────────────────────────────────────────
 
 
+@needs_cv_splitter
 @pytest.mark.parametrize("smooth", ["auto", 1.5])
 def test_cross_fit_continuous_matches_sklearn(X, y_cont, smooth):
     enc = TargetEncoder(smooth=smooth, cv=3, random_state=7)
@@ -159,6 +174,7 @@ def test_cross_fit_continuous_matches_sklearn(X, y_cont, smooth):
     assert not np.allclose(oof.to_numpy(), enc.transform(X).to_numpy())
 
 
+@needs_cv_splitter
 def test_cross_fit_binary_and_multiclass_match_sklearn(X, y_bin, y_multi):
     for y in (y_bin, y_multi):
         enc = TargetEncoder(smooth="auto", cv=2, random_state=3, inplace=False)
