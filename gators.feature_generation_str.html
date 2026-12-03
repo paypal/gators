@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -15,7 +14,7 @@
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
 <meta name="description" content="Module contents:" />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>gators.feature_generation_str package &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,23 +36,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="_static/documentation_options.js?v=9172181d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -63,6 +61,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -77,6 +80,7 @@
     <link rel="search" title="Search" href="search.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -172,7 +176,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -257,7 +261,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -276,8 +280,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -288,8 +291,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -300,7 +302,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -309,7 +311,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -325,7 +327,7 @@
       
         
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -396,8 +398,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -408,8 +409,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -459,7 +459,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">gators.feature_generation_str package</span></li>
@@ -493,7 +493,7 @@ particularly useful for tree-based models to identify patterns in text data.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of string columns to extract features from. If None, all string columns
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of string columns to extract features from. If None, all string columns
 will be used.</p></li>
 <li><p><strong>features</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=</em><em>[</em><em>&quot;n_digits&quot;</em><em>, </em><em>&quot;n_letters&quot;</em><em>, </em><em>&quot;n_uppercase&quot;</em><em>, </em><em>&quot;n_lowercase&quot;</em><em>, </em><em>&quot;n_spaces&quot;</em><em>, </em><em>&quot;n_special&quot;</em><em>]</em>) – <p>Character statistics to generate. Options:</p>
 <ul>
@@ -520,44 +520,43 @@ will be used.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;text&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;Hello123&#39;</span><span class="p">,</span> <span class="s1">&#39;WORLD!!!&#39;</span><span class="p">,</span> <span class="s1">&#39;Test 99&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;email&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;user@test.com&#39;</span><span class="p">,</span> <span class="s1">&#39;ADMIN@SITE.ORG&#39;</span><span class="p">,</span> <span class="s1">&#39;test&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'text'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'Hello123'</span><span class="p">,</span> <span class="s1">'WORLD!!!'</span><span class="p">,</span> <span class="s1">'Test 99'</span><span class="p">,</span> <span class="s1">''</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'email'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'user@test.com'</span><span class="p">,</span> <span class="s1">'ADMIN@SITE.ORG'</span><span class="p">,</span> <span class="s1">'test'</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Basic character counts</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">CharacterStatistics</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;n_digits&#39;</span><span class="p">,</span> <span class="s1">&#39;n_letters&#39;</span><span class="p">,</span> <span class="s1">&#39;n_uppercase&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'text'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">'n_digits'</span><span class="p">,</span> <span class="s1">'n_letters'</span><span class="p">,</span> <span class="s1">'n_uppercase'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
 <span class="go">shape: (4, 5)</span>
-<span class="go">┌──────────┬────────────────┬───────────────┬───────────────────┬─────────────────────┐</span>
-<span class="go">│ text     ┆ email          ┆ text__n_digit ┆ text__n_letters   ┆ text__n_uppercase   │</span>
-<span class="go">│ ---      ┆ ---            ┆ s             ┆ ---               ┆ ---                 │</span>
-<span class="go">│ str      ┆ str            ┆ ---           ┆ i64               ┆ i64                 │</span>
-<span class="go">│          ┆                ┆ i64           ┆                   ┆                     │</span>
-<span class="go">├──────────┼────────────────┼───────────────┼───────────────────┼─────────────────────┤</span>
-<span class="go">│ Hello123 ┆ user@test.com  ┆ 3             ┆ 5                 ┆ 1                   │</span>
-<span class="go">│ WORLD!!! ┆ ADMIN@SITE.ORG ┆ 0             ┆ 5                 ┆ 5                   │</span>
-<span class="go">│ Test 99  ┆ test           ┆ 2             ┆ 4                 ┆ 1                   │</span>
-<span class="go">│          ┆ null           ┆ 0             ┆ 0                 ┆ 0                   │</span>
-<span class="go">└──────────┴────────────────┴───────────────┴───────────────────┴─────────────────────┘</span>
+<span class="go">┌──────────┬────────────────┬────────────────┬─────────────────┬───────────────────┐</span>
+<span class="go">│ text     ┆ email          ┆ text__n_digits ┆ text__n_letters ┆ text__n_uppercase │</span>
+<span class="go">│ ---      ┆ ---            ┆ ---            ┆ ---             ┆ ---               │</span>
+<span class="go">│ str      ┆ str            ┆ f64            ┆ f64             ┆ f64               │</span>
+<span class="go">╞══════════╪════════════════╪════════════════╪═════════════════╪═══════════════════╡</span>
+<span class="go">│ Hello123 ┆ user@test.com  ┆ 3.0            ┆ 5.0             ┆ 1.0               │</span>
+<span class="go">│ WORLD!!! ┆ ADMIN@SITE.ORG ┆ 0.0            ┆ 5.0             ┆ 5.0               │</span>
+<span class="go">│ Test 99  ┆ test           ┆ 2.0            ┆ 4.0             ┆ 1.0               │</span>
+<span class="go">│          ┆ null           ┆ 0.0            ┆ 0.0             ┆ 0.0               │</span>
+<span class="go">└──────────┴────────────────┴────────────────┴─────────────────┴───────────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Ratio features</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">CharacterStatistics</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">,</span> <span class="s1">&#39;email&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;ratio_uppercase&#39;</span><span class="p">,</span> <span class="s1">&#39;ratio_digits&#39;</span><span class="p">,</span> <span class="s1">&#39;ratio_special&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'text'</span><span class="p">,</span> <span class="s1">'email'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">'ratio_uppercase'</span><span class="p">,</span> <span class="s1">'ratio_digits'</span><span class="p">,</span> <span class="s1">'ratio_special'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>Example 3: All features with drop_columns</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">CharacterStatistics</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;n_digits&#39;</span><span class="p">,</span> <span class="s1">&#39;n_letters&#39;</span><span class="p">,</span> <span class="s1">&#39;n_spaces&#39;</span><span class="p">,</span> <span class="s1">&#39;n_special&#39;</span><span class="p">,</span> <span class="s1">&#39;n_unique_chars&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'text'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">'n_digits'</span><span class="p">,</span> <span class="s1">'n_letters'</span><span class="p">,</span> <span class="s1">'n_spaces'</span><span class="p">,</span> <span class="s1">'n_special'</span><span class="p">,</span> <span class="s1">'n_unique_chars'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
@@ -632,85 +631,85 @@ Must have same length as column_groups.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="p">{</span>
-<span class="gp">... </span>    <span class="s1">&#39;cat1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">,</span> <span class="s1">&#39;A&#39;</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span><span class="p">,</span> <span class="s1">&#39;A&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;cat2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;X&#39;</span><span class="p">,</span> <span class="s1">&#39;Y&#39;</span><span class="p">,</span> <span class="s1">&#39;X&#39;</span><span class="p">,</span> <span class="s1">&#39;Y&#39;</span><span class="p">,</span> <span class="s1">&#39;X&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;addr1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;US&#39;</span><span class="p">,</span> <span class="s1">&#39;US&#39;</span><span class="p">,</span> <span class="s1">&#39;UK&#39;</span><span class="p">,</span> <span class="s1">&#39;UK&#39;</span><span class="p">,</span> <span class="s1">&#39;CA&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;amount&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">200</span><span class="p">,</span> <span class="mi">150</span><span class="p">,</span> <span class="mi">300</span><span class="p">,</span> <span class="mi">250</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'cat1'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'A'</span><span class="p">,</span> <span class="s1">'A'</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">,</span> <span class="s1">'A'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'cat2'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'X'</span><span class="p">,</span> <span class="s1">'Y'</span><span class="p">,</span> <span class="s1">'X'</span><span class="p">,</span> <span class="s1">'Y'</span><span class="p">,</span> <span class="s1">'X'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'addr1'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'US'</span><span class="p">,</span> <span class="s1">'US'</span><span class="p">,</span> <span class="s1">'UK'</span><span class="p">,</span> <span class="s1">'UK'</span><span class="p">,</span> <span class="s1">'CA'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'amount'</span><span class="p">:</span> <span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">200</span><span class="p">,</span> <span class="mi">150</span><span class="p">,</span> <span class="mi">300</span><span class="p">,</span> <span class="mi">250</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Basic combination</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">CombineFeatures</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">column_groups</span><span class="o">=</span><span class="p">[[</span><span class="s1">&#39;cat1&#39;</span><span class="p">,</span> <span class="s1">&#39;cat2&#39;</span><span class="p">]]</span>
+<span class="gp">... </span>    <span class="n">column_groups</span><span class="o">=</span><span class="p">[[</span><span class="s1">'cat1'</span><span class="p">,</span> <span class="s1">'cat2'</span><span class="p">]]</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span>
 <span class="go">shape: (5, 5)</span>
-<span class="go">┌───────┬───────┬───────┬────────┬──────────────┐</span>
+<span class="go">┌──────┬──────┬───────┬────────┬────────────┐</span>
 <span class="go">│ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ cat1__cat2 │</span>
-<span class="go">│ ---   ┆ ---   ┆ ---   ┆ ---    ┆ ---          │</span>
-<span class="go">│ str   ┆ str   ┆ str   ┆ i64    ┆ str          │</span>
-<span class="go">╞═══════╪═══════╪═══════╪════════╪══════════════╡</span>
-<span class="go">│ A     ┆ X     ┆ US    ┆ 100    ┆ A_X          │</span>
-<span class="go">│ A     ┆ Y     ┆ US    ┆ 200    ┆ A_Y          │</span>
-<span class="go">│ B     ┆ X     ┆ UK    ┆ 150    ┆ B_X          │</span>
-<span class="go">│ B     ┆ Y     ┆ UK    ┆ 300    ┆ B_Y          │</span>
-<span class="go">│ A     ┆ X     ┆ CA    ┆ 250    ┆ A_X          │</span>
-<span class="go">└───────┴───────┴───────┴────────┴──────────────┘</span>
+<span class="go">│ ---  ┆ ---  ┆ ---   ┆ ---    ┆ ---        │</span>
+<span class="go">│ str  ┆ str  ┆ str   ┆ i64    ┆ str        │</span>
+<span class="go">╞══════╪══════╪═══════╪════════╪════════════╡</span>
+<span class="go">│ A    ┆ X    ┆ US    ┆ 100    ┆ A_X        │</span>
+<span class="go">│ A    ┆ Y    ┆ US    ┆ 200    ┆ A_Y        │</span>
+<span class="go">│ B    ┆ X    ┆ UK    ┆ 150    ┆ B_X        │</span>
+<span class="go">│ B    ┆ Y    ┆ UK    ┆ 300    ┆ B_Y        │</span>
+<span class="go">│ A    ┆ X    ┆ CA    ┆ 250    ┆ A_X        │</span>
+<span class="go">└──────┴──────┴───────┴────────┴────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Multiple combinations</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">CombineFeatures</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">column_groups</span><span class="o">=</span><span class="p">[[</span><span class="s1">&#39;cat1&#39;</span><span class="p">,</span> <span class="s1">&#39;cat2&#39;</span><span class="p">],</span> <span class="p">[</span><span class="s1">&#39;cat1&#39;</span><span class="p">,</span> <span class="s1">&#39;addr1&#39;</span><span class="p">]]</span>
+<span class="gp">... </span>    <span class="n">column_groups</span><span class="o">=</span><span class="p">[[</span><span class="s1">'cat1'</span><span class="p">,</span> <span class="s1">'cat2'</span><span class="p">],</span> <span class="p">[</span><span class="s1">'cat1'</span><span class="p">,</span> <span class="s1">'addr1'</span><span class="p">]]</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span>
 <span class="go">shape: (5, 6)</span>
-<span class="go">┌───────┬───────┬───────┬────────┬──────────────┬───────────────┐</span>
-<span class="go">│ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ cat1__cat2 ┆ cat1__addr1  │</span>
-<span class="go">│ ---   ┆ ---   ┆ ---   ┆ ---    ┆ ---          ┆ ---           │</span>
-<span class="go">│ str   ┆ str   ┆ str   ┆ i64    ┆ str          ┆ str           │</span>
-<span class="go">╞═══════╪═══════╪═══════╪════════╪══════════════╪═══════════════╡</span>
-<span class="go">│ A     ┆ X     ┆ US    ┆ 100    ┆ A_X          ┆ A_US          │</span>
-<span class="go">│ A     ┆ Y     ┆ US    ┆ 200    ┆ A_Y          ┆ A_US          │</span>
-<span class="go">│ B     ┆ X     ┆ UK    ┆ 150    ┆ B_X          ┆ B_UK          │</span>
-<span class="go">│ B     ┆ Y     ┆ UK    ┆ 300    ┆ B_Y          ┆ B_UK          │</span>
-<span class="go">│ A     ┆ X     ┆ CA    ┆ 250    ┆ A_X          ┆ A_CA          │</span>
-<span class="go">└───────┴───────┴───────┴────────┴──────────────┴───────────────┘</span>
+<span class="go">┌──────┬──────┬───────┬────────┬────────────┬─────────────┐</span>
+<span class="go">│ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ cat1__cat2 ┆ cat1__addr1 │</span>
+<span class="go">│ ---  ┆ ---  ┆ ---   ┆ ---    ┆ ---        ┆ ---         │</span>
+<span class="go">│ str  ┆ str  ┆ str   ┆ i64    ┆ str        ┆ str         │</span>
+<span class="go">╞══════╪══════╪═══════╪════════╪════════════╪═════════════╡</span>
+<span class="go">│ A    ┆ X    ┆ US    ┆ 100    ┆ A_X        ┆ A_US        │</span>
+<span class="go">│ A    ┆ Y    ┆ US    ┆ 200    ┆ A_Y        ┆ A_US        │</span>
+<span class="go">│ B    ┆ X    ┆ UK    ┆ 150    ┆ B_X        ┆ B_UK        │</span>
+<span class="go">│ B    ┆ Y    ┆ UK    ┆ 300    ┆ B_Y        ┆ B_UK        │</span>
+<span class="go">│ A    ┆ X    ┆ CA    ┆ 250    ┆ A_X        ┆ A_CA        │</span>
+<span class="go">└──────┴──────┴───────┴────────┴────────────┴─────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 3: Custom separator and column names</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">CombineFeatures</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">column_groups</span><span class="o">=</span><span class="p">[[</span><span class="s1">&#39;cat1&#39;</span><span class="p">,</span> <span class="s1">&#39;cat2&#39;</span><span class="p">,</span> <span class="s1">&#39;addr1&#39;</span><span class="p">]],</span>
-<span class="gp">... </span>    <span class="n">separator</span><span class="o">=</span><span class="s1">&#39;|&#39;</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">new_column_names</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;uid&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="n">column_groups</span><span class="o">=</span><span class="p">[[</span><span class="s1">'cat1'</span><span class="p">,</span> <span class="s1">'cat2'</span><span class="p">,</span> <span class="s1">'addr1'</span><span class="p">]],</span>
+<span class="gp">... </span>    <span class="n">separator</span><span class="o">=</span><span class="s1">'|'</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">new_column_names</span><span class="o">=</span><span class="p">[</span><span class="s1">'uid'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span>
 <span class="go">shape: (5, 5)</span>
-<span class="go">┌───────┬───────┬───────┬────────┬──────────┐</span>
-<span class="go">│ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ uid      │</span>
-<span class="go">│ ---   ┆ ---   ┆ ---   ┆ ---    ┆ ---      │</span>
-<span class="go">│ str   ┆ str   ┆ str   ┆ i64    ┆ str      │</span>
-<span class="go">╞═══════╪═══════╪═══════╪════════╪══════════╡</span>
-<span class="go">│ A     ┆ X     ┆ US    ┆ 100    ┆ A|X|US   │</span>
-<span class="go">│ A     ┆ Y     ┆ US    ┆ 200    ┆ A|Y|US   │</span>
-<span class="go">│ B     ┆ X     ┆ UK    ┆ 150    ┆ B|X|UK   │</span>
-<span class="go">│ B     ┆ Y     ┆ UK    ┆ 300    ┆ B|Y|UK   │</span>
-<span class="go">│ A     ┆ X     ┆ CA    ┆ 250    ┆ A|X|CA   │</span>
-<span class="go">└───────┴───────┴───────┴────────┴──────────┘</span>
+<span class="go">┌──────┬──────┬───────┬────────┬────────┐</span>
+<span class="go">│ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ uid    │</span>
+<span class="go">│ ---  ┆ ---  ┆ ---   ┆ ---    ┆ ---    │</span>
+<span class="go">│ str  ┆ str  ┆ str   ┆ i64    ┆ str    │</span>
+<span class="go">╞══════╪══════╪═══════╪════════╪════════╡</span>
+<span class="go">│ A    ┆ X    ┆ US    ┆ 100    ┆ A|X|US │</span>
+<span class="go">│ A    ┆ Y    ┆ US    ┆ 200    ┆ A|Y|US │</span>
+<span class="go">│ B    ┆ X    ┆ UK    ┆ 150    ┆ B|X|UK │</span>
+<span class="go">│ B    ┆ Y    ┆ UK    ┆ 300    ┆ B|Y|UK │</span>
+<span class="go">│ A    ┆ X    ┆ CA    ┆ 250    ┆ A|X|CA │</span>
+<span class="go">└──────┴──────┴───────┴────────┴────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 4: Creating UIDs for fraud detection</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Create composite keys for unique user identification</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">CombineFeatures</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">column_groups</span><span class="o">=</span><span class="p">[</span>
-<span class="gp">... </span>        <span class="p">[</span><span class="s1">&#39;cat1&#39;</span><span class="p">,</span> <span class="s1">&#39;cat2&#39;</span><span class="p">,</span> <span class="s1">&#39;card3&#39;</span><span class="p">],</span>  <span class="c1"># Card combination</span>
-<span class="gp">... </span>        <span class="p">[</span><span class="s1">&#39;cat1&#39;</span><span class="p">,</span> <span class="s1">&#39;addr1&#39;</span><span class="p">],</span>            <span class="c1"># Card + address</span>
-<span class="gp">... </span>        <span class="p">[</span><span class="s1">&#39;email_domain&#39;</span><span class="p">,</span> <span class="s1">&#39;cat1&#39;</span><span class="p">]</span>      <span class="c1"># Email + card</span>
+<span class="gp">... </span>        <span class="p">[</span><span class="s1">'cat1'</span><span class="p">,</span> <span class="s1">'cat2'</span><span class="p">,</span> <span class="s1">'card3'</span><span class="p">],</span>  <span class="c1"># Card combination</span>
+<span class="gp">... </span>        <span class="p">[</span><span class="s1">'cat1'</span><span class="p">,</span> <span class="s1">'addr1'</span><span class="p">],</span>            <span class="c1"># Card + address</span>
+<span class="gp">... </span>        <span class="p">[</span><span class="s1">'email_domain'</span><span class="p">,</span> <span class="s1">'cat1'</span><span class="p">]</span>      <span class="c1"># Email + card</span>
 <span class="gp">... </span>    <span class="p">],</span>
-<span class="gp">... </span>    <span class="n">new_column_names</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;card_uid&#39;</span><span class="p">,</span> <span class="s1">&#39;card_addr_uid&#39;</span><span class="p">,</span> <span class="s1">&#39;email_card_uid&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="n">new_column_names</span><span class="o">=</span><span class="p">[</span><span class="s1">'card_uid'</span><span class="p">,</span> <span class="s1">'card_addr_uid'</span><span class="p">,</span> <span class="s1">'email_card_uid'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="c1"># Can then use these UIDs for frequency encoding or groupby operations</span>
 </pre></div>
@@ -774,30 +773,31 @@ contained within the original column values.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <p>Create an instance of the Contains class:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_generation_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">Contains</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">contains_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;col1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;sub1&#39;</span><span class="p">,</span> <span class="s1">&#39;sub2&#39;</span><span class="p">],</span> <span class="s1">&#39;col2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;sub3&#39;</span><span class="p">]}</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_generation_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">Contains</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">contains_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'col1'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'sub1'</span><span class="p">,</span> <span class="s1">'sub2'</span><span class="p">],</span> <span class="s1">'col2'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'sub3'</span><span class="p">]}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Contains</span><span class="p">(</span><span class="n">contains_dict</span><span class="o">=</span><span class="n">contains_dict</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Fit the transformer:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"col1"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"sub1 here"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"sub2 here"</span><span class="p">],</span>
+<span class="gp">... </span>                   <span class="s2">"col2"</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"sub3 inside"</span><span class="p">,</span> <span class="s2">"no match"</span><span class="p">]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Transform the dataframe:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">&quot;col1&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;sub1 here&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;sub2 here&quot;</span><span class="p">],</span>
-<span class="gp">... </span>                   <span class="s2">&quot;col2&quot;</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;sub3 inside&quot;</span><span class="p">,</span> <span class="s2">&quot;no match&quot;</span><span class="p">]})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (3, 5)</span>
-<span class="go">╭─────────────┬───────────────┬──────────────┬──────────────┬──────────────╮</span>
-<span class="go">│ col1        │ col2          │ col1__sub1   │ col1__sub2   │ col2__sub3   │</span>
-<span class="go">├─────────────┼───────────────┼──────────────┼──────────────┼──────────────┤</span>
-<span class="go">│ sub1 here   │ None          │ True         │ False        │ None         │</span>
-<span class="go">├─────────────┼───────────────┼──────────────┼──────────────┼──────────────┤</span>
-<span class="go">│ None        │ sub3 inside   │ None         │ None         │ False        │</span>
-<span class="go">├─────────────┼───────────────┼──────────────┼──────────────┼──────────────┤</span>
-<span class="go">│ sub2 here   │ no match      │ False        │ True         │ False        │</span>
-<span class="go">╰─────────────┴───────────────┴──────────────┴──────────────┴──────────────╯</span>
+<span class="go">┌───────────┬─────────────┬─────────────────────┬─────────────────────┬─────────────────────┐</span>
+<span class="go">│ col1      ┆ col2        ┆ col1__contains_sub1 ┆ col1__contains_sub2 ┆ col2__contains_sub3 │</span>
+<span class="go">│ ---       ┆ ---         ┆ ---                 ┆ ---                 ┆ ---                 │</span>
+<span class="go">│ str       ┆ str         ┆ f64                 ┆ f64                 ┆ f64                 │</span>
+<span class="go">╞═══════════╪═════════════╪═════════════════════╪═════════════════════╪═════════════════════╡</span>
+<span class="go">│ sub1 here ┆ null        ┆ 1.0                 ┆ 0.0                 ┆ null                │</span>
+<span class="go">│ null      ┆ sub3 inside ┆ null                ┆ null                ┆ 1.0                 │</span>
+<span class="go">│ sub2 here ┆ no match    ┆ 0.0                 ┆ 1.0                 ┆ 0.0                 │</span>
+<span class="go">└───────────┴─────────────┴─────────────────────┴─────────────────────┴─────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -849,30 +849,31 @@ at the end of the original column values.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <p>Create an instance of the Endswith class:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_feneration_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">Endswith</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">endswith_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;col1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;end1&#39;</span><span class="p">,</span> <span class="s1">&#39;end2&#39;</span><span class="p">],</span> <span class="s1">&#39;col2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;end3&#39;</span><span class="p">]}</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_generation_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">Endswith</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">endswith_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'col1'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'end1'</span><span class="p">,</span> <span class="s1">'end2'</span><span class="p">],</span> <span class="s1">'col2'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'end3'</span><span class="p">]}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Endswith</span><span class="p">(</span><span class="n">endswith_dict</span><span class="o">=</span><span class="n">endswith_dict</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Fit the transformer:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"col1"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"this end1"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"that end2"</span><span class="p">],</span>
+<span class="gp">... </span>                   <span class="s2">"col2"</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"one end3"</span><span class="p">,</span> <span class="s2">"another no end"</span><span class="p">]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Transform the dataframe:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">&quot;col1&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;this end1&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;that end2&quot;</span><span class="p">],</span>
-<span class="gp">... </span>                   <span class="s2">&quot;col2&quot;</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;one end3&quot;</span><span class="p">,</span> <span class="s2">&quot;another no end&quot;</span><span class="p">]})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (3, 5)</span>
-<span class="go">╭─────────────┬───────────────┬─────────────────────┬─────────────────────┬─────────────────────╮</span>
-<span class="go">│ col1        │ col2          │ col1__endswith_end1 │ col1__endswith_end2 │ col2__endswith_end3 │</span>
-<span class="go">├─────────────┼───────────────┼─────────────────────┼─────────────────────┼─────────────────────┤</span>
-<span class="go">│ this end1   │ None          │ True                │ False               │ None                │</span>
-<span class="go">├─────────────┼───────────────┼─────────────────────┼─────────────────────┼─────────────────────┤</span>
-<span class="go">│ None        │ one end3      │ None                │ None                │ True                │</span>
-<span class="go">├─────────────┼───────────────┼─────────────────────┼─────────────────────┼─────────────────────┤</span>
-<span class="go">│ that end2   │ another no end│ False               │ True                │                False│</span>
-<span class="go">╰─────────────┴───────────────┴─────────────────────┴─────────────────────┴─────────────────────╯</span>
+<span class="go">┌───────────┬────────────────┬─────────────────────┬─────────────────────┬─────────────────────┐</span>
+<span class="go">│ col1      ┆ col2           ┆ col1__endswith_end1 ┆ col1__endswith_end2 ┆ col2__endswith_end3 │</span>
+<span class="go">│ ---       ┆ ---            ┆ ---                 ┆ ---                 ┆ ---                 │</span>
+<span class="go">│ str       ┆ str            ┆ f64                 ┆ f64                 ┆ f64                 │</span>
+<span class="go">╞═══════════╪════════════════╪═════════════════════╪═════════════════════╪═════════════════════╡</span>
+<span class="go">│ this end1 ┆ null           ┆ 1.0                 ┆ 0.0                 ┆ null                │</span>
+<span class="go">│ null      ┆ one end3       ┆ null                ┆ null                ┆ 1.0                 │</span>
+<span class="go">│ that end2 ┆ another no end ┆ 0.0                 ┆ 1.0                 ┆ 0.0                 │</span>
+<span class="go">└───────────┴────────────────┴─────────────────────┴─────────────────────┴─────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -966,7 +967,7 @@ at the end of the original column values.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of columns to consider for interaction.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of columns to consider for interaction.</p></li>
 <li><p><strong>degree</strong> (<em>conint</em><em>(</em><em>gt=1</em><em>)</em><em>, </em><em>default=2</em>) – Degree of interaction terms.</p></li>
 </ul>
 </dd>
@@ -979,67 +980,67 @@ at the end of the original column values.</p>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;cat&#39;</span><span class="p">,</span> <span class="s1">&#39;dog&#39;</span><span class="p">,</span> <span class="s1">&#39;cat&#39;</span><span class="p">,</span> <span class="s1">&#39;dog&#39;</span><span class="p">,</span> <span class="s1">&#39;cat&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;y&#39;</span><span class="p">,</span> <span class="s1">&#39;y&#39;</span><span class="p">,</span> <span class="s1">&#39;x&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;C&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;red&#39;</span><span class="p">,</span> <span class="s1">&#39;blue&#39;</span><span class="p">,</span> <span class="s1">&#39;green&#39;</span><span class="p">,</span> <span class="s1">&#39;blue&#39;</span><span class="p">,</span> <span class="s1">&#39;red&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'cat'</span><span class="p">,</span> <span class="s1">'dog'</span><span class="p">,</span> <span class="s1">'cat'</span><span class="p">,</span> <span class="s1">'dog'</span><span class="p">,</span> <span class="s1">'cat'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'x'</span><span class="p">,</span> <span class="s1">'x'</span><span class="p">,</span> <span class="s1">'y'</span><span class="p">,</span> <span class="s1">'y'</span><span class="p">,</span> <span class="s1">'x'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'C'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'red'</span><span class="p">,</span> <span class="s1">'blue'</span><span class="p">,</span> <span class="s1">'green'</span><span class="p">,</span> <span class="s1">'blue'</span><span class="p">,</span> <span class="s1">'red'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Interaction with default parameters (degree=2)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">interaction_features</span> <span class="o">=</span> <span class="n">InteractionFeatures</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">interaction_features</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">interaction_features</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">interaction_features</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
-<span class="go">shape: (5, 4)</span>
-<span class="go">┌─────┬─────┬──────┬─────────────┐</span>
-<span class="go">│ A   │ B   │ C    │ A__B        │</span>
-<span class="go">│ --- │ --- │ ---  │ ---         │</span>
-<span class="go">│ str │ str │ str  │ str         │</span>
-<span class="go">├─────┼─────┼──────┼─────────────┤</span>
-<span class="go">│ cat │ x   │ red  │ cat_x       │</span>
-<span class="go">│ dog │ x   │ blue │ dog_x       │</span>
-<span class="go">│ cat │ y   │ green│ cat_y       │</span>
-<span class="go">│ dog │ y   │ blue │ dog_y       │</span>
-<span class="go">│ cat │ x   │ red  │ cat_x       │</span>
-<span class="go">└─────┴─────┴──────┴─────────────┘</span>
+<span class="go">shape: (5, 6)</span>
+<span class="go">┌─────┬─────┬───────┬───────┬───────────┬─────────┐</span>
+<span class="go">│ A   ┆ B   ┆ C     ┆ A__B  ┆ A__C      ┆ B__C    │</span>
+<span class="go">│ --- ┆ --- ┆ ---   ┆ ---   ┆ ---       ┆ ---     │</span>
+<span class="go">│ str ┆ str ┆ str   ┆ str   ┆ str       ┆ str     │</span>
+<span class="go">╞═════╪═════╪═══════╪═══════╪═══════════╪═════════╡</span>
+<span class="go">│ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   │</span>
+<span class="go">│ dog ┆ x   ┆ blue  ┆ dog_x ┆ dog_blue  ┆ x_blue  │</span>
+<span class="go">│ cat ┆ y   ┆ green ┆ cat_y ┆ cat_green ┆ y_green │</span>
+<span class="go">│ dog ┆ y   ┆ blue  ┆ dog_y ┆ dog_blue  ┆ y_blue  │</span>
+<span class="go">│ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   │</span>
+<span class="go">└─────┴─────┴───────┴───────┴───────────┴─────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Interaction with degree=3</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">interaction_features</span> <span class="o">=</span> <span class="n">InteractionFeatures</span><span class="p">(</span><span class="n">degree</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">interaction_features</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">interaction_features</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">interaction_features</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
-<span class="go">shape: (5, 8)</span>
-<span class="go">┌─────┬─────┬──────┬─────────────┬──────────────┬───────────────┬───────────────┐</span>
-<span class="go">│ A   │ B   │ C    │ A__B        │ A__C         │ B__C          │ A__B__C       │</span>
-<span class="go">│ --- │ --- │ ---  │ ---         │ ---          │ ---           │ ---           │</span>
-<span class="go">│ str │ str │ str  │ str         │ str          │ str           │ str           │</span>
-<span class="go">├─────┼─────┼──────┼─────────────┼──────────────┼───────────────┼───────────────┤</span>
-<span class="go">│ cat │ x   │ red  │ cat_x       │ cat_red      │ x_red         │ cat_x_red     │</span>
-<span class="go">│ dog │ x   │ blue │ dog_x       │ dog_blue     │ x_blue        │ dog_x_blue    │</span>
-<span class="go">│ cat │ y   │ green│ cat_y       │ cat_green    │ y_green       │ cat_y_green   │</span>
-<span class="go">│ dog │ y   │ blue │ dog_y       │ dog_blue     │ y_blue        │ dog_y_blue    │</span>
-<span class="go">│ cat │ x   │ red  │ cat_x       │ cat_red      │ x_red         │ cat_x_red     │</span>
-<span class="go">└─────┴─────┴──────┴─────────────┴──────────────┴───────────────┴───────────────┘</span>
+<span class="go">shape: (5, 7)</span>
+<span class="go">┌─────┬─────┬───────┬───────┬───────────┬─────────┬─────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ C     ┆ A__B  ┆ A__C      ┆ B__C    ┆ A__B__C     │</span>
+<span class="go">│ --- ┆ --- ┆ ---   ┆ ---   ┆ ---       ┆ ---     ┆ ---         │</span>
+<span class="go">│ str ┆ str ┆ str   ┆ str   ┆ str       ┆ str     ┆ str         │</span>
+<span class="go">╞═════╪═════╪═══════╪═══════╪═══════════╪═════════╪═════════════╡</span>
+<span class="go">│ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   ┆ cat_x_red   │</span>
+<span class="go">│ dog ┆ x   ┆ blue  ┆ dog_x ┆ dog_blue  ┆ x_blue  ┆ dog_x_blue  │</span>
+<span class="go">│ cat ┆ y   ┆ green ┆ cat_y ┆ cat_green ┆ y_green ┆ cat_y_green │</span>
+<span class="go">│ dog ┆ y   ┆ blue  ┆ dog_y ┆ dog_blue  ┆ y_blue  ┆ dog_y_blue  │</span>
+<span class="go">│ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   ┆ cat_x_red   │</span>
+<span class="go">└─────┴─────┴───────┴───────┴───────────┴─────────┴─────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Interaction with columns=None</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">interaction_features</span> <span class="o">=</span> <span class="n">InteractionFeatures</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">interaction_features</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">interaction_features</span> <span class="o">=</span> <span class="n">InteractionFeatures</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">interaction_features</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">interaction_features</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (5, 4)</span>
-<span class="go">┌─────┬─────┬──────┬─────────────┐</span>
-<span class="go">│ A   │ B   │ C    │ A__B        │</span>
-<span class="go">│ --- │ --- │ ---  │ ---         │</span>
-<span class="go">│ str │ str │ str  │ str         │</span>
-<span class="go">├─────┼─────┼──────┼─────────────┤</span>
-<span class="go">│ cat │ x   │ red  │ cat_x       │</span>
-<span class="go">│ dog │ x   │ blue │ dog_x       │</span>
-<span class="go">│ cat │ y   │ green│ cat_y       │</span>
-<span class="go">│ dog │ y   │ blue │ dog_y       │</span>
-<span class="go">│ cat │ x   │ red  │ cat_x       │</span>
-<span class="go">└─────┴─────┴──────┴─────────────┘</span>
+<span class="go">┌─────┬─────┬───────┬───────┐</span>
+<span class="go">│ A   ┆ B   ┆ C     ┆ A__B  │</span>
+<span class="go">│ --- ┆ --- ┆ ---   ┆ ---   │</span>
+<span class="go">│ str ┆ str ┆ str   ┆ str   │</span>
+<span class="go">╞═════╪═════╪═══════╪═══════╡</span>
+<span class="go">│ cat ┆ x   ┆ red   ┆ cat_x │</span>
+<span class="go">│ dog ┆ x   ┆ blue  ┆ dog_x │</span>
+<span class="go">│ cat ┆ y   ┆ green ┆ cat_y │</span>
+<span class="go">│ dog ┆ y   ┆ blue  ┆ dog_y │</span>
+<span class="go">│ cat ┆ x   ┆ red   ┆ cat_x │</span>
+<span class="go">└─────┴─────┴───────┴───────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1089,7 +1090,7 @@ at the end of the original column values.</p>
 <p>Generates features based on the length of the variables.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of columns to calculate length for.</p>
+<dd class="field-odd"><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of columns to calculate length for.</p>
 </dd>
 </dl>
 <div class="admonition-examples admonition">
@@ -1100,48 +1101,48 @@ at the end of the original column values.</p>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;cat&#39;</span><span class="p">,</span> <span class="s1">&#39;dog&#39;</span><span class="p">,</span> <span class="s1">&#39;cat&#39;</span><span class="p">,</span> <span class="s1">&#39;dog&#39;</span><span class="p">,</span> <span class="s1">&#39;cat&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;yes&#39;</span><span class="p">,</span> <span class="s1">&#39;no&#39;</span><span class="p">,</span> <span class="s1">&#39;yes&#39;</span><span class="p">,</span> <span class="s1">&#39;no&#39;</span><span class="p">,</span> <span class="s1">&#39;yes&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;C&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;quick&#39;</span><span class="p">,</span> <span class="s1">&#39;brown&#39;</span><span class="p">,</span> <span class="s1">&#39;fox&#39;</span><span class="p">,</span> <span class="s1">&#39;jumps&#39;</span><span class="p">,</span> <span class="s1">&#39;over&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'cat'</span><span class="p">,</span> <span class="s1">'dog'</span><span class="p">,</span> <span class="s1">'cat'</span><span class="p">,</span> <span class="s1">'dog'</span><span class="p">,</span> <span class="s1">'cat'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'yes'</span><span class="p">,</span> <span class="s1">'no'</span><span class="p">,</span> <span class="s1">'yes'</span><span class="p">,</span> <span class="s1">'no'</span><span class="p">,</span> <span class="s1">'yes'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'C'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'quick'</span><span class="p">,</span> <span class="s1">'brown'</span><span class="p">,</span> <span class="s1">'fox'</span><span class="p">,</span> <span class="s1">'jumps'</span><span class="p">,</span> <span class="s1">'over'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Calculate lengths with default parameters</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Length</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">encoder</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (5, 6)</span>
-<span class="go">┌─────┬──────┬───────┬──────────┬──────────┬───────────┐</span>
-<span class="go">│ A   │ B    │ C     │ A__length│ B__length│ C__length │</span>
-<span class="go">│ --- │ ---  │ ---   │ ---      │ ---      │ ---       │</span>
-<span class="go">│ str │ str  │ str   │ i64      │ i64      │ i64       │</span>
-<span class="go">├─────┼──────┼───────┼──────────┼──────────┼───────────┤</span>
-<span class="go">│ cat │ yes  │ quick │ 3        │ 3        │ 5         │</span>
-<span class="go">│ dog │ no   │ brown │ 3        │ 2        │ 5         │</span>
-<span class="go">│ cat │ yes  │ fox   │ 3        │ 3        │ 3         │</span>
-<span class="go">│ dog │ no   │ jumps │ 3        │ 2        │ 5         │</span>
-<span class="go">│ cat │ yes  │ over  │ 3        │ 3        │ 4         │</span>
-<span class="go">└─────┴──────┴───────┴──────────┴──────────┴───────────┘</span>
+<span class="go">┌─────┬─────┬───────┬───────────┬───────────┬───────────┐</span>
+<span class="go">│ A   ┆ B   ┆ C     ┆ A__length ┆ B__length ┆ C__length │</span>
+<span class="go">│ --- ┆ --- ┆ ---   ┆ ---       ┆ ---       ┆ ---       │</span>
+<span class="go">│ str ┆ str ┆ str   ┆ f64       ┆ f64       ┆ f64       │</span>
+<span class="go">╞═════╪═════╪═══════╪═══════════╪═══════════╪═══════════╡</span>
+<span class="go">│ cat ┆ yes ┆ quick ┆ 3.0       ┆ 3.0       ┆ 5.0       │</span>
+<span class="go">│ dog ┆ no  ┆ brown ┆ 3.0       ┆ 2.0       ┆ 5.0       │</span>
+<span class="go">│ cat ┆ yes ┆ fox   ┆ 3.0       ┆ 3.0       ┆ 3.0       │</span>
+<span class="go">│ dog ┆ no  ┆ jumps ┆ 3.0       ┆ 2.0       ┆ 5.0       │</span>
+<span class="go">│ cat ┆ yes ┆ over  ┆ 3.0       ┆ 3.0       ┆ 4.0       │</span>
+<span class="go">└─────┴─────┴───────┴───────────┴───────────┴───────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Calculate lengths with columns as a subset</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Length</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;B&#39;</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Length</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'B'</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">encoder</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (5, 4)</span>
-<span class="go">┌─────┬──────┬───────┬──────────┐</span>
-<span class="go">│ A   │ B    │ C     │ B__length│</span>
-<span class="go">│ --- │ ---  │ ---   │ ---      │</span>
-<span class="go">│ str │ str  │ str   │ i64      │</span>
-<span class="go">├─────┼──────┼───────┼──────────┤</span>
-<span class="go">│ cat │ yes  │ quick │ 3        │</span>
-<span class="go">│ dog │ no   │ brown │ 2        │</span>
-<span class="go">│ cat │ yes  │ fox   │ 3        │</span>
-<span class="go">│ dog │ no   │ jumps │ 2        │</span>
-<span class="go">│ cat │ yes  │ over  │ 3        │</span>
-<span class="go">└─────┴──────┴───────┴──────────┘</span>
+<span class="go">┌─────┬─────┬───────┬───────────┐</span>
+<span class="go">│ A   ┆ B   ┆ C     ┆ B__length │</span>
+<span class="go">│ --- ┆ --- ┆ ---   ┆ ---       │</span>
+<span class="go">│ str ┆ str ┆ str   ┆ f64       │</span>
+<span class="go">╞═════╪═════╪═══════╪═══════════╡</span>
+<span class="go">│ cat ┆ yes ┆ quick ┆ 3.0       │</span>
+<span class="go">│ dog ┆ no  ┆ brown ┆ 2.0       │</span>
+<span class="go">│ cat ┆ yes ┆ fox   ┆ 3.0       │</span>
+<span class="go">│ dog ┆ no  ┆ jumps ┆ 2.0       │</span>
+<span class="go">│ cat ┆ yes ┆ over  ┆ 3.0       │</span>
+<span class="go">└─────┴─────┴───────┴───────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1192,24 +1193,27 @@ at the end of the original column values.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <p>Create an instance of the Lower class:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_feneration_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">Lower</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">lower</span> <span class="o">=</span> <span class="n">Lower</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;col1&quot;</span><span class="p">],</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_generation_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">Lower</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lower</span> <span class="o">=</span> <span class="n">Lower</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"col1"</span><span class="p">],</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Fit the transformer:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">lower</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"col1"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Hello"</span><span class="p">,</span> <span class="s2">"WORLD"</span><span class="p">],</span> <span class="s2">"col2"</span><span class="p">:</span> <span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">lower</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Transform the dataframe:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">&quot;col1&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;Hello&quot;</span><span class="p">,</span> <span class="s2">&quot;WORLD&quot;</span><span class="p">],</span> <span class="s2">&quot;col2&quot;</span><span class="p">:</span> <span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">]})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">lower</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">lower</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (2, 3)</span>
 <span class="go">┌───────┬───────┬─────────────┐</span>
-<span class="go">│ col1  │ col2  │ col1__lower │</span>
-<span class="go">├───────┼───────┼─────────────┤</span>
-<span class="go">│ HeLLo │ True  │ hello       │</span>
-<span class="go">│ WORLD │ False │ world       │</span>
+<span class="go">│ col1  ┆ col2  ┆ col1__lower │</span>
+<span class="go">│ ---   ┆ ---   ┆ ---         │</span>
+<span class="go">│ str   ┆ bool  ┆ str         │</span>
+<span class="go">╞═══════╪═══════╪═════════════╡</span>
+<span class="go">│ Hello ┆ true  ┆ hello       │</span>
+<span class="go">│ WORLD ┆ false ┆ world       │</span>
 <span class="go">└───────┴───────┴─────────────┘</span>
 </pre></div>
 </div>
@@ -1217,13 +1221,15 @@ at the end of the original column values.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">lower</span><span class="o">.</span><span class="n">drop_columns</span> <span class="o">=</span> <span class="kc">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">lower</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
-<span class="go">shape: (2, 1)</span>
-<span class="go">┌─────────────┐</span>
-<span class="go">│ col1__lower │</span>
-<span class="go">├─────────────┤</span>
-<span class="go">│ hello       │</span>
-<span class="go">│ world       │</span>
-<span class="go">└─────────────┘</span>
+<span class="go">shape: (2, 2)</span>
+<span class="go">┌───────┬─────────────┐</span>
+<span class="go">│ col2  ┆ col1__lower │</span>
+<span class="go">│ ---   ┆ ---         │</span>
+<span class="go">│ bool  ┆ str         │</span>
+<span class="go">╞═══════╪═════════════╡</span>
+<span class="go">│ true  ┆ hello       │</span>
+<span class="go">│ false ┆ world       │</span>
+<span class="go">└───────┴─────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1276,7 +1282,7 @@ models to capture local text patterns and sequences.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of string columns to extract n-grams from. If None, all string columns
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of string columns to extract n-grams from. If None, all string columns
 will be used.</p></li>
 <li><p><strong>n</strong> (int<em>, </em><em>default=2</em>) – Size of n-grams to extract (e.g., 2 for bigrams, 3 for trigrams).</p></li>
 <li><p><strong>ngram_type</strong> (str<em>, </em><em>default=&quot;char&quot;</em>) – <p>Type of n-grams to extract:</p>
@@ -1289,9 +1295,23 @@ will be used.</p></li>
 Top-k n-grams are selected during fit() based on frequency.</p></li>
 <li><p><strong>min_count</strong> (int<em>, </em><em>default=1</em>) – Minimum number of occurrences for an n-gram to be included.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=False</em>) – Whether to drop the original string columns after feature extraction.</p></li>
+<li><p><strong>ngram_range</strong> (tuple<em>[</em>int<em>, </em>int<em>] or </em><em>None</em><em>, </em><em>default=None</em>) – Lower and upper bound of the n-gram sizes to extract. When set, it
+overrides <code class="docutils literal notranslate"><span class="pre">n</span></code> and the top <code class="docutils literal notranslate"><span class="pre">max_features</span></code> n-grams are chosen across
+all sizes in the range. <code class="docutils literal notranslate"><span class="pre">None</span></code> uses the single size <code class="docutils literal notranslate"><span class="pre">n</span></code>.</p></li>
 </ul>
 </dd>
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="gators.feature_generation_str.NGram.top_ngrams_">
+<span class="sig-name descname"><span class="pre">top_ngrams_</span></span><a class="headerlink" href="#gators.feature_generation_str.NGram.top_ngrams_" title="Link to this definition">#</a></dt>
+<dd><p>Selected n-grams per column (set after <code class="docutils literal notranslate"><span class="pre">fit</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict[str, list[str]]</p>
+</dd>
+</dl>
+</dd></dl>
+
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_generation_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">NGram</span>
@@ -1299,55 +1319,62 @@ Top-k n-grams are selected during fit() based on frequency.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;text&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;hello world&#39;</span><span class="p">,</span> <span class="s1">&#39;hello there&#39;</span><span class="p">,</span> <span class="s1">&#39;world peace&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;desc&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;test data&#39;</span><span class="p">,</span> <span class="s1">&#39;test case&#39;</span><span class="p">,</span> <span class="s1">&#39;data case&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'text'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'hello world'</span><span class="p">,</span> <span class="s1">'hello there'</span><span class="p">,</span> <span class="s1">'world peace'</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'desc'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'test data'</span><span class="p">,</span> <span class="s1">'test case'</span><span class="p">,</span> <span class="s1">'data case'</span><span class="p">,</span> <span class="s1">''</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Character bigrams</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">NGram</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'text'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">n</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">ngram_type</span><span class="o">=</span><span class="s1">&#39;char&#39;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">ngram_type</span><span class="o">=</span><span class="s1">'char'</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">max_features</span><span class="o">=</span><span class="mi">5</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
-<span class="go">[&#39;text&#39;, &#39;desc&#39;, &#39;text__ng_he&#39;, &#39;text__ng_el&#39;, &#39;text__ng_ll&#39;, &#39;text__ng_lo&#39;, &#39;text__ng_o_&#39;]</span>
-<span class="go"># Features for top-5 character bigrams: &#39;he&#39;, &#39;el&#39;, &#39;ll&#39;, &#39;lo&#39;, &#39;o &#39;</span>
+<span class="go">['text', 'desc', 'text__ng_he', 'text__ng_el', 'text__ng_ld', 'text__ng_ll', 'text__ng_lo']</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Word bigrams</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">NGram</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'text'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">n</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">ngram_type</span><span class="o">=</span><span class="s1">&#39;word&#39;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">ngram_type</span><span class="o">=</span><span class="s1">'word'</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">max_features</span><span class="o">=</span><span class="mi">3</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go"># Features for word bigrams: &#39;hello world&#39;, &#39;hello there&#39;, &#39;world peace&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="mi">2</span><span class="p">:]</span>
+<span class="go">['text__ng_hello_there', 'text__ng_hello_world', 'text__ng_world_peace']</span>
 </pre></div>
 </div>
 <p><strong>Example 3: Character trigrams with min_count</strong></p>
+<p>Only trigrams appearing at least twice are kept:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">NGram</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;desc&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'desc'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">n</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">ngram_type</span><span class="o">=</span><span class="s1">&#39;char&#39;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">ngram_type</span><span class="o">=</span><span class="s1">'char'</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">max_features</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">min_count</span><span class="o">=</span><span class="mi">2</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go"># Only trigrams appearing at least 2 times are considered</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="mi">2</span><span class="p">:]</span>
+<span class="go">['desc__ng__ca', 'desc__ng_ase', 'desc__ng_ata', 'desc__ng_cas', 'desc__ng_dat']</span>
 </pre></div>
 </div>
 <p><strong>Example 4: Multiple columns with drop</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">NGram</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">,</span> <span class="s1">&#39;desc&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'text'</span><span class="p">,</span> <span class="s1">'desc'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">n</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">ngram_type</span><span class="o">=</span><span class="s1">&#39;char&#39;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">ngram_type</span><span class="o">=</span><span class="s1">'char'</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">max_features</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><strong>Example 5: Word unigrams and bigrams together</strong></p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">NGram</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'text'</span><span class="p">],</span> <span class="n">ngram_type</span><span class="o">=</span><span class="s1">'word'</span><span class="p">,</span> <span class="n">ngram_range</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -1401,7 +1428,7 @@ useful for tree-based models to split on frequency patterns.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of string columns to extract features from. If None, all string columns
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of string columns to extract features from. If None, all string columns
 will be used.</p></li>
 <li><p><strong>substrings</strong> (dict<em>[</em>str<em>, </em>list<em>[</em>str<em>]</em><em>]</em>) – Dictionary mapping column names to lists of substrings to count.
 For example: {“description”: [“error”, “warning”, “success”]}
@@ -1418,35 +1445,35 @@ will create 3 count features for the “description” column.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;log&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;Error: invalid input&#39;</span><span class="p">,</span> <span class="s1">&#39;Success: completed&#39;</span><span class="p">,</span> <span class="s1">&#39;Error: timeout Error&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;tags&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;#python #ml #data&#39;</span><span class="p">,</span> <span class="s1">&#39;#python #java&#39;</span><span class="p">,</span> <span class="s1">&#39;#ml #python&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'log'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'Error: invalid input'</span><span class="p">,</span> <span class="s1">'Success: completed'</span><span class="p">,</span> <span class="s1">'Error: timeout Error'</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'tags'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'#python #ml #data'</span><span class="p">,</span> <span class="s1">'#python #java'</span><span class="p">,</span> <span class="s1">'#ml #python'</span><span class="p">,</span> <span class="s1">''</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Count specific keywords</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Occurrences</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;log&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">substrings</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;log&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;error&#39;</span><span class="p">,</span> <span class="s1">&#39;success&#39;</span><span class="p">,</span> <span class="s1">&#39;timeout&#39;</span><span class="p">]}</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'log'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">substrings</span><span class="o">=</span><span class="p">{</span><span class="s1">'log'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'error'</span><span class="p">,</span> <span class="s1">'success'</span><span class="p">,</span> <span class="s1">'timeout'</span><span class="p">]}</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
 <span class="go">shape: (4, 5)</span>
-<span class="go">┌───────────────────────────┬────────────────────┬─────────────┬────────────────┬────────────────┐</span>
-<span class="go">│ log                       ┆ tags               ┆ log__error  ┆ log__success   ┆ log__timeout   │</span>
-<span class="go">│ ---                       ┆ ---                ┆ ---         ┆ ---            ┆ ---            │</span>
-<span class="go">│ str                       ┆ str                ┆ i64         ┆ i64            ┆ i64            │</span>
-<span class="go">├───────────────────────────┼────────────────────┼─────────────┼────────────────┼────────────────┤</span>
-<span class="go">│ Error: invalid input      ┆ #python #ml #data  ┆ 1           ┆ 0              ┆ 0              │</span>
-<span class="go">│ Success: completed        ┆ #python #java      ┆ 0           ┆ 1              ┆ 0              │</span>
-<span class="go">│ Error: timeout Error      ┆ #ml #python        ┆ 2           ┆ 0              ┆ 1              │</span>
-<span class="go">│ null                      ┆                    ┆ 0           ┆ 0              ┆ 0              │</span>
-<span class="go">└───────────────────────────┴────────────────────┴─────────────┴────────────────┴────────────────┘</span>
+<span class="go">┌──────────────────────┬───────────────────┬────────────┬──────────────┬──────────────┐</span>
+<span class="go">│ log                  ┆ tags              ┆ log__error ┆ log__success ┆ log__timeout │</span>
+<span class="go">│ ---                  ┆ ---               ┆ ---        ┆ ---          ┆ ---          │</span>
+<span class="go">│ str                  ┆ str               ┆ f64        ┆ f64          ┆ f64          │</span>
+<span class="go">╞══════════════════════╪═══════════════════╪════════════╪══════════════╪══════════════╡</span>
+<span class="go">│ Error: invalid input ┆ #python #ml #data ┆ 1.0        ┆ 0.0          ┆ 0.0          │</span>
+<span class="go">│ Success: completed   ┆ #python #java     ┆ 0.0        ┆ 1.0          ┆ 0.0          │</span>
+<span class="go">│ Error: timeout Error ┆ #ml #python       ┆ 2.0        ┆ 0.0          ┆ 1.0          │</span>
+<span class="go">│ null                 ┆                   ┆ 0.0        ┆ 0.0          ┆ 0.0          │</span>
+<span class="go">└──────────────────────┴───────────────────┴────────────┴──────────────┴──────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Count hashtags (case sensitive)</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Occurrences</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;tags&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">substrings</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;tags&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;#python&#39;</span><span class="p">,</span> <span class="s1">&#39;#ml&#39;</span><span class="p">,</span> <span class="s1">&#39;#java&#39;</span><span class="p">,</span> <span class="s1">&#39;#data&#39;</span><span class="p">]},</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'tags'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">substrings</span><span class="o">=</span><span class="p">{</span><span class="s1">'tags'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'#python'</span><span class="p">,</span> <span class="s1">'#ml'</span><span class="p">,</span> <span class="s1">'#java'</span><span class="p">,</span> <span class="s1">'#data'</span><span class="p">]},</span>
 <span class="gp">... </span>    <span class="n">case_sensitive</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
@@ -1454,10 +1481,10 @@ will create 3 count features for the “description” column.</p></li>
 </div>
 <p><strong>Example 3: Multiple columns with drop</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Occurrences</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;log&#39;</span><span class="p">,</span> <span class="s1">&#39;tags&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'log'</span><span class="p">,</span> <span class="s1">'tags'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">substrings</span><span class="o">=</span><span class="p">{</span>
-<span class="gp">... </span>        <span class="s1">&#39;log&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;error&#39;</span><span class="p">,</span> <span class="s1">&#39;success&#39;</span><span class="p">],</span>
-<span class="gp">... </span>        <span class="s1">&#39;tags&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;#python&#39;</span><span class="p">,</span> <span class="s1">&#39;#ml&#39;</span><span class="p">]</span>
+<span class="gp">... </span>        <span class="s1">'log'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'error'</span><span class="p">,</span> <span class="s1">'success'</span><span class="p">],</span>
+<span class="gp">... </span>        <span class="s1">'tags'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'#python'</span><span class="p">,</span> <span class="s1">'#ml'</span><span class="p">]</span>
 <span class="gp">... </span>    <span class="p">},</span>
 <span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -1514,7 +1541,7 @@ useful for tree-based models to branch on data format and validity.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of string columns to extract features from. If None, all string columns
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of string columns to extract features from. If None, all string columns
 will be used.</p></li>
 <li><p><strong>patterns</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=</em><em>[</em><em>&quot;is_numeric&quot;</em><em>, </em><em>&quot;is_email&quot;</em><em>, </em><em>&quot;is_url&quot;</em><em>, </em><em>&quot;is_phone&quot;</em><em>]</em>) – <p>Patterns to detect. Options:</p>
 <ul>
@@ -1540,44 +1567,44 @@ will be used.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;contact&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;user@test.com&#39;</span><span class="p">,</span> <span class="s1">&#39;https://site.com&#39;</span><span class="p">,</span> <span class="s1">&#39;555-1234&#39;</span><span class="p">,</span> <span class="s1">&#39;Hello World&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;code&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;ABC123&#39;</span><span class="p">,</span> <span class="s1">&#39;999&#39;</span><span class="p">,</span> <span class="s1">&#39;test@email&#39;</span><span class="p">,</span> <span class="s1">&#39;XYZ&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'contact'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'user@test.com'</span><span class="p">,</span> <span class="s1">'https://site.com'</span><span class="p">,</span> <span class="s1">'555-1234'</span><span class="p">,</span> <span class="s1">'Hello World'</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'code'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'ABC123'</span><span class="p">,</span> <span class="s1">'999'</span><span class="p">,</span> <span class="s1">'test@email'</span><span class="p">,</span> <span class="s1">'XYZ'</span><span class="p">,</span> <span class="s1">''</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Email and URL detection</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">PatternDetector</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;contact&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">patterns</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;is_email&#39;</span><span class="p">,</span> <span class="s1">&#39;is_url&#39;</span><span class="p">,</span> <span class="s1">&#39;is_phone&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'contact'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">patterns</span><span class="o">=</span><span class="p">[</span><span class="s1">'is_email'</span><span class="p">,</span> <span class="s1">'is_url'</span><span class="p">,</span> <span class="s1">'is_phone'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
 <span class="go">shape: (5, 5)</span>
-<span class="go">┌────────────────────┬─────────┬───────────────────┬──────────────────┬───────────────────┐</span>
-<span class="go">│ contact            ┆ code    ┆ contact__is_email ┆ contact__is_url  ┆ contact__is_phone │</span>
-<span class="go">│ ---                ┆ ---     ┆ ---               ┆ ---              ┆ ---               │</span>
-<span class="go">│ str                ┆ str     ┆ bool              ┆ bool             ┆ bool              │</span>
-<span class="go">├────────────────────┼─────────┼───────────────────┼──────────────────┼───────────────────┤</span>
-<span class="go">│ user@test.com      ┆ ABC123  ┆ true              ┆ false            ┆ false             │</span>
-<span class="go">│ https://site.com   ┆ 999     ┆ false             ┆ true             ┆ false             │</span>
-<span class="go">│ 555-1234           ┆ test@e… ┆ false             ┆ false            ┆ true              │</span>
-<span class="go">│ Hello World        ┆ XYZ     ┆ false             ┆ false            ┆ false             │</span>
-<span class="go">│ null               ┆         ┆ false             ┆ false            ┆ false             │</span>
-<span class="go">└────────────────────┴─────────┴───────────────────┴──────────────────┴───────────────────┘</span>
+<span class="go">┌──────────────────┬────────────┬───────────────────┬─────────────────┬───────────────────┐</span>
+<span class="go">│ contact          ┆ code       ┆ contact__is_email ┆ contact__is_url ┆ contact__is_phone │</span>
+<span class="go">│ ---              ┆ ---        ┆ ---               ┆ ---             ┆ ---               │</span>
+<span class="go">│ str              ┆ str        ┆ f64               ┆ f64             ┆ f64               │</span>
+<span class="go">╞══════════════════╪════════════╪═══════════════════╪═════════════════╪═══════════════════╡</span>
+<span class="go">│ user@test.com    ┆ ABC123     ┆ 1.0               ┆ 0.0             ┆ 0.0               │</span>
+<span class="go">│ https://site.com ┆ 999        ┆ 0.0               ┆ 1.0             ┆ 0.0               │</span>
+<span class="go">│ 555-1234         ┆ test@email ┆ 0.0               ┆ 0.0             ┆ 1.0               │</span>
+<span class="go">│ Hello World      ┆ XYZ        ┆ 0.0               ┆ 0.0             ┆ 0.0               │</span>
+<span class="go">│ null             ┆            ┆ 0.0               ┆ 0.0             ┆ 0.0               │</span>
+<span class="go">└──────────────────┴────────────┴───────────────────┴─────────────────┴───────────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Numeric and alphanumeric detection</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">PatternDetector</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;code&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">patterns</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;is_numeric&#39;</span><span class="p">,</span> <span class="s1">&#39;is_alphanumeric&#39;</span><span class="p">,</span> <span class="s1">&#39;is_alpha&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'code'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">patterns</span><span class="o">=</span><span class="p">[</span><span class="s1">'is_numeric'</span><span class="p">,</span> <span class="s1">'is_alphanumeric'</span><span class="p">,</span> <span class="s1">'is_alpha'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>Example 3: URL component detection</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">PatternDetector</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;contact&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">patterns</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;has_http&#39;</span><span class="p">,</span> <span class="s1">&#39;has_www&#39;</span><span class="p">,</span> <span class="s1">&#39;has_at&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'contact'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">patterns</span><span class="o">=</span><span class="p">[</span><span class="s1">'has_http'</span><span class="p">,</span> <span class="s1">'has_www'</span><span class="p">,</span> <span class="s1">'has_at'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
@@ -1635,7 +1662,7 @@ creates one new column per named group following the naming convention
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em>) – String columns to apply the regex to.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>] or </em><em>polars selector</em>) – String columns to apply the regex to.</p></li>
 <li><p><strong>pattern</strong> (str) – Regular expression containing at least one named capture group,
 e.g. <code class="docutils literal notranslate"><span class="pre">r'(?P&lt;area&gt;\d{3})-(?P&lt;number&gt;\d{7})'</span></code>.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=False</em>) – When <code class="docutils literal notranslate"><span class="pre">True</span></code>, drop the original <code class="docutils literal notranslate"><span class="pre">subset</span></code> columns after extraction.</p></li>
@@ -1660,26 +1687,26 @@ e.g. <code class="docutils literal notranslate"><span class="pre">r'(?P&lt;area&
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s2">&quot;phone&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;123-4567890&quot;</span><span class="p">,</span> <span class="s2">&quot;987-1234567&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s2">&quot;code&quot;</span><span class="p">:</span>  <span class="p">[</span><span class="s2">&quot;AB-001&quot;</span><span class="p">,</span> <span class="s2">&quot;CD-999&quot;</span><span class="p">,</span> <span class="s2">&quot;EF-123&quot;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s2">"phone"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"123-4567890"</span><span class="p">,</span> <span class="s2">"987-1234567"</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s2">"code"</span><span class="p">:</span>  <span class="p">[</span><span class="s2">"AB-001"</span><span class="p">,</span> <span class="s2">"CD-999"</span><span class="p">,</span> <span class="s2">"EF-123"</span><span class="p">],</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">RegexExtractFeatures</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;phone&quot;</span><span class="p">,</span> <span class="s2">&quot;code&quot;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;(?P&lt;prefix&gt;\w+)-(?P&lt;suffix&gt;\w+)&quot;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"phone"</span><span class="p">,</span> <span class="s2">"code"</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"(?P&lt;prefix&gt;\w+)-(?P&lt;suffix&gt;\w+)"</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">RegexExtractFeatures(subset=[&#39;phone&#39;, &#39;code&#39;], pattern=&#39;(?P&lt;prefix&gt;\\w+)-(?P&lt;suffix&gt;\\w+)&#39;, drop_columns=False)</span>
+<span class="go">RegexExtractFeatures(subset=['phone', 'code'], pattern='(?P&lt;prefix&gt;\\w+)-(?P&lt;suffix&gt;\\w+)', drop_columns=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="go">shape: (3, 6)</span>
-<span class="go">┌─────────────┬────────┬───────────────┬──────────────┬──────────────┬─────────────┐</span>
-<span class="go">│ phone       ┆ code   ┆ phone__prefix ┆ phone__suffix┆ code__prefix ┆ code__suffix│</span>
-<span class="go">│ ---         ┆ ---    ┆ ---           ┆ ---          ┆ ---          ┆ ---         │</span>
-<span class="go">│ str         ┆ str    ┆ str           ┆ str          ┆ str          ┆ str         │</span>
-<span class="go">╞═════════════╪════════╪═══════════════╪══════════════╪══════════════╪═════════════╡</span>
-<span class="go">│ 123-4567890 ┆ AB-001 ┆ 123           ┆ 4567890      ┆ AB           ┆ 001         │</span>
-<span class="go">│ 987-1234567 ┆ CD-999 ┆ 987           ┆ 1234567      ┆ CD           ┆ 999         │</span>
-<span class="go">│ null        ┆ EF-123 ┆ null          ┆ null         ┆ EF           ┆ 123         │</span>
-<span class="go">└─────────────┴────────┴───────────────┴──────────────┴──────────────┴─────────────┘</span>
+<span class="go">┌─────────────┬────────┬───────────────┬───────────────┬──────────────┬──────────────┐</span>
+<span class="go">│ phone       ┆ code   ┆ phone__prefix ┆ phone__suffix ┆ code__prefix ┆ code__suffix │</span>
+<span class="go">│ ---         ┆ ---    ┆ ---           ┆ ---           ┆ ---          ┆ ---          │</span>
+<span class="go">│ str         ┆ str    ┆ str           ┆ str           ┆ str          ┆ str          │</span>
+<span class="go">╞═════════════╪════════╪═══════════════╪═══════════════╪══════════════╪══════════════╡</span>
+<span class="go">│ 123-4567890 ┆ AB-001 ┆ 123           ┆ 4567890       ┆ AB           ┆ 001          │</span>
+<span class="go">│ 987-1234567 ┆ CD-999 ┆ 987           ┆ 1234567       ┆ CD           ┆ 999          │</span>
+<span class="go">│ null        ┆ EF-123 ┆ null          ┆ null          ┆ EF           ┆ 123          │</span>
+<span class="go">└─────────────┴────────┴───────────────┴───────────────┴──────────────┴──────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1732,7 +1759,7 @@ consistent column structure between training and new data.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em>) – List of column names to split.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>] or </em><em>polars selector</em>) – List of column names to split.</p></li>
 <li><p><strong>by</strong> (str) – Delimiter to split the columns by.</p></li>
 <li><p><strong>max_splits</strong> (<em>PositiveInt</em>) – Maximum number of split columns to create. If a value has more splits,
 extra splits are truncated. If fewer, remaining columns are filled with empty strings.</p></li>
@@ -1746,42 +1773,44 @@ extra splits are truncated. If fewer, remaining columns are filled with empty st
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="p">{</span><span class="s1">&#39;full_name&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;John Doe&#39;</span><span class="p">,</span> <span class="s1">&#39;Jane Smith Williams&#39;</span><span class="p">,</span> <span class="s1">&#39;Alice Johnson&#39;</span><span class="p">]}</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="p">{</span><span class="s1">'full_name'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'John Doe'</span><span class="p">,</span> <span class="s1">'Jane Smith Williams'</span><span class="p">,</span> <span class="s1">'Alice Johnson'</span><span class="p">]}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Split with max_splits=3 and drop_columns=True (default)</strong></p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Split</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;full_name&#39;</span><span class="p">],</span> <span class="n">by</span><span class="o">=</span><span class="s1">&#39; &#39;</span><span class="p">,</span> <span class="n">max_splits</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Split</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'full_name'</span><span class="p">],</span> <span class="n">by</span><span class="o">=</span><span class="s1">' '</span><span class="p">,</span> <span class="n">max_splits</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">Split(subset=[&#39;full_name&#39;], by=&#39; &#39;, max_splits=3, drop_columns=True)</span>
+<span class="go">Split(subset=['full_name'], by=' ', max_splits=3, drop_columns=True)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span>
 <span class="go">shape: (3, 3)</span>
-<span class="go">┌─────────────────────┬─────────────────────┬─────────────────────┐</span>
-<span class="go">│ full_name__split_0  │ full_name__split_1  │ full_name__split_2  │</span>
-<span class="go">│         str         │         str         │         str         │</span>
-<span class="go">├─────────────────────┼─────────────────────┼─────────────────────┤</span>
-<span class="go">│        John         │         Doe         │                     │</span>
-<span class="go">│        Jane         │        Smith        │      Williams       │</span>
-<span class="go">│       Alice         │       Johnson       │                     │</span>
-<span class="go">└─────────────────────┴─────────────────────┴─────────────────────┘</span>
+<span class="go">┌──────────────────────┬──────────────────────┬──────────────────────┐</span>
+<span class="go">│ full_name__split___0 ┆ full_name__split___1 ┆ full_name__split___2 │</span>
+<span class="go">│ ---                  ┆ ---                  ┆ ---                  │</span>
+<span class="go">│ str                  ┆ str                  ┆ str                  │</span>
+<span class="go">╞══════════════════════╪══════════════════════╪══════════════════════╡</span>
+<span class="go">│ John                 ┆ Doe                  ┆                      │</span>
+<span class="go">│ Jane                 ┆ Smith                ┆ Williams             │</span>
+<span class="go">│ Alice                ┆ Johnson              ┆                      │</span>
+<span class="go">└──────────────────────┴──────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Split with max_splits=2 and drop_columns=False</strong></p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Split</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;full_name&#39;</span><span class="p">],</span> <span class="n">by</span><span class="o">=</span><span class="s1">&#39; &#39;</span><span class="p">,</span> <span class="n">max_splits</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Split</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'full_name'</span><span class="p">],</span> <span class="n">by</span><span class="o">=</span><span class="s1">' '</span><span class="p">,</span> <span class="n">max_splits</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">Split(subset=[&#39;full_name&#39;], by=&#39; &#39;, max_splits=2, drop_columns=False)</span>
+<span class="go">Split(subset=['full_name'], by=' ', max_splits=2, drop_columns=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span>
 <span class="go">shape: (3, 3)</span>
-<span class="go">┌──────────────────────┬─────────────────────┬─────────────────────┐</span>
-<span class="go">│      full_name       │ full_name__split_0  │ full_name__split_1  │</span>
-<span class="go">│         str          │         str         │         str         │</span>
-<span class="go">├──────────────────────┼─────────────────────┼─────────────────────┤</span>
-<span class="go">│      John Doe        │        John         │         Doe         │</span>
-<span class="go">│  Jane Smith Williams │        Jane         │        Smith        │</span>
-<span class="go">│   Alice Johnson      │       Alice         │       Johnson       │</span>
-<span class="go">└──────────────────────┴─────────────────────┴─────────────────────┘</span>
+<span class="go">┌─────────────────────┬──────────────────────┬──────────────────────┐</span>
+<span class="go">│ full_name           ┆ full_name__split___0 ┆ full_name__split___1 │</span>
+<span class="go">│ ---                 ┆ ---                  ┆ ---                  │</span>
+<span class="go">│ str                 ┆ str                  ┆ str                  │</span>
+<span class="go">╞═════════════════════╪══════════════════════╪══════════════════════╡</span>
+<span class="go">│ John Doe            ┆ John                 ┆ Doe                  │</span>
+<span class="go">│ Jane Smith Williams ┆ Jane                 ┆ Smith                │</span>
+<span class="go">│ Alice Johnson       ┆ Alice                ┆ Johnson              │</span>
+<span class="go">└─────────────────────┴──────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1832,7 +1861,7 @@ extra splits are truncated. If fewer, remaining columns are filled with empty st
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em>) – List of column names to split and extract from.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>] or </em><em>polars selector</em>) – List of column names to split and extract from.</p></li>
 <li><p><strong>by</strong> (str) – Delimiter to split the columns by.</p></li>
 <li><p><strong>n</strong> (<em>NonNegativeInt</em>) – Index of the part to extract from the split (0-indexed).</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>optional</em>) – Whether to drop the original columns after splitting, by default True.</p></li>
@@ -1845,42 +1874,44 @@ extra splits are truncated. If fewer, remaining columns are filled with empty st
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="p">{</span><span class="s1">&#39;full_name&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;John Doe&#39;</span><span class="p">,</span> <span class="s1">&#39;Jane Smith&#39;</span><span class="p">,</span> <span class="s1">&#39;Alice Johnson&#39;</span><span class="p">]}</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="p">{</span><span class="s1">'full_name'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'John Doe'</span><span class="p">,</span> <span class="s1">'Jane Smith'</span><span class="p">,</span> <span class="s1">'Alice Johnson'</span><span class="p">]}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Extract first part (n=0)</strong></p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">SplitExtract</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;full_name&#39;</span><span class="p">],</span> <span class="n">by</span><span class="o">=</span><span class="s1">&#39; &#39;</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">SplitExtract</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'full_name'</span><span class="p">],</span> <span class="n">by</span><span class="o">=</span><span class="s1">' '</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">SplitExtract(subset=[&#39;full_name&#39;], by=&#39; &#39;, n=0, drop_columns=True)</span>
+<span class="go">SplitExtract(subset=['full_name'], by=' ', n=0, drop_columns=True)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span>
 <span class="go">shape: (3, 1)</span>
-<span class="go">┌────────────────────┐</span>
-<span class="go">│ full_name__split_0 │</span>
-<span class="go">│         str        │</span>
-<span class="go">├────────────────────┤</span>
-<span class="go">│        John        │</span>
-<span class="go">│        Jane        │</span>
-<span class="go">│       Alice        │</span>
-<span class="go">└────────────────────┘</span>
+<span class="go">┌──────────────────────┐</span>
+<span class="go">│ full_name__split___0 │</span>
+<span class="go">│ ---                  │</span>
+<span class="go">│ str                  │</span>
+<span class="go">╞══════════════════════╡</span>
+<span class="go">│ John                 │</span>
+<span class="go">│ Jane                 │</span>
+<span class="go">│ Alice                │</span>
+<span class="go">└──────────────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Extract second part (n=1)</strong></p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">SplitExtract</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;full_name&#39;</span><span class="p">],</span> <span class="n">by</span><span class="o">=</span><span class="s1">&#39; &#39;</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">SplitExtract</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'full_name'</span><span class="p">],</span> <span class="n">by</span><span class="o">=</span><span class="s1">' '</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">SplitExtract(subset=[&#39;full_name&#39;], by=&#39; &#39;, n=1, drop_columns=False)</span>
+<span class="go">SplitExtract(subset=['full_name'], by=' ', n=1, drop_columns=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span>
 <span class="go">shape: (3, 2)</span>
-<span class="go">┌──────────────────┬────────────────────┐</span>
-<span class="go">│    full_name     │ full_name__split_1 │</span>
-<span class="go">│       str        │         str        │</span>
-<span class="go">├──────────────────┼────────────────────┤</span>
-<span class="go">│     John Doe     │        Doe         │</span>
-<span class="go">│    Jane Smith    │       Smith        │</span>
-<span class="go">│   Alice Johnson  │      Johnson       │</span>
-<span class="go">└──────────────────┴────────────────────┘</span>
+<span class="go">┌───────────────┬──────────────────────┐</span>
+<span class="go">│ full_name     ┆ full_name__split___1 │</span>
+<span class="go">│ ---           ┆ ---                  │</span>
+<span class="go">│ str           ┆ str                  │</span>
+<span class="go">╞═══════════════╪══════════════════════╡</span>
+<span class="go">│ John Doe      ┆ Doe                  │</span>
+<span class="go">│ Jane Smith    ┆ Smith                │</span>
+<span class="go">│ Alice Johnson ┆ Johnson              │</span>
+<span class="go">└───────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1932,30 +1963,32 @@ original columns start with specified substrings.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <p>Create an instance of the Startswith class:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_feneration_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">Startswith</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">startswith_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;col1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;pre1&#39;</span><span class="p">,</span> <span class="s1">&#39;pre2&#39;</span><span class="p">],</span> <span class="s1">&#39;col2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;pre3&#39;</span><span class="p">]}</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.feature_generation_str</span><span class="w"> </span><span class="kn">import</span> <span class="n">Startswith</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">startswith_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'col1'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'pre1'</span><span class="p">,</span> <span class="s1">'pre2'</span><span class="p">],</span> <span class="s1">'col2'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'pre3'</span><span class="p">]}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">Startswith</span><span class="p">(</span><span class="n">startswith_dict</span><span class="o">=</span><span class="n">startswith_dict</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Fit the transformer:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"col1"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"pre1_sample"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"pre2_sample"</span><span class="p">],</span>
+<span class="gp">... </span>                    <span class="s2">"col2"</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"pre3_sample"</span><span class="p">,</span> <span class="s2">"no_match"</span><span class="p">]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Transform the DataFrame:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">&quot;col1&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;pre1_sample&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;pre2_sample&quot;</span><span class="p">],</span>
-<span class="gp">... </span>                    <span class="s2">&quot;col2&quot;</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;pre3_sample&quot;</span><span class="p">,</span> <span class="s2">&quot;no_match&quot;</span><span class="p">]})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (3, 5)</span>
-<span class="go">┌───────────────┬─────────────┬───────────────────────┬───────────────────────┬───────────────────────┐</span>
-<span class="go">│ col1          │ col2        │ col1__startswith_pre1 │ col1__startswith_pre2 │ col2__startswith_pre3 │</span>
-<span class="go">├───────────────┼─────────────┼───────────────────────┼───────────────────────┼───────────────────────┤</span>
-<span class="go">│ pre1_sample   │ None        │ True                  │ False                 │ None                  │</span>
-<span class="go">├───────────────┼─────────────┼───────────────────────┼───────────────────────┼───────────────────────┤</span>
-<span class="go">│ None          │ pre3_sample │ None                  │ None                  │ True                  │</span>
-<span class="go">├───────────────┼─────────────┼───────────────────────┼───────────────────────┼───────────────────────┤</span>
-<span class="go">│ pre2_sample   │ no_match    │ False                 │ True                  │ False                 │</span>
-<span class="go">└───────────────┴─────────────┴───────────────────────┴───────────────────────┴───────────────────────┘</span>
+<span class="go">┌─────────────┬─────────────┬───────────────────────┬───────────────────────┬──────────────────────┐</span>
+<span class="go">│ col1        ┆ col2        ┆ col1__startswith_pre1 ┆ col1__startswith_pre2 ┆ col2__startswith_pre │</span>
+<span class="go">│ ---         ┆ ---         ┆ ---                   ┆ ---                   ┆ 3                    │</span>
+<span class="go">│ str         ┆ str         ┆ f64                   ┆ f64                   ┆ ---                  │</span>
+<span class="go">│             ┆             ┆                       ┆                       ┆ f64                  │</span>
+<span class="go">╞═════════════╪═════════════╪═══════════════════════╪═══════════════════════╪══════════════════════╡</span>
+<span class="go">│ pre1_sample ┆ null        ┆ 1.0                   ┆ 0.0                   ┆ null                 │</span>
+<span class="go">│ null        ┆ pre3_sample ┆ null                  ┆ null                  ┆ 1.0                  │</span>
+<span class="go">│ pre2_sample ┆ no_match    ┆ 0.0                   ┆ 1.0                   ┆ 0.0                  │</span>
+<span class="go">└─────────────┴─────────────┴───────────────────────┴───────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -2038,33 +2071,33 @@ creating the similarity features.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;billing_name&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;John Smith&#39;</span><span class="p">,</span> <span class="s1">&#39;Jane Doe&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;shipping_name&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;Jon Smith&#39;</span><span class="p">,</span> <span class="s1">&#39;Robert Jones&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'billing_name'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'John Smith'</span><span class="p">,</span> <span class="s1">'Jane Doe'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'shipping_name'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'Jon Smith'</span><span class="p">,</span> <span class="s1">'Robert Jones'</span><span class="p">],</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Levenshtein similarity</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">StringSimilarity</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset_a</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;billing_name&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">subset_b</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;shipping_name&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">method</span><span class="o">=</span><span class="s1">&#39;levenshtein&#39;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">subset_a</span><span class="o">=</span><span class="p">[</span><span class="s1">'billing_name'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset_b</span><span class="o">=</span><span class="p">[</span><span class="s1">'shipping_name'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">method</span><span class="o">=</span><span class="s1">'levenshtein'</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">columns</span>
-<span class="go">[&#39;billing_name&#39;, &#39;shipping_name&#39;, &#39;billing_name__shipping_name__levenshtein_similarity&#39;]</span>
+<span class="go">['billing_name', 'shipping_name', 'billing_name__shipping_name__levenshtein_similarity']</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Custom column names and drop_columns</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">StringSimilarity</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset_a</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;billing_name&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">subset_b</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;shipping_name&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">method</span><span class="o">=</span><span class="s1">&#39;jaro_winkler&#39;</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">new_column_names</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;name_similarity&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset_a</span><span class="o">=</span><span class="p">[</span><span class="s1">'billing_name'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset_b</span><span class="o">=</span><span class="p">[</span><span class="s1">'shipping_name'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">method</span><span class="o">=</span><span class="s1">'jaro_winkler'</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">new_column_names</span><span class="o">=</span><span class="p">[</span><span class="s1">'name_similarity'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">columns</span>
-<span class="go">[&#39;name_similarity&#39;]</span>
+<span class="go">['name_similarity']</span>
 </pre></div>
 </div>
 </div>
@@ -2111,41 +2144,46 @@ creating the similarity features.</p></li>
 <dt class="sig sig-object py" id="gators.feature_generation_str.TfidfFeatures">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">gators.feature_generation_str.</span></span><span class="sig-name descname"><span class="pre">TfidfFeatures</span></span><a class="reference internal" href="_modules/gators/feature_generation_str/tfidf_features.html#TfidfFeatures"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#gators.feature_generation_str.TfidfFeatures" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">gators.transformer._base_transformer._BaseTransformer</span></code></p>
-<p>Compute TF-IDF features for string columns.</p>
-<p>For each column in <code class="docutils literal notranslate"><span class="pre">subset</span></code> and each token in the learned vocabulary,
-a new column <code class="docutils literal notranslate"><span class="pre">'{col}__tfidf_{token}'</span></code> is appended whose values equal:</p>
+<p>Compute TF-IDF (or term-count) features for string columns.</p>
+<p>For each column in <code class="docutils literal notranslate"><span class="pre">subset</span></code> and each term in the learned vocabulary,
+a new column <code class="docutils literal notranslate"><span class="pre">'{col}__{mode}_{term}'</span></code> is appended. With the default
+<code class="docutils literal notranslate"><span class="pre">mode='tfidf'</span></code> its values equal:</p>
 <div class="math notranslate nohighlight">
 \[\text{TF-IDF}(t, d) = \frac{\text{count}(t, d)}{|d|} \times
 \left(\ln\frac{1 + N}{1 + \text{df}(t)} + 1\right)\]</div>
-<p>where <span class="math notranslate nohighlight">\(|d|\)</span> is the number of tokens in document <em>d</em>, <em>N</em> is the
+<p>where <span class="math notranslate nohighlight">\(|d|\)</span> is the number of terms in document <em>d</em>, <em>N</em> is the
 total number of training documents, and df(t) is the document frequency
-of token <em>t</em>.</p>
+of term <em>t</em>.</p>
 <section id="algorithm-fit">
 <h3>Algorithm (fit)<a class="headerlink" href="#algorithm-fit" title="Link to this heading">#</a></h3>
 <ol class="arabic simple">
 <li><p>Tokenise each non-null document by splitting on <code class="docutils literal notranslate"><span class="pre">separator</span></code>.</p></li>
-<li><p>Optionally lower-case tokens (<code class="docutils literal notranslate"><span class="pre">lowercase=True</span></code>).</p></li>
-<li><p>Count the document frequency (df) for each unique token.</p></li>
-<li><p>Discard tokens that appear in fewer than <code class="docutils literal notranslate"><span class="pre">min_df</span></code> documents.</p></li>
-<li><p>Select the top <code class="docutils literal notranslate"><span class="pre">max_features</span></code> tokens by df (ties broken by order).</p></li>
-<li><p>Store the IDF weight for each selected token.</p></li>
+<li><p>Optionally lower-case tokens (<code class="docutils literal notranslate"><span class="pre">lowercase=True</span></code>) and drop stop words.</p></li>
+<li><p>Build the word n-grams of every length in <code class="docutils literal notranslate"><span class="pre">ngram_range</span></code> (n-gram
+tokens are joined with <code class="docutils literal notranslate"><span class="pre">separator</span></code>); these are the <em>terms</em>.</p></li>
+<li><p>Count the document frequency (df) for each unique term.</p></li>
+<li><p>Discard terms that appear in fewer than <code class="docutils literal notranslate"><span class="pre">min_df</span></code> or more than
+<code class="docutils literal notranslate"><span class="pre">max_df</span></code> documents.</p></li>
+<li><p>Select the top <code class="docutils literal notranslate"><span class="pre">max_features</span></code> terms by df (ties broken by term).</p></li>
+<li><p>Store the IDF weight for each selected term.</p></li>
 </ol>
 </section>
 <section id="algorithm-transform">
 <h3>Algorithm (transform)<a class="headerlink" href="#algorithm-transform" title="Link to this heading">#</a></h3>
-<p>For every selected token, count its occurrences in each document, divide
-by the document length (TF normalisation), and multiply by the stored IDF.
-Documents that are <code class="docutils literal notranslate"><span class="pre">null</span></code> or empty produce <code class="docutils literal notranslate"><span class="pre">0.0</span></code> for all tokens.</p>
+<p>For every selected term, count its occurrences in each document. Then,
+depending on <code class="docutils literal notranslate"><span class="pre">mode</span></code>, output the raw count, a 0/1 presence flag, the count
+divided by the document length (TF) or TF multiplied by the stored IDF.
+Documents that are <code class="docutils literal notranslate"><span class="pre">null</span></code> or empty produce <code class="docutils literal notranslate"><span class="pre">0.0</span></code> for all terms.</p>
 <dl class="field-list simple">
 <dt class="field-odd">param subset<span class="colon">:</span></dt>
 <dd class="field-odd"><p>String columns to vectorise.  When <code class="docutils literal notranslate"><span class="pre">None</span></code>, all <code class="docutils literal notranslate"><span class="pre">String</span></code> columns
 are selected automatically during <code class="docutils literal notranslate"><span class="pre">fit</span></code>.</p>
 </dd>
 <dt class="field-even">type subset<span class="colon">:</span></dt>
-<dd class="field-even"><p>list[str] or None, default=None</p>
+<dd class="field-even"><p>list[str], polars selector or None, default=None</p>
 </dd>
 <dt class="field-odd">param max_features<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Maximum number of tokens (features) per column.</p>
+<dd class="field-odd"><p>Maximum number of terms (features) per column.</p>
 </dd>
 <dt class="field-even">type max_features<span class="colon">:</span></dt>
 <dd class="field-even"><p>PositiveInt, default=100</p>
@@ -2157,7 +2195,7 @@ are selected automatically during <code class="docutils literal notranslate"><sp
 <dd class="field-even"><p>str, default=’ ‘</p>
 </dd>
 <dt class="field-odd">param min_df<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Minimum number of documents a token must appear in to be retained.</p>
+<dd class="field-odd"><p>Minimum number of documents a term must appear in to be retained.</p>
 </dd>
 <dt class="field-even">type min_df<span class="colon">:</span></dt>
 <dd class="field-even"><p>PositiveInt, default=1</p>
@@ -2168,8 +2206,41 @@ are selected automatically during <code class="docutils literal notranslate"><sp
 <dt class="field-even">type lowercase<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool, default=True</p>
 </dd>
+<dt class="field-odd">param ngram_range<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Lower and upper bound of the word n-gram lengths to extract, as in
+<code class="docutils literal notranslate"><span class="pre">sklearn.feature_extraction.text.TfidfVectorizer</span></code>. <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">2)</span></code> uses
+unigrams and bigrams.</p>
+</dd>
+<dt class="field-even">type ngram_range<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[int, int], default=(1, 1)</p>
+</dd>
+<dt class="field-odd">param stop_words<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Tokens removed before n-grams are built. <code class="docutils literal notranslate"><span class="pre">'english'</span></code> uses
+scikit-learn’s built-in English stop-word list. Stop words are matched
+after lower-casing.</p>
+</dd>
+<dt class="field-even">type stop_words<span class="colon">:</span></dt>
+<dd class="field-even"><p>‘english’, list[str] or None, default=None</p>
+</dd>
+<dt class="field-odd">param max_df<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Discard terms with a document frequency above this threshold. A float
+in <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1]</span></code> is a proportion of the training documents; an int is an
+absolute number of documents.</p>
+</dd>
+<dt class="field-even">type max_df<span class="colon">:</span></dt>
+<dd class="field-even"><p>int or float, default=1.0</p>
+</dd>
+<dt class="field-odd">param mode<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Output values: <code class="docutils literal notranslate"><span class="pre">'tfidf'</span></code> is TF × IDF, <code class="docutils literal notranslate"><span class="pre">'tf'</span></code> the length-normalised
+term frequency, <code class="docutils literal notranslate"><span class="pre">'count'</span></code> the raw term count (as in
+<code class="docutils literal notranslate"><span class="pre">CountVectorizer</span></code>) and <code class="docutils literal notranslate"><span class="pre">'binary'</span></code> a 0/1 presence flag. The mode
+also sets the column-name infix (<code class="docutils literal notranslate"><span class="pre">'{col}__count_{term}'</span></code>, …).</p>
+</dd>
+<dt class="field-even">type mode<span class="colon">:</span></dt>
+<dd class="field-even"><p>{‘tfidf’, ‘tf’, ‘count’, ‘binary’}, default=’tfidf’</p>
+</dd>
 <dt class="field-odd">param drop_columns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Drop the original string columns after appending TF-IDF features.</p>
+<dd class="field-odd"><p>Drop the original string columns after appending the features.</p>
 </dd>
 <dt class="field-even">type drop_columns<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool, default=False</p>
@@ -2190,7 +2261,7 @@ are selected automatically during <code class="docutils literal notranslate"><sp
 <dl class="py attribute">
 <dt class="sig sig-object py" id="gators.feature_generation_str.TfidfFeatures.idf_">
 <span class="sig-name descname"><span class="pre">idf_</span></span><a class="headerlink" href="#gators.feature_generation_str.TfidfFeatures.idf_" title="Link to this definition">#</a></dt>
-<dd><p>Mapping of column name to <code class="docutils literal notranslate"><span class="pre">{token:</span> <span class="pre">idf_weight}</span></code>
+<dd><p>Mapping of column name to <code class="docutils literal notranslate"><span class="pre">{term:</span> <span class="pre">idf_weight}</span></code>
 (set after <code class="docutils literal notranslate"><span class="pre">fit</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
@@ -2206,18 +2277,25 @@ are selected automatically during <code class="docutils literal notranslate"><sp
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="p">[</span>
-<span class="gp">... </span>        <span class="s2">&quot;the cat sat on the mat&quot;</span><span class="p">,</span>
-<span class="gp">... </span>        <span class="s2">&quot;the dog sat on the log&quot;</span><span class="p">,</span>
-<span class="gp">... </span>        <span class="s2">&quot;the cat and the dog&quot;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="s2">"text"</span><span class="p">:</span> <span class="p">[</span>
+<span class="gp">... </span>        <span class="s2">"the cat sat on the mat"</span><span class="p">,</span>
+<span class="gp">... </span>        <span class="s2">"the dog sat on the log"</span><span class="p">,</span>
+<span class="gp">... </span>        <span class="s2">"the cat and the dog"</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">TfidfFeatures</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">],</span> <span class="n">max_features</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">TfidfFeatures(subset=[&#39;text&#39;], max_features=5, separator=&#39; &#39;, min_df=1, lowercase=True, drop_columns=False)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;text__tfidf_&quot;</span><span class="p">)]</span>
-<span class="go">[&#39;text__tfidf_the&#39;, &#39;text__tfidf_sat&#39;, &#39;text__tfidf_on&#39;, &#39;text__tfidf_cat&#39;, &#39;text__tfidf_dog&#39;]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">TfidfFeatures</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"text"</span><span class="p">],</span> <span class="n">max_features</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"text__tfidf_"</span><span class="p">)]</span>
+<span class="go">['text__tfidf_the', 'text__tfidf_cat', 'text__tfidf_dog', 'text__tfidf_on', 'text__tfidf_sat']</span>
+</pre></div>
+</div>
+<p>Unigram and bigram counts without English stop words:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">TfidfFeatures</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"text"</span><span class="p">],</span> <span class="n">ngram_range</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">stop_words</span><span class="o">=</span><span class="s2">"english"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"count"</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span><span class="o">.</span><span class="n">vocabulary_</span><span class="p">[</span><span class="s2">"text"</span><span class="p">][:</span><span class="mi">3</span><span class="p">]</span>
+<span class="go">['cat', 'dog', 'sat']</span>
 </pre></div>
 </div>
 </div>
@@ -2244,13 +2322,13 @@ are selected automatically during <code class="docutils literal notranslate"><sp
 <dl class="py method">
 <dt class="sig sig-object py" id="gators.feature_generation_str.TfidfFeatures.transform">
 <span class="sig-name descname"><span class="pre">transform</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">polars.DataFrame</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">polars.DataFrame</span></span></span><a class="reference internal" href="_modules/gators/feature_generation_str/tfidf_features.html#TfidfFeatures.transform"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#gators.feature_generation_str.TfidfFeatures.transform" title="Link to this definition">#</a></dt>
-<dd><p>Append TF-IDF feature columns to <em>X</em>.</p>
+<dd><p>Append the term features to <em>X</em>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>X</strong> (<em>pl.DataFrame</em>) – Input DataFrame.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>DataFrame with TF-IDF columns appended.</p>
+<dd class="field-even"><p>DataFrame with the feature columns appended.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pl.DataFrame</p>
@@ -2269,7 +2347,7 @@ are selected automatically during <code class="docutils literal notranslate"><sp
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of columns to convert to uppercase.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of columns to convert to uppercase.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=True</em>) – Whether to drop original columns after transformation.</p></li>
 </ul>
 </dd>
@@ -2282,67 +2360,67 @@ are selected automatically during <code class="docutils literal notranslate"><sp
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;cat&#39;</span><span class="p">,</span> <span class="s1">&#39;dog&#39;</span><span class="p">,</span> <span class="s1">&#39;cat&#39;</span><span class="p">,</span> <span class="s1">&#39;dog&#39;</span><span class="p">,</span> <span class="s1">&#39;cat&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;yes&#39;</span><span class="p">,</span> <span class="s1">&#39;no&#39;</span><span class="p">,</span> <span class="s1">&#39;yes&#39;</span><span class="p">,</span> <span class="s1">&#39;no&#39;</span><span class="p">,</span> <span class="s1">&#39;yes&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;C&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;quick&#39;</span><span class="p">,</span> <span class="s1">&#39;brown&#39;</span><span class="p">,</span> <span class="s1">&#39;fox&#39;</span><span class="p">,</span> <span class="s1">&#39;jumps&#39;</span><span class="p">,</span> <span class="s1">&#39;over&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'cat'</span><span class="p">,</span> <span class="s1">'dog'</span><span class="p">,</span> <span class="s1">'cat'</span><span class="p">,</span> <span class="s1">'dog'</span><span class="p">,</span> <span class="s1">'cat'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'yes'</span><span class="p">,</span> <span class="s1">'no'</span><span class="p">,</span> <span class="s1">'yes'</span><span class="p">,</span> <span class="s1">'no'</span><span class="p">,</span> <span class="s1">'yes'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'C'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'quick'</span><span class="p">,</span> <span class="s1">'brown'</span><span class="p">,</span> <span class="s1">'fox'</span><span class="p">,</span> <span class="s1">'jumps'</span><span class="p">,</span> <span class="s1">'over'</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Transform to uppercase with default parameters (drop_columns=True)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Upper</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Upper</span><span class="p">(</span><span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">encoder</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (5, 3)</span>
 <span class="go">┌──────────┬──────────┬──────────┐</span>
-<span class="go">│ A__upper │ B__upper │ C__upper │</span>
-<span class="go">│ ---      │ ---      │ ---      │</span>
-<span class="go">│ str      │ str      │ str      │</span>
-<span class="go">├──────────┼──────────┼──────────┤</span>
-<span class="go">│ CAT      │ YES      │ QUICK    │</span>
-<span class="go">│ DOG      │ NO       │ BROWN    │</span>
-<span class="go">│ CAT      │ YES      │ FOX      │</span>
-<span class="go">│ DOG      │ NO       │ JUMPS    │</span>
-<span class="go">│ CAT      │ YES      │ OVER     │</span>
+<span class="go">│ A__upper ┆ B__upper ┆ C__upper │</span>
+<span class="go">│ ---      ┆ ---      ┆ ---      │</span>
+<span class="go">│ str      ┆ str      ┆ str      │</span>
+<span class="go">╞══════════╪══════════╪══════════╡</span>
+<span class="go">│ CAT      ┆ YES      ┆ QUICK    │</span>
+<span class="go">│ DOG      ┆ NO       ┆ BROWN    │</span>
+<span class="go">│ CAT      ┆ YES      ┆ FOX      │</span>
+<span class="go">│ DOG      ┆ NO       ┆ JUMPS    │</span>
+<span class="go">│ CAT      ┆ YES      ┆ OVER     │</span>
 <span class="go">└──────────┴──────────┴──────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Transform to uppercase with drop_columns=False</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Upper</span><span class="p">(</span><span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Upper</span><span class="p">(</span><span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">encoder</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (5, 6)</span>
-<span class="go">┌─────┬──────┬───────┬──────────┬──────────┬──────────┐</span>
-<span class="go">│ A   │ B    │ C     │ A__upper │ B__upper │ C__upper │</span>
-<span class="go">│ --- │ ---  │ ---   │ ---      │ ---      │ ---      │</span>
-<span class="go">│ str │ str  │ str   │ str      │ str      │ str      │</span>
-<span class="go">├─────┼──────┼───────┼──────────┼──────────┼──────────┤</span>
-<span class="go">│ cat │ yes  │ quick │ CAT      │ YES      │ QUICK    │</span>
-<span class="go">│ dog │ no   │ brown │ DOG      │ NO       │ BROWN    │</span>
-<span class="go">│ cat │ yes  │ fox   │ CAT      │ YES      │ FOX      │</span>
-<span class="go">│ dog │ no   │ jumps │ DOG      │ NO       │ JUMPS    │</span>
-<span class="go">│ cat │ yes  │ over  │ CAT      │ YES      │ OVER     │</span>
-<span class="go">└─────┴──────┴───────┴──────────┴──────────┴──────────┘</span>
+<span class="go">┌─────┬─────┬───────┬──────────┬──────────┬──────────┐</span>
+<span class="go">│ A   ┆ B   ┆ C     ┆ A__upper ┆ B__upper ┆ C__upper │</span>
+<span class="go">│ --- ┆ --- ┆ ---   ┆ ---      ┆ ---      ┆ ---      │</span>
+<span class="go">│ str ┆ str ┆ str   ┆ str      ┆ str      ┆ str      │</span>
+<span class="go">╞═════╪═════╪═══════╪══════════╪══════════╪══════════╡</span>
+<span class="go">│ cat ┆ yes ┆ quick ┆ CAT      ┆ YES      ┆ QUICK    │</span>
+<span class="go">│ dog ┆ no  ┆ brown ┆ DOG      ┆ NO       ┆ BROWN    │</span>
+<span class="go">│ cat ┆ yes ┆ fox   ┆ CAT      ┆ YES      ┆ FOX      │</span>
+<span class="go">│ dog ┆ no  ┆ jumps ┆ DOG      ┆ NO       ┆ JUMPS    │</span>
+<span class="go">│ cat ┆ yes ┆ over  ┆ CAT      ┆ YES      ┆ OVER     │</span>
+<span class="go">└─────┴─────┴───────┴──────────┴──────────┴──────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Transform to uppercase with columns as a subset</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Upper</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;B&#39;</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Upper</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'B'</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">encoder</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
-<span class="go">shape: (5, 4)</span>
-<span class="go">┌─────┬──────┬───────┬──────────┐</span>
-<span class="go">│ A   │ B    │ C     │ B__upper │</span>
-<span class="go">│ --- │ ---  │ ---   │ ---      │</span>
-<span class="go">│ str │ str  │ str   │ str      │</span>
-<span class="go">├─────┼──────┼───────┼──────────┤</span>
-<span class="go">│ cat │ yes  │ quick │ YES      │</span>
-<span class="go">│ dog │ no   │ brown │ NO       │</span>
-<span class="go">│ cat │ yes  │ fox   │ YES      │</span>
-<span class="go">│ dog │ no   │ jumps │ NO       │</span>
-<span class="go">│ cat │ yes  │ over  │ YES      │</span>
-<span class="go">└─────┴──────┴───────┴──────────┘</span>
+<span class="go">shape: (5, 3)</span>
+<span class="go">┌─────┬───────┬──────────┐</span>
+<span class="go">│ A   ┆ C     ┆ B__upper │</span>
+<span class="go">│ --- ┆ ---   ┆ ---      │</span>
+<span class="go">│ str ┆ str   ┆ str      │</span>
+<span class="go">╞═════╪═══════╪══════════╡</span>
+<span class="go">│ cat ┆ quick ┆ YES      │</span>
+<span class="go">│ dog ┆ brown ┆ NO       │</span>
+<span class="go">│ cat ┆ fox   ┆ YES      │</span>
+<span class="go">│ dog ┆ jumps ┆ NO       │</span>
+<span class="go">│ cat ┆ over  ┆ YES      │</span>
+<span class="go">└─────┴───────┴──────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -2396,7 +2474,7 @@ patterns in free-text fields (e.g. addresses, descriptions, names).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of string columns to extract features from. If None, all string
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of string columns to extract features from. If None, all string
 columns will be used.</p></li>
 <li><p><strong>features</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=</em><em>[</em><em>&quot;n_words&quot;</em><em>, </em><em>&quot;avg_word_length&quot;</em><em>, </em><em>&quot;n_unique_words&quot;</em><em>, </em><em>&quot;max_word_length&quot;</em><em>, </em><em>&quot;min_word_length&quot;</em><em>]</em>) – <p>Word statistics to generate. Options:</p>
 <ul>
@@ -2417,25 +2495,25 @@ columns will be used.</p></li>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s1">&#39;address&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;123 Main St&#39;</span><span class="p">,</span> <span class="s1">&#39;One Infinite Loop&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">]})</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s1">'address'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'123 Main St'</span><span class="p">,</span> <span class="s1">'One Infinite Loop'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="kc">None</span><span class="p">]})</span>
 </pre></div>
 </div>
 <p><strong>Example 1: Default features</strong></p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">WordStatistics</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;address&#39;</span><span class="p">])</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">WordStatistics</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'address'</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="p">[</span><span class="s1">&#39;address__n_words&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="p">[</span><span class="s1">'address__n_words'</span><span class="p">]</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
 <span class="go">[3.0, 3.0, 0.0, 0.0]</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Selected features with drop_columns</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">transformer</span> <span class="o">=</span> <span class="n">WordStatistics</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;address&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;n_words&#39;</span><span class="p">,</span> <span class="s1">&#39;avg_word_length&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'address'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">'n_words'</span><span class="p">,</span> <span class="s1">'avg_word_length'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">transformer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">columns</span>
-<span class="go">[&#39;address__n_words&#39;, &#39;address__avg_word_length&#39;]</span>
+<span class="go">['address__n_words', 'address__avg_word_length']</span>
 </pre></div>
 </div>
 </div>
@@ -2498,7 +2576,7 @@ columns will be used.</p></li>
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -2552,6 +2630,7 @@ columns will be used.</p></li>
 </ul>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.feature_generation_str.NGram"><code class="docutils literal notranslate"><span class="pre">NGram</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.feature_generation_str.NGram.top_ngrams_"><code class="docutils literal notranslate"><span class="pre">NGram.top_ngrams_</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.feature_generation_str.NGram.fit"><code class="docutils literal notranslate"><span class="pre">NGram.fit()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.feature_generation_str.NGram.transform"><code class="docutils literal notranslate"><span class="pre">NGram.transform()</span></code></a></li>
 </ul>
@@ -2643,8 +2722,8 @@ columns will be used.</p></li>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -2655,7 +2734,7 @@ columns will be used.</p></li>
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -2670,8 +2749,7 @@ columns will be used.</p></li>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

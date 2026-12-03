@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -15,7 +14,7 @@
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
 <meta name="description" content="Module contents:" />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>gators.discretizers package &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,23 +36,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="_static/documentation_options.js?v=9172181d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -63,6 +61,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -75,6 +78,7 @@
     <link rel="search" title="Search" href="search.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -170,7 +174,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -255,7 +259,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -274,8 +278,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -286,8 +289,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -298,7 +300,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -307,7 +309,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -323,7 +325,7 @@
       
         
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -394,8 +396,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -406,8 +407,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -457,7 +457,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">gators.discretizers package</span></li>
@@ -489,9 +489,10 @@
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of numeric column names to discretize. If None, uses all columns in the bins dictionary.</p></li>
-<li><p><strong>bins</strong> (dict<em>[</em>str<em>, </em>list<em>[</em>float<em>]</em><em>]</em>) – Dictionary specifying bin edges for each column. Keys are column names, values are lists of bin boundaries.
-Use -np.inf and np.inf for open-ended bins.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of numeric column names to discretize. If None, uses all columns in the bins dictionary.</p></li>
+<li><p><strong>bins</strong> (dict<em>[</em>str<em>, </em>list<em>[</em>float<em>]</em><em>]</em>) – Dictionary specifying bin edges for each column. Keys are column names, values are the
+inner bin boundaries. The first and last bins are always open-ended, so <code class="docutils literal notranslate"><span class="pre">-np.inf</span></code> and
+<code class="docutils literal notranslate"><span class="pre">np.inf</span></code> may be included but are not needed.</p></li>
 <li><p><strong>num_bins</strong> (<em>PositiveInt</em><em>, </em><em>default=5</em>) – Number of bins (used for validation, not for computation since bins are custom).</p></li>
 <li><p><strong>rounding</strong> (<em>PositiveInt</em><em>, </em><em>default=3</em>) – Decimal places to round bin edges for labels.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, replace original columns with discretized values.
@@ -505,81 +506,84 @@ Ignored when inplace=True.</p></li>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.discretizers</span><span class="w"> </span><span class="kn">import</span> <span class="n">CustomDiscretizer</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">bins</span> <span class="o">=</span> <span class="p">{</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">}</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">CustomDiscretizer</span><span class="p">(</span><span class="n">bins</span><span class="o">=</span><span class="n">bins</span><span class="p">,</span> <span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">CustomDiscretizer</span><span class="p">(</span><span class="n">bins</span><span class="o">=</span><span class="n">bins</span><span class="p">,</span> <span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="go">CustomDiscretizer(subset=['A', 'B'], num_bins=3, rounding=3, as_numerics=False, drop_columns=True, inplace=False, bins={'A': [-inf, 0.2, 0.3, inf], 'B': [-inf, 20.0, 30.0, inf]})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 2)</span>
-<span class="go">┌───────────────┬─────────────────────┐</span>
-<span class="go">│ A__discretize │ B__discretize       │</span>
-<span class="go">│ _custom       │ _custom             │</span>
-<span class="go">│ ---           │ ---                 │</span>
-<span class="go">│ str           │ str                 │</span>
-<span class="go">├───────────────┼─────────────────────┤</span>
-<span class="go">│ (-inf,0.2]    │ (-inf,20.0]         │</span>
-<span class="go">│ (0.2,0.3]     │ (20.0,30.0]         │</span>
-<span class="go">│ (0.2,0.3]     │ (20.0,30.0]         │</span>
-<span class="go">│ (0.3,inf)     │ (30.0,inf)          │</span>
-<span class="go">└───────────────┴─────────────────────┘</span>
+<span class="go">┌──────────────────────┬──────────────────────┐</span>
+<span class="go">│ A__discretize_custom ┆ B__discretize_custom │</span>
+<span class="go">│ ---                  ┆ ---                  │</span>
+<span class="go">│ str                  ┆ str                  │</span>
+<span class="go">╞══════════════════════╪══════════════════════╡</span>
+<span class="go">│ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ (-inf,0.2]           ┆ (20.0,30.0]          │</span>
+<span class="go">│ (0.3,inf)            ┆ (30.0,inf)           │</span>
+<span class="go">└──────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">drop_columns</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 4)</span>
-<span class="go">┌─────┬─────┬───────────────┬───────────────┐</span>
-<span class="go">│ A   │ B   │ A__discretize │ B__discretize │</span>
-<span class="go">│ --- │ --- │ _custom       │ _custom       │</span>
-<span class="go">│ f64 │ i64 │ str           │ str           │</span>
-<span class="go">├─────┼─────┼───────────────┼───────────────┤</span>
-<span class="go">│ 0.1 │ 10  │ (-inf,0.2]    │ (-inf,20.0]   │</span>
-<span class="go">│ 0.2 │ 20  │ (0.2,0.3]     │ (20.0,30.0]   │</span>
-<span class="go">│ 0.2 │ 30  │ (0.2,0.3]     │ (20.0,30.0]   │</span>
-<span class="go">│ 0.4 │ 40  │ (0.3,inf)     │ (30.0,inf)    │</span>
-<span class="go">└─────┴─────┴───────────────┴───────────────┘</span>
+<span class="go">┌─────┬─────┬──────────────────────┬──────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_custom ┆ B__discretize_custom │</span>
+<span class="go">│ --- ┆ --- ┆ ---                  ┆ ---                  │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                  ┆ str                  │</span>
+<span class="go">╞═════╪═════╪══════════════════════╪══════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]           ┆ (20.0,30.0]          │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.3,inf)            ┆ (30.0,inf)           │</span>
+<span class="go">└─────┴─────┴──────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="kc">None</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
-<span class="go">shape: (4, 2)</span>
-<span class="go">┌───────────────┬─────────────────────┐</span>
-<span class="go">│ A__discretize │ B__discretize       │</span>
-<span class="go">│ _custom       │ _custom             │</span>
-<span class="go">│ ---           │ ---                 │</span>
-<span class="go">│ str           │ str                 │</span>
-<span class="go">├───────────────┼─────────────────────┤</span>
-<span class="go">│ (-inf,0.2]    │ (-inf,20.0]         │</span>
-<span class="go">│ (0.2,0.3]     │ (20.0,30.0]         │</span>
-<span class="go">│ (0.2,0.3]     │ (20.0,30.0]         │</span>
-<span class="go">│ (0.3,inf)     │ (30.0,inf)          │</span>
-<span class="go">└───────────────┴─────────────────────┘</span>
+<span class="go">shape: (4, 4)</span>
+<span class="go">┌─────┬─────┬──────────────────────┬──────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_custom ┆ B__discretize_custom │</span>
+<span class="go">│ --- ┆ --- ┆ ---                  ┆ ---                  │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                  ┆ str                  │</span>
+<span class="go">╞═════╪═════╪══════════════════════╪══════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]           ┆ (20.0,30.0]          │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.3,inf)            ┆ (30.0,inf)           │</span>
+<span class="go">└─────┴─────┴──────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">]</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="go">CustomDiscretizer(subset=['A'], num_bins=3, rounding=3, as_numerics=False, drop_columns=False, inplace=False, bins={'A': [-inf, 0.2, 0.3, inf], 'B': [-inf, 20.0, 30.0, inf]})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 3)</span>
-<span class="go">┌─────┬─────┬───────────────┐</span>
-<span class="go">│ A   │ B   │ A__discretize │</span>
-<span class="go">│ --- │ --- │ _custom       │</span>
-<span class="go">│ f64 │ i64 │ str           │</span>
-<span class="go">├─────┼─────┼───────────────┤</span>
-<span class="go">│ 0.1 │ 10  │ (-inf,0.2]    │</span>
-<span class="go">│ 0.2 │ 20  │ (0.2,0.3]     │</span>
-<span class="go">│ 0.2 │ 30  │ (0.2,0.3]     │</span>
-<span class="go">│ 0.4 │ 40  │ (0.3,inf)     │</span>
-<span class="go">└─────┴─────┴───────────────┘</span>
+<span class="go">┌─────┬─────┬──────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_custom │</span>
+<span class="go">│ --- ┆ --- ┆ ---                  │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                  │</span>
+<span class="go">╞═════╪═════╪══════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]           │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]           │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]           │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.3,inf)            │</span>
+<span class="go">└─────┴─────┴──────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -631,73 +635,75 @@ Ignored when inplace=True.</p></li>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.discretizers</span><span class="w"> </span><span class="kn">import</span> <span class="n">EqualLengthDiscretizer</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">EqualLengthDiscretizer</span><span class="p">(</span><span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">EqualLengthDiscretizer</span><span class="p">(</span><span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 2)</span>
-<span class="go">┌───────────────┬───────────────┐</span>
-<span class="go">│ A__dic_length │ B__dic_length │</span>
-<span class="go">│ ---           │ ---           │</span>
-<span class="go">│ str           │ str           │</span>
-<span class="go">├───────────────┼───────────────┤</span>
-<span class="go">│ (0.1,0.2]     │ (10,20]       │</span>
-<span class="go">│ (0.1,0.2]     │ (20,30]       │</span>
-<span class="go">│ (0.2,0.3]     │ (20,30]       │</span>
-<span class="go">│ (0.3,0.4]     │ (30,40]       │</span>
-<span class="go">└───────────────┴───────────────┘</span>
+<span class="go">┌──────────────────────┬──────────────────────┐</span>
+<span class="go">│ A__discretize_length ┆ B__discretize_length │</span>
+<span class="go">│ ---                  ┆ ---                  │</span>
+<span class="go">│ str                  ┆ str                  │</span>
+<span class="go">╞══════════════════════╪══════════════════════╡</span>
+<span class="go">│ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ (-inf,0.2]           ┆ (20.0,30.0]          │</span>
+<span class="go">│ (0.3,inf)            ┆ (30.0,inf)           │</span>
+<span class="go">└──────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">drop_columns</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 4)</span>
-<span class="go">┌─────┬─────┬───────────────┬───────────────┐</span>
-<span class="go">│ A   │ B   │ A__dic_length │ B__dic_length │</span>
-<span class="go">│ --- │ --- │ ---           │ ---           │</span>
-<span class="go">│ f64 │ i64 │ str           │ str           │</span>
-<span class="go">├─────┼─────┼───────────────┼───────────────┤</span>
-<span class="go">│ 0.1 │ 10  │ (0.1,0.2]     │ (10,20]       │</span>
-<span class="go">│ 0.2 │ 20  │ (0.1,0.2]     │ (20,30]       │</span>
-<span class="go">│ 0.2 │ 30  │ (0.2,0.3]     │ (20,30]       │</span>
-<span class="go">│ 0.4 │ 40  │ (0.3,0.4]     │ (30,40]       │</span>
-<span class="go">└─────┴─────┴───────────────┴───────────────┘</span>
+<span class="go">┌─────┬─────┬──────────────────────┬──────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_length ┆ B__discretize_length │</span>
+<span class="go">│ --- ┆ --- ┆ ---                  ┆ ---                  │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                  ┆ str                  │</span>
+<span class="go">╞═════╪═════╪══════════════════════╪══════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]           ┆ (20.0,30.0]          │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.3,inf)            ┆ (30.0,inf)           │</span>
+<span class="go">└─────┴─────┴──────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="kc">None</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
-<span class="go">shape: (4, 2)</span>
-<span class="go">┌───────────────┬───────────────┐</span>
-<span class="go">│ A__dic_length │ B__dic_length │</span>
-<span class="go">│ ---           │ ---           │</span>
-<span class="go">│ str           │ str           │</span>
-<span class="go">├───────────────┼───────────────┤</span>
-<span class="go">│ (0.1,0.2]     │ (10,20]       │</span>
-<span class="go">│ (0.1,0.2]     │ (20,30]       │</span>
-<span class="go">│ (0.2,0.3]     │ (20,30]       │</span>
-<span class="go">│ (0.3,0.4]     │ (30,40]       │</span>
-<span class="go">└───────────────┴───────────────┘</span>
+<span class="go">shape: (4, 4)</span>
+<span class="go">┌─────┬─────┬──────────────────────┬──────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_length ┆ B__discretize_length │</span>
+<span class="go">│ --- ┆ --- ┆ ---                  ┆ ---                  │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                  ┆ str                  │</span>
+<span class="go">╞═════╪═════╪══════════════════════╪══════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]           ┆ (-inf,20.0]          │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]           ┆ (20.0,30.0]          │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.3,inf)            ┆ (30.0,inf)           │</span>
+<span class="go">└─────┴─────┴──────────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">]</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 3)</span>
-<span class="go">┌─────┬─────┬───────────────┐</span>
-<span class="go">│ A   │ B   │ A__dic_length │</span>
-<span class="go">│ --- │ --- │ ---           │</span>
-<span class="go">│ f64 │ i64 │ str           │</span>
-<span class="go">├─────┼─────┼───────────────┤</span>
-<span class="go">│ 0.1 │ 10  │ (0.1,0.2]     │</span>
-<span class="go">│ 0.2 │ 20  │ (0.2,0.3]     │</span>
-<span class="go">│ 0.2 │ 30  │ (0.2,0.3]     │</span>
-<span class="go">│ 0.4 │ 40  │ (0.3,0.4]     │</span>
-<span class="go">└─────┴─────┴───────────────┘</span>
+<span class="go">┌─────┬─────┬──────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_length │</span>
+<span class="go">│ --- ┆ --- ┆ ---                  │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                  │</span>
+<span class="go">╞═════╪═════╪══════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]           │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]           │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]           │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.3,inf)            │</span>
+<span class="go">└─────┴─────┴──────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -743,73 +749,75 @@ Ignored when inplace=True.</p></li>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.discretizers</span><span class="w"> </span><span class="kn">import</span> <span class="n">EqualSizeDiscretizer</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">EqualSizeDiscretizer</span><span class="p">(</span><span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">EqualSizeDiscretizer</span><span class="p">(</span><span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 2)</span>
-<span class="go">┌───────────────┬───────────────┐</span>
-<span class="go">│ A__dic_size   │ B__dic_size   │</span>
-<span class="go">│ ---           │ ---           │</span>
-<span class="go">│ str           │ str           │</span>
-<span class="go">├───────────────┼───────────────┤</span>
-<span class="go">│ (0.1,0.2]     │ (10,20]       │</span>
-<span class="go">│ (0.1,0.2]     │ (20,30]       │</span>
-<span class="go">│ (0.2,0.3]     │ (20,30]       │</span>
-<span class="go">│ (0.3,0.4]     │ (30,40]       │</span>
-<span class="go">└───────────────┴───────────────┘</span>
+<span class="go">┌────────────────────┬────────────────────┐</span>
+<span class="go">│ A__discretize_size ┆ B__discretize_size │</span>
+<span class="go">│ ---                ┆ ---                │</span>
+<span class="go">│ str                ┆ str                │</span>
+<span class="go">╞════════════════════╪════════════════════╡</span>
+<span class="go">│ (-inf,0.2]         ┆ (-inf,20.0]        │</span>
+<span class="go">│ (-inf,0.2]         ┆ (-inf,20.0]        │</span>
+<span class="go">│ (-inf,0.2]         ┆ (20.0,30.0]        │</span>
+<span class="go">│ (0.2,inf)          ┆ (30.0,inf)         │</span>
+<span class="go">└────────────────────┴────────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">drop_columns</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 4)</span>
-<span class="go">┌─────┬─────┬───────────────┬───────────────┐</span>
-<span class="go">│ A   │ B   │ A__dic_size   │ B__dic_size   │</span>
-<span class="go">│ --- │ --- │ ---           │ ---           │</span>
-<span class="go">│ f64 │ i64 │ str           │ str           │</span>
-<span class="go">├─────┼─────┼───────────────┼───────────────┤</span>
-<span class="go">│ 0.1 │ 10  │ (0.1,0.2]     │ (10,20]       │</span>
-<span class="go">│ 0.2 │ 20  │ (0.1,0.2]     │ (20,30]       │</span>
-<span class="go">│ 0.2 │ 30  │ (0.2,0.3]     │ (20,30]       │</span>
-<span class="go">│ 0.4 │ 40  │ (0.3,0.4]     │ (30,40]       │</span>
-<span class="go">└─────┴─────┴───────────────┴───────────────┘</span>
+<span class="go">┌─────┬─────┬────────────────────┬────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_size ┆ B__discretize_size │</span>
+<span class="go">│ --- ┆ --- ┆ ---                ┆ ---                │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                ┆ str                │</span>
+<span class="go">╞═════╪═════╪════════════════════╪════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]         ┆ (-inf,20.0]        │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]         ┆ (-inf,20.0]        │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]         ┆ (20.0,30.0]        │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.2,inf)          ┆ (30.0,inf)         │</span>
+<span class="go">└─────┴─────┴────────────────────┴────────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="kc">None</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
-<span class="go">shape: (4, 2)</span>
-<span class="go">┌───────────────┬───────────────┐</span>
-<span class="go">│ A__dic_size   │ B__dic_size   │</span>
-<span class="go">│ ---           │ ---           │</span>
-<span class="go">│ str           │ str           │</span>
-<span class="go">├───────────────┼───────────────┤</span>
-<span class="go">│ (0.1,0.2]     │ (10,20]       │</span>
-<span class="go">│ (0.1,0.2]     │ (20,30]       │</span>
-<span class="go">│ (0.2,0.3]     │ (20,30]       │</span>
-<span class="go">│ (0.3,0.4]     │ (30,40]       │</span>
-<span class="go">└───────────────┴───────────────┘</span>
+<span class="go">shape: (4, 4)</span>
+<span class="go">┌─────┬─────┬────────────────────┬────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_size ┆ B__discretize_size │</span>
+<span class="go">│ --- ┆ --- ┆ ---                ┆ ---                │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                ┆ str                │</span>
+<span class="go">╞═════╪═════╪════════════════════╪════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]         ┆ (-inf,20.0]        │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]         ┆ (-inf,20.0]        │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]         ┆ (20.0,30.0]        │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.2,inf)          ┆ (30.0,inf)         │</span>
+<span class="go">└─────┴─────┴────────────────────┴────────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">]</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 3)</span>
-<span class="go">┌─────┬─────┬───────────────┐</span>
-<span class="go">│ A   │ B   │ A__dic_size   │</span>
-<span class="go">│ --- │ --- │ ---           │</span>
-<span class="go">│ f64 │ i64 │ str           │</span>
-<span class="go">├─────┼─────┼───────────────┤</span>
-<span class="go">│ 0.1 │ 10  │ (0.1,0.2]     │</span>
-<span class="go">│ 0.2 │ 20  │ (0.2,0.3]     │</span>
-<span class="go">│ 0.2 │ 30  │ (0.2,0.3]     │</span>
-<span class="go">│ 0.4 │ 40  │ (0.3,0.4]     │</span>
-<span class="go">└─────┴─────┴───────────────┘</span>
+<span class="go">┌─────┬─────┬────────────────────┐</span>
+<span class="go">│ A   ┆ B   ┆ A__discretize_size │</span>
+<span class="go">│ --- ┆ --- ┆ ---                │</span>
+<span class="go">│ f64 ┆ i64 ┆ str                │</span>
+<span class="go">╞═════╪═════╪════════════════════╡</span>
+<span class="go">│ 0.1 ┆ 10  ┆ (-inf,0.2]         │</span>
+<span class="go">│ 0.2 ┆ 20  ┆ (-inf,0.2]         │</span>
+<span class="go">│ 0.2 ┆ 30  ┆ (-inf,0.2]         │</span>
+<span class="go">│ 0.4 ┆ 40  ┆ (0.2,inf)          │</span>
+<span class="go">└─────┴─────┴────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -864,64 +872,64 @@ Ignored when inplace=True.</p></li>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.discretizers</span><span class="w"> </span><span class="kn">import</span> <span class="n">GeometricDiscretizer</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">1000</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">100</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">1000</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">100</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">GeometricDiscretizer</span><span class="p">(</span><span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 2)</span>
-<span class="go">┌──────────────┬──────────────┐</span>
-<span class="go">│ A__dic_geom  │ B__dic_geom  │</span>
-<span class="go">│ ---          │ ---          │</span>
-<span class="go">│ str          │ str          │</span>
-<span class="go">├──────────────┼──────────────┤</span>
-<span class="go">│ (1,10]       │ (0.1,1.0]    │</span>
-<span class="go">│ (1,10]       │ (0.1,1.0]    │</span>
-<span class="go">│ (10,100]     │ (1.0,10.0]   │</span>
-<span class="go">│ (100,1000]   │ (10.0,100.0] │</span>
-<span class="go">└──────────────┴──────────────┘</span>
+<span class="go">┌────────────────────┬────────────────────┐</span>
+<span class="go">│ A__discretize_geom ┆ B__discretize_geom │</span>
+<span class="go">│ ---                ┆ ---                │</span>
+<span class="go">│ str                ┆ str                │</span>
+<span class="go">╞════════════════════╪════════════════════╡</span>
+<span class="go">│ (-inf,10.0]        ┆ (-inf,1.0]         │</span>
+<span class="go">│ (10.0,100.0]       ┆ (1.0,10.0]         │</span>
+<span class="go">│ (100.0,inf)        ┆ (10.0,inf)         │</span>
+<span class="go">│ (100.0,inf)        ┆ (10.0,inf)         │</span>
+<span class="go">└────────────────────┴────────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># With numeric labels</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">GeometricDiscretizer</span><span class="p">(</span><span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">as_numerics</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (4, 2)</span>
 <span class="go">┌─────┬─────┐</span>
-<span class="go">│ A   │ B   │</span>
-<span class="go">│ --- │ --- │</span>
-<span class="go">│ f64 │ f64 │</span>
-<span class="go">├─────┼─────┤</span>
-<span class="go">│ 0.0 │ 0.0 │</span>
-<span class="go">│ 0.0 │ 0.0 │</span>
-<span class="go">│ 1.0 │ 1.0 │</span>
-<span class="go">│ 2.0 │ 2.0 │</span>
+<span class="go">│ A   ┆ B   │</span>
+<span class="go">│ --- ┆ --- │</span>
+<span class="go">│ f64 ┆ f64 │</span>
+<span class="go">╞═════╪═════╡</span>
+<span class="go">│ 0.0 ┆ 0.0 │</span>
+<span class="go">│ 1.0 ┆ 1.0 │</span>
+<span class="go">│ 2.0 ┆ 2.0 │</span>
+<span class="go">│ 2.0 ┆ 2.0 │</span>
 <span class="go">└─────┴─────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Handling zero/negative values</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X_neg</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;C&#39;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">1000</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'C'</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">1000</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">GeometricDiscretizer</span><span class="p">(</span><span class="n">num_bins</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_neg</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_neg</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_neg</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (5, 1)</span>
-<span class="go">┌─────────────┐</span>
-<span class="go">│ C__dic_geom │</span>
-<span class="go">│ ---         │</span>
-<span class="go">│ str         │</span>
-<span class="go">├─────────────┤</span>
-<span class="go">│ (-10,0]     │</span>
-<span class="go">│ (-10,0]     │</span>
-<span class="go">│ (0,10]      │</span>
-<span class="go">│ (10,100]    │</span>
-<span class="go">│ (100,1000]  │</span>
-<span class="go">└─────────────┘</span>
+<span class="go">┌────────────────────┐</span>
+<span class="go">│ C__discretize_geom │</span>
+<span class="go">│ ---                │</span>
+<span class="go">│ str                │</span>
+<span class="go">╞════════════════════╡</span>
+<span class="go">│ (-inf,-10.0]       │</span>
+<span class="go">│ (-9.433,inf)       │</span>
+<span class="go">│ (-9.433,inf)       │</span>
+<span class="go">│ (-9.433,inf)       │</span>
+<span class="go">│ (-9.433,inf)       │</span>
+<span class="go">└────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -978,28 +986,36 @@ Ignored when inplace=True.</p></li>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.discretizers</span><span class="w"> </span><span class="kn">import</span> <span class="n">KMeansDiscretizer</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;price&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">18</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">105</span><span class="p">,</span> <span class="mi">110</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">520</span><span class="p">,</span> <span class="mi">550</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;quantity&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">25</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'price'</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">18</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">105</span><span class="p">,</span> <span class="mi">110</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">520</span><span class="p">,</span> <span class="mi">550</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'quantity'</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">25</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">KMeansDiscretizer</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;price&#39;</span><span class="p">,</span> <span class="s1">&#39;quantity&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'price'</span><span class="p">,</span> <span class="s1">'quantity'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (10, 2)</span>
-<span class="go">┌─────────────────┬──────────────────┐</span>
-<span class="go">│ price__dic_kme… ┆ quantity__dic_k… │</span>
-<span class="go">│ ---             ┆ ---              │</span>
-<span class="go">│ str             ┆ str              │</span>
-<span class="go">├─────────────────┼──────────────────┤</span>
-<span class="go">│ (-inf,56.25]    ┆ (-inf,4.5]       │</span>
-<span class="go">│ (-inf,56.25]    ┆ (-inf,4.5]       │</span>
-<span class="go">│ ...             ┆ ...              │</span>
-<span class="go">└─────────────────┴──────────────────┘</span>
+<span class="go">┌───────────────────┬──────────────────────┐</span>
+<span class="go">│ price__dic_kmeans ┆ quantity__dic_kmeans │</span>
+<span class="go">│ ---               ┆ ---                  │</span>
+<span class="go">│ str               ┆ str                  │</span>
+<span class="go">╞═══════════════════╪══════════════════════╡</span>
+<span class="go">│ (-inf,59.375]     ┆ (-inf,7.667]         │</span>
+<span class="go">│ (-inf,59.375]     ┆ (-inf,7.667]         │</span>
+<span class="go">│ (-inf,59.375]     ┆ (-inf,7.667]         │</span>
+<span class="go">│ (-inf,59.375]     ┆ (-inf,7.667]         │</span>
+<span class="go">│ (59.375,314.167]  ┆ (-inf,7.667]         │</span>
+<span class="go">│ (59.375,314.167]  ┆ (7.667,17.417]       │</span>
+<span class="go">│ (59.375,314.167]  ┆ (7.667,17.417]       │</span>
+<span class="go">│ (314.167,inf)     ┆ (7.667,17.417]       │</span>
+<span class="go">│ (314.167,inf)     ┆ (17.417,inf)         │</span>
+<span class="go">│ (314.167,inf)     ┆ (17.417,inf)         │</span>
+<span class="go">└───────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
 <p>K-means groups similar values: [10-18], [100-110], [500-550].
@@ -1008,15 +1024,22 @@ This is more meaningful than equal-length bins like [10-190], [190-370], [370-55
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (10, 4)</span>
-<span class="go">┌───────┬──────────┬─────────────────┬──────────────────┐</span>
-<span class="go">│ price ┆ quantity ┆ price__dic_kme… ┆ quantity__dic_k… │</span>
-<span class="go">│ ---   ┆ ---      ┆ ---             ┆ ---              │</span>
-<span class="go">│ i64   ┆ i64      ┆ str             ┆ str              │</span>
-<span class="go">├───────┼──────────┼─────────────────┼──────────────────┤</span>
-<span class="go">│ 10    ┆ 1        ┆ (-inf,56.25]    ┆ (-inf,4.5]       │</span>
-<span class="go">│ 12    ┆ 2        ┆ (-inf,56.25]    ┆ (-inf,4.5]       │</span>
-<span class="go">│ ...   ┆ ...      ┆ ...             ┆ ...              │</span>
-<span class="go">└───────┴──────────┴─────────────────┴──────────────────┘</span>
+<span class="go">┌───────┬──────────┬───────────────────┬──────────────────────┐</span>
+<span class="go">│ price ┆ quantity ┆ price__dic_kmeans ┆ quantity__dic_kmeans │</span>
+<span class="go">│ ---   ┆ ---      ┆ ---               ┆ ---                  │</span>
+<span class="go">│ i64   ┆ i64      ┆ str               ┆ str                  │</span>
+<span class="go">╞═══════╪══════════╪═══════════════════╪══════════════════════╡</span>
+<span class="go">│ 10    ┆ 1        ┆ (-inf,59.375]     ┆ (-inf,7.667]         │</span>
+<span class="go">│ 12    ┆ 2        ┆ (-inf,59.375]     ┆ (-inf,7.667]         │</span>
+<span class="go">│ 15    ┆ 3        ┆ (-inf,59.375]     ┆ (-inf,7.667]         │</span>
+<span class="go">│ 18    ┆ 4        ┆ (-inf,59.375]     ┆ (-inf,7.667]         │</span>
+<span class="go">│ 100   ┆ 5        ┆ (59.375,314.167]  ┆ (-inf,7.667]         │</span>
+<span class="go">│ 105   ┆ 10       ┆ (59.375,314.167]  ┆ (7.667,17.417]       │</span>
+<span class="go">│ 110   ┆ 12       ┆ (59.375,314.167]  ┆ (7.667,17.417]       │</span>
+<span class="go">│ 500   ┆ 15       ┆ (314.167,inf)     ┆ (7.667,17.417]       │</span>
+<span class="go">│ 520   ┆ 20       ┆ (314.167,inf)     ┆ (17.417,inf)         │</span>
+<span class="go">│ 550   ┆ 25       ┆ (314.167,inf)     ┆ (17.417,inf)         │</span>
+<span class="go">└───────┴──────────┴───────────────────┴──────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1081,57 +1104,69 @@ Ignored when inplace=True.</p></li>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.discretizers</span><span class="w"> </span><span class="kn">import</span> <span class="n">QuantileDiscretizer</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;age&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">35</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">45</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">55</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">65</span><span class="p">,</span> <span class="mi">70</span><span class="p">,</span> <span class="mi">75</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;income&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">20000</span><span class="p">,</span> <span class="mi">25000</span><span class="p">,</span> <span class="mi">30000</span><span class="p">,</span> <span class="mi">35000</span><span class="p">,</span> <span class="mi">40000</span><span class="p">,</span> <span class="mi">50000</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="s1">'age'</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">35</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">45</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">55</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">65</span><span class="p">,</span> <span class="mi">70</span><span class="p">,</span> <span class="mi">75</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'income'</span><span class="p">:</span> <span class="p">[</span><span class="mi">20000</span><span class="p">,</span> <span class="mi">25000</span><span class="p">,</span> <span class="mi">30000</span><span class="p">,</span> <span class="mi">35000</span><span class="p">,</span> <span class="mi">40000</span><span class="p">,</span> <span class="mi">50000</span><span class="p">,</span>
 <span class="gp">... </span>               <span class="mi">60000</span><span class="p">,</span> <span class="mi">70000</span><span class="p">,</span> <span class="mi">80000</span><span class="p">,</span> <span class="mi">90000</span><span class="p">,</span> <span class="mi">100000</span><span class="p">,</span> <span class="mi">120000</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">QuantileDiscretizer</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;age&#39;</span><span class="p">,</span> <span class="s1">&#39;income&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'age'</span><span class="p">,</span> <span class="s1">'income'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">num_bins</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
+<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
 <span class="go">shape: (12, 2)</span>
-<span class="go">┌─────────────────┬──────────────────┐</span>
-<span class="go">│ age__dic_quant… ┆ income__dic_qua… │</span>
-<span class="go">│ ---             ┆ ---              │</span>
-<span class="go">│ str             ┆ str              │</span>
-<span class="go">├─────────────────┼──────────────────┤</span>
-<span class="go">│ (-inf,33.75]    ┆ (-inf,33750.0]   │</span>
-<span class="go">│ (-inf,33.75]    ┆ (-inf,33750.0]   │</span>
-<span class="go">│ ...             ┆ ...              │</span>
-<span class="go">└─────────────────┴──────────────────┘</span>
+<span class="go">┌───────────────────────┬──────────────────────────┐</span>
+<span class="go">│ age__discretize_quant ┆ income__discretize_quant │</span>
+<span class="go">│ ---                   ┆ ---                      │</span>
+<span class="go">│ str                   ┆ str                      │</span>
+<span class="go">╞═══════════════════════╪══════════════════════════╡</span>
+<span class="go">│ (-inf,35.0]           ┆ (-inf,35000.0]           │</span>
+<span class="go">│ (-inf,35.0]           ┆ (-inf,35000.0]           │</span>
+<span class="go">│ (-inf,35.0]           ┆ (-inf,35000.0]           │</span>
+<span class="go">│ (-inf,35.0]           ┆ (-inf,35000.0]           │</span>
+<span class="go">│ (35.0,50.0]           ┆ (35000.0,60000.0]        │</span>
+<span class="go">│ …                     ┆ …                        │</span>
+<span class="go">│ (50.0,60.0]           ┆ (60000.0,80000.0]        │</span>
+<span class="go">│ (50.0,60.0]           ┆ (60000.0,80000.0]        │</span>
+<span class="go">│ (60.0,inf)            ┆ (80000.0,inf)            │</span>
+<span class="go">│ (60.0,inf)            ┆ (80000.0,inf)            │</span>
+<span class="go">│ (60.0,inf)            ┆ (80000.0,inf)            │</span>
+<span class="go">└───────────────────────┴──────────────────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Custom quantiles (deciles)</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">QuantileDiscretizer</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;income&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'income'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">quantiles</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">,</span> <span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span>
+<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>Example 3: Asymmetric quantiles for skewed data</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer_skewed</span> <span class="o">=</span> <span class="n">QuantileDiscretizer</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;income&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'income'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">quantiles</span><span class="o">=</span><span class="p">[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">,</span> <span class="mf">0.95</span><span class="p">,</span> <span class="mf">0.99</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
+<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer_skewed</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer_skewed</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer_skewed</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>Example 4: Tertiles (3 bins)</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer_tertile</span> <span class="o">=</span> <span class="n">QuantileDiscretizer</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;age&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'age'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">quantiles</span><span class="o">=</span><span class="p">[</span><span class="mf">0.333</span><span class="p">,</span> <span class="mf">0.667</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
+<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer_tertile</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer_tertile</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer_tertile</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -1191,43 +1226,51 @@ Controls the granularity of binning (higher = fewer, coarser bins).</p></li>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.discretizers</span><span class="w"> </span><span class="kn">import</span> <span class="n">TreeBasedDiscretizer</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;age&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">25</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">35</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">45</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">55</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">65</span><span class="p">,</span> <span class="mi">70</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;income&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">30000</span><span class="p">,</span> <span class="mi">35000</span><span class="p">,</span> <span class="mi">40000</span><span class="p">,</span> <span class="mi">50000</span><span class="p">,</span> <span class="mi">55000</span><span class="p">,</span> <span class="mi">60000</span><span class="p">,</span> <span class="mi">70000</span><span class="p">,</span> <span class="mi">75000</span><span class="p">,</span> <span class="mi">80000</span><span class="p">,</span> <span class="mi">90000</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;target&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'age'</span><span class="p">:</span> <span class="p">[</span><span class="mi">25</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">35</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">45</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">55</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">65</span><span class="p">,</span> <span class="mi">70</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'income'</span><span class="p">:</span> <span class="p">[</span><span class="mi">30000</span><span class="p">,</span> <span class="mi">35000</span><span class="p">,</span> <span class="mi">40000</span><span class="p">,</span> <span class="mi">50000</span><span class="p">,</span> <span class="mi">55000</span><span class="p">,</span> <span class="mi">60000</span><span class="p">,</span> <span class="mi">70000</span><span class="p">,</span> <span class="mi">75000</span><span class="p">,</span> <span class="mi">80000</span><span class="p">,</span> <span class="mi">90000</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'target'</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span> <span class="o">=</span> <span class="n">TreeBasedDiscretizer</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;age&#39;</span><span class="p">,</span> <span class="s1">&#39;income&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'age'</span><span class="p">,</span> <span class="s1">'income'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">num_bins</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">task</span><span class="o">=</span><span class="s1">&#39;classification&#39;</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
+<span class="gp">... </span>    <span class="n">task</span><span class="o">=</span><span class="s1">'classification'</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s1">&#39;target&#39;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s1">'target'</span><span class="p">),</span> <span class="n">X</span><span class="p">[</span><span class="s1">'target'</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s1">'target'</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed</span><span class="p">)</span>
-<span class="go">shape: (10, 3)</span>
-<span class="go">┌──────────────┬────────────────┬────────┐</span>
-<span class="go">│ age__dic_tre ┆ income__dic_tr ┆ target │</span>
-<span class="go">│ e            ┆ ee             ┆ ---    │</span>
-<span class="go">│ ---          ┆ ---            ┆ i64    │</span>
-<span class="go">│ str          ┆ str            ┆        │</span>
-<span class="go">├──────────────┼────────────────┼────────┤</span>
-<span class="go">│ (-inf,42.5]  ┆ (-inf,52500.0] ┆ 0      │</span>
-<span class="go">│ ...          ┆ ...            ┆ ...    │</span>
-<span class="go">└──────────────┴────────────────┴────────┘</span>
+<span class="go">shape: (10, 2)</span>
+<span class="go">┌───────────────┬──────────────────┐</span>
+<span class="go">│ age__dic_tree ┆ income__dic_tree │</span>
+<span class="go">│ ---           ┆ ---              │</span>
+<span class="go">│ str           ┆ str              │</span>
+<span class="go">╞═══════════════╪══════════════════╡</span>
+<span class="go">│ (-inf,47.5]   ┆ (-inf,60000.0]   │</span>
+<span class="go">│ (-inf,47.5]   ┆ (-inf,60000.0]   │</span>
+<span class="go">│ (-inf,47.5]   ┆ (-inf,60000.0]   │</span>
+<span class="go">│ (-inf,47.5]   ┆ (-inf,60000.0]   │</span>
+<span class="go">│ (-inf,47.5]   ┆ (-inf,60000.0]   │</span>
+<span class="go">│ (47.5,inf)    ┆ (-inf,60000.0]   │</span>
+<span class="go">│ (47.5,inf)    ┆ (60000.0,inf)    │</span>
+<span class="go">│ (47.5,inf)    ┆ (60000.0,inf)    │</span>
+<span class="go">│ (47.5,inf)    ┆ (60000.0,inf)    │</span>
+<span class="go">│ (47.5,inf)    ┆ (60000.0,inf)    │</span>
+<span class="go">└───────────────┴──────────────────┘</span>
 </pre></div>
 </div>
 <p><strong>Example 2: Regression task</strong></p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X_reg</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;feature1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;target&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">18</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">35</span><span class="p">,</span> <span class="mi">42</span><span class="p">,</span> <span class="mi">50</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'feature1'</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'target'</span><span class="p">:</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">18</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">35</span><span class="p">,</span> <span class="mi">42</span><span class="p">,</span> <span class="mi">50</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer_reg</span> <span class="o">=</span> <span class="n">TreeBasedDiscretizer</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;feature1&#39;</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'feature1'</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">num_bins</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">task</span><span class="o">=</span><span class="s1">&#39;regression&#39;</span>
+<span class="gp">... </span>    <span class="n">task</span><span class="o">=</span><span class="s1">'regression'</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">discretizer_reg</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_reg</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s1">&#39;target&#39;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer_reg</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_reg</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">discretizer_reg</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_reg</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s1">'target'</span><span class="p">),</span> <span class="n">X_reg</span><span class="p">[</span><span class="s1">'target'</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">transformed</span> <span class="o">=</span> <span class="n">discretizer_reg</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_reg</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s1">'target'</span><span class="p">))</span>
 </pre></div>
 </div>
 </div>
@@ -1250,7 +1293,7 @@ Required for TreeBasedDiscretizer.</p></li>
 <dd class="field-odd"><p><a class="reference internal" href="#gators.discretizers.TreeBasedDiscretizer" title="gators.discretizers.TreeBasedDiscretizer">TreeBasedDiscretizer</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/exceptions.html#ValueError" title="(in Python v3.14)"><strong>ValueError</strong></a> – If y is None.</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If y is None.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1277,7 +1320,7 @@ Required for TreeBasedDiscretizer.</p></li>
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -1352,8 +1395,8 @@ Required for TreeBasedDiscretizer.</p></li>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1364,7 +1407,7 @@ Required for TreeBasedDiscretizer.</p></li>
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -1379,8 +1422,7 @@ Required for TreeBasedDiscretizer.</p></li>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -15,7 +14,7 @@
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
 <meta name="description" content="This notebook demonstrates how to use the gators library for advanced feature engineering in fraud detection. We’ll predict fraudulent transactions using com..." />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>IEEE-CIS Fraud Detection with Gators &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,24 +36,23 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css?v=2aa19091" />
     <link rel="stylesheet" type="text/css" href="../_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="../_static/documentation_options.js?v=9172181d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -64,6 +62,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -80,6 +83,7 @@
     <link rel="prev" title="San Francisco Crime Classification with Gators" href="sf_crime_classification.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -175,7 +179,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -260,7 +264,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -279,8 +283,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -291,8 +294,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -303,7 +305,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -312,7 +314,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -326,7 +328,7 @@
       
       
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -397,8 +399,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -409,8 +410,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -428,7 +428,7 @@
 <li class="toctree-l1"><a class="reference internal" href="titanic_survival_prediction.html">Titanic Survival Prediction with Gators</a></li>
 <li class="toctree-l1"><a class="reference internal" href="house_price_prediction.html">House Price Prediction with Gators</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sf_crime_classification.html">San Francisco Crime Classification with Gators</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">IEEE-CIS Fraud Detection with Gators</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">IEEE-CIS Fraud Detection with Gators</a></li>
 </ul>
 </div>
 </nav></div>
@@ -473,7 +473,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="../index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     
@@ -570,28 +570,28 @@
 </pre></div>
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Load transaction and identity datasets</span>
-<span class="n">X_train</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s1">&#39;../../../../../Documents/kaggle/fraud/train_transaction.csv&#39;</span><span class="p">,</span> <span class="n">null_values</span><span class="o">=</span><span class="s1">&#39;NA&#39;</span><span class="p">)</span>
-<span class="n">identity_train</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s1">&#39;../../../../../Documents/kaggle/fraud/train_identity.csv&#39;</span><span class="p">,</span> <span class="n">null_values</span><span class="o">=</span><span class="s1">&#39;NA&#39;</span><span class="p">)</span>
-<span class="n">X_train</span> <span class="o">=</span> <span class="n">X_train</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">identity_train</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">&#39;TransactionID&#39;</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s1">&#39;left&#39;</span><span class="p">)</span>
+<span class="n">X_train</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s1">'../../../../../Documents/kaggle/fraud/train_transaction.csv'</span><span class="p">,</span> <span class="n">null_values</span><span class="o">=</span><span class="s1">'NA'</span><span class="p">)</span>
+<span class="n">identity_train</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s1">'../../../../../Documents/kaggle/fraud/train_identity.csv'</span><span class="p">,</span> <span class="n">null_values</span><span class="o">=</span><span class="s1">'NA'</span><span class="p">)</span>
+<span class="n">X_train</span> <span class="o">=</span> <span class="n">X_train</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">identity_train</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">'TransactionID'</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s1">'left'</span><span class="p">)</span>
 
-<span class="n">X_test</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s1">&#39;../../../../../Documents/kaggle/fraud/test_transaction.csv&#39;</span><span class="p">,</span> <span class="n">null_values</span><span class="o">=</span><span class="s1">&#39;NA&#39;</span><span class="p">)</span>
-<span class="n">identity_test</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s1">&#39;../../../../../Documents/kaggle/fraud/test_identity.csv&#39;</span><span class="p">,</span> <span class="n">null_values</span><span class="o">=</span><span class="s1">&#39;NA&#39;</span><span class="p">)</span>
-<span class="n">X_test</span> <span class="o">=</span> <span class="n">X_test</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">identity_test</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">&#39;TransactionID&#39;</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s1">&#39;left&#39;</span><span class="p">)</span>
+<span class="n">X_test</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s1">'../../../../../Documents/kaggle/fraud/test_transaction.csv'</span><span class="p">,</span> <span class="n">null_values</span><span class="o">=</span><span class="s1">'NA'</span><span class="p">)</span>
+<span class="n">identity_test</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s1">'../../../../../Documents/kaggle/fraud/test_identity.csv'</span><span class="p">,</span> <span class="n">null_values</span><span class="o">=</span><span class="s1">'NA'</span><span class="p">)</span>
+<span class="n">X_test</span> <span class="o">=</span> <span class="n">X_test</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">identity_test</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">'TransactionID'</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s1">'left'</span><span class="p">)</span>
 
 <span class="c1"># Separate target variable and IDs</span>
-<span class="n">y_train</span> <span class="o">=</span> <span class="n">X_train</span><span class="p">[</span><span class="s1">&#39;isFraud&#39;</span><span class="p">]</span>
-<span class="n">X_test_ids</span> <span class="o">=</span> <span class="n">X_test</span><span class="p">[</span><span class="s1">&#39;TransactionID&#39;</span><span class="p">]</span>
-<span class="n">X_train</span> <span class="o">=</span> <span class="n">X_train</span><span class="o">.</span><span class="n">drop</span><span class="p">([</span><span class="s1">&#39;isFraud&#39;</span><span class="p">,</span> <span class="s1">&#39;TransactionID&#39;</span><span class="p">])</span>
-<span class="n">X_test</span> <span class="o">=</span> <span class="n">X_test</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s1">&#39;TransactionID&#39;</span><span class="p">)</span>
+<span class="n">y_train</span> <span class="o">=</span> <span class="n">X_train</span><span class="p">[</span><span class="s1">'isFraud'</span><span class="p">]</span>
+<span class="n">X_test_ids</span> <span class="o">=</span> <span class="n">X_test</span><span class="p">[</span><span class="s1">'TransactionID'</span><span class="p">]</span>
+<span class="n">X_train</span> <span class="o">=</span> <span class="n">X_train</span><span class="o">.</span><span class="n">drop</span><span class="p">([</span><span class="s1">'isFraud'</span><span class="p">,</span> <span class="s1">'TransactionID'</span><span class="p">])</span>
+<span class="n">X_test</span> <span class="o">=</span> <span class="n">X_test</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s1">'TransactionID'</span><span class="p">)</span>
 
 <span class="c1"># Fix column names (replace dashes with underscores)</span>
-<span class="n">to_rename</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39;-&#39;</span><span class="p">,</span> <span class="s1">&#39;_&#39;</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">X_test</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="s1">&#39;-&#39;</span> <span class="ow">in</span> <span class="n">c</span><span class="p">}</span>
+<span class="n">to_rename</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'-'</span><span class="p">,</span> <span class="s1">'_'</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">X_test</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="s1">'-'</span> <span class="ow">in</span> <span class="n">c</span><span class="p">}</span>
 <span class="n">X_test</span> <span class="o">=</span> <span class="n">X_test</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">to_rename</span><span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Training samples: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Test samples: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Fraud rate: </span><span class="si">{</span><span class="n">y_train</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Features: </span><span class="si">{</span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Training samples: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Test samples: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Fraud rate: </span><span class="si">{</span><span class="n">y_train</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Features: </span><span class="si">{</span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -680,109 +680,109 @@ Features: 432
 <span class="n">START_DATE</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2017</span><span class="p">,</span> <span class="mi">11</span><span class="p">,</span> <span class="mi">30</span><span class="p">)</span>
 
 <span class="c1"># Numeric features for group aggregations</span>
-<span class="n">subset_numeric</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;id_01&quot;</span><span class="p">,</span> <span class="s2">&quot;id_02&quot;</span><span class="p">,</span> <span class="s2">&quot;id_03&quot;</span><span class="p">,</span> <span class="s2">&quot;id_04&quot;</span><span class="p">,</span> <span class="s2">&quot;id_05&quot;</span><span class="p">,</span> <span class="s2">&quot;id_06&quot;</span><span class="p">,</span> <span class="s2">&quot;id_07&quot;</span><span class="p">,</span>
-                  <span class="s2">&quot;id_08&quot;</span><span class="p">,</span> <span class="s2">&quot;id_09&quot;</span><span class="p">,</span> <span class="s2">&quot;id_10&quot;</span><span class="p">,</span> <span class="s2">&quot;id_11&quot;</span><span class="p">,</span> <span class="s2">&quot;id_13&quot;</span><span class="p">,</span> <span class="s2">&quot;id_14&quot;</span><span class="p">,</span> <span class="s2">&quot;D15&quot;</span><span class="p">]</span>
+<span class="n">subset_numeric</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"id_01"</span><span class="p">,</span> <span class="s2">"id_02"</span><span class="p">,</span> <span class="s2">"id_03"</span><span class="p">,</span> <span class="s2">"id_04"</span><span class="p">,</span> <span class="s2">"id_05"</span><span class="p">,</span> <span class="s2">"id_06"</span><span class="p">,</span> <span class="s2">"id_07"</span><span class="p">,</span>
+                  <span class="s2">"id_08"</span><span class="p">,</span> <span class="s2">"id_09"</span><span class="p">,</span> <span class="s2">"id_10"</span><span class="p">,</span> <span class="s2">"id_11"</span><span class="p">,</span> <span class="s2">"id_13"</span><span class="p">,</span> <span class="s2">"id_14"</span><span class="p">,</span> <span class="s2">"D15"</span><span class="p">]</span>
 
 <span class="c1"># Categorical features (will be created/updated by pipeline)</span>
-<span class="n">string_columns</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;ProductCD&#39;</span><span class="p">,</span> <span class="s1">&#39;card4&#39;</span><span class="p">,</span> <span class="s1">&#39;card6&#39;</span><span class="p">,</span> <span class="s1">&#39;P_emaildomain&#39;</span><span class="p">,</span> <span class="s1">&#39;R_emaildomain&#39;</span><span class="p">,</span>
-                  <span class="s1">&#39;id_12&#39;</span><span class="p">,</span> <span class="s1">&#39;id_15&#39;</span><span class="p">,</span> <span class="s1">&#39;id_16&#39;</span><span class="p">,</span> <span class="s1">&#39;id_28&#39;</span><span class="p">,</span> <span class="s1">&#39;id_29&#39;</span><span class="p">,</span> <span class="s1">&#39;id_30&#39;</span><span class="p">,</span> <span class="s1">&#39;id_31&#39;</span><span class="p">,</span>
-                  <span class="s1">&#39;id_33&#39;</span><span class="p">,</span> <span class="s1">&#39;id_34&#39;</span><span class="p">,</span> <span class="s1">&#39;id_35&#39;</span><span class="p">,</span> <span class="s1">&#39;id_36&#39;</span><span class="p">,</span> <span class="s1">&#39;id_37&#39;</span><span class="p">,</span> <span class="s1">&#39;id_38&#39;</span><span class="p">,</span>
-                  <span class="s1">&#39;DeviceType&#39;</span><span class="p">,</span> <span class="s1">&#39;DeviceInfo&#39;</span><span class="p">,</span>
-                  <span class="s1">&#39;P_emaildomain__split_._0&#39;</span><span class="p">,</span> <span class="s1">&#39;P_emaildomain__split_._1&#39;</span><span class="p">,</span> <span class="s1">&#39;P_emaildomain__split_._2&#39;</span><span class="p">,</span>
-                  <span class="s1">&#39;R_emaildomain__split_._0&#39;</span><span class="p">,</span> <span class="s1">&#39;R_emaildomain__split_._1&#39;</span><span class="p">,</span> <span class="s1">&#39;R_emaildomain__split_._2&#39;</span><span class="p">,</span>
-                  <span class="s1">&#39;TransactionAmt__discretize_geom&#39;</span><span class="p">]</span>
+<span class="n">string_columns</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'ProductCD'</span><span class="p">,</span> <span class="s1">'card4'</span><span class="p">,</span> <span class="s1">'card6'</span><span class="p">,</span> <span class="s1">'P_emaildomain'</span><span class="p">,</span> <span class="s1">'R_emaildomain'</span><span class="p">,</span>
+                  <span class="s1">'id_12'</span><span class="p">,</span> <span class="s1">'id_15'</span><span class="p">,</span> <span class="s1">'id_16'</span><span class="p">,</span> <span class="s1">'id_28'</span><span class="p">,</span> <span class="s1">'id_29'</span><span class="p">,</span> <span class="s1">'id_30'</span><span class="p">,</span> <span class="s1">'id_31'</span><span class="p">,</span>
+                  <span class="s1">'id_33'</span><span class="p">,</span> <span class="s1">'id_34'</span><span class="p">,</span> <span class="s1">'id_35'</span><span class="p">,</span> <span class="s1">'id_36'</span><span class="p">,</span> <span class="s1">'id_37'</span><span class="p">,</span> <span class="s1">'id_38'</span><span class="p">,</span>
+                  <span class="s1">'DeviceType'</span><span class="p">,</span> <span class="s1">'DeviceInfo'</span><span class="p">,</span>
+                  <span class="s1">'P_emaildomain__split_._0'</span><span class="p">,</span> <span class="s1">'P_emaildomain__split_._1'</span><span class="p">,</span> <span class="s1">'P_emaildomain__split_._2'</span><span class="p">,</span>
+                  <span class="s1">'R_emaildomain__split_._0'</span><span class="p">,</span> <span class="s1">'R_emaildomain__split_._1'</span><span class="p">,</span> <span class="s1">'R_emaildomain__split_._2'</span><span class="p">,</span>
+                  <span class="s1">'TransactionAmt__discretize_geom'</span><span class="p">]</span>
 
 <span class="c1"># DateTime components</span>
-<span class="n">cyclic_components</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;day_of_week&#39;</span><span class="p">,</span> <span class="s1">&#39;hour&#39;</span><span class="p">,</span> <span class="s1">&#39;minute&#39;</span><span class="p">,</span> <span class="s1">&#39;second&#39;</span><span class="p">]</span>
-<span class="n">ordinal_components</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;day_of_week&#39;</span><span class="p">,</span> <span class="s1">&#39;hour&#39;</span><span class="p">,</span> <span class="s1">&#39;minute&#39;</span><span class="p">,</span> <span class="s1">&#39;second&#39;</span><span class="p">]</span>
+<span class="n">cyclic_components</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'day_of_week'</span><span class="p">,</span> <span class="s1">'hour'</span><span class="p">,</span> <span class="s1">'minute'</span><span class="p">,</span> <span class="s1">'second'</span><span class="p">]</span>
+<span class="n">ordinal_components</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'day_of_week'</span><span class="p">,</span> <span class="s1">'hour'</span><span class="p">,</span> <span class="s1">'minute'</span><span class="p">,</span> <span class="s1">'second'</span><span class="p">]</span>
 
 <span class="c1"># Build the pipeline</span>
 <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span>
     <span class="c1"># 1. Missing value indicators</span>
-    <span class="p">(</span><span class="s1">&#39;IsNull&#39;</span><span class="p">,</span> <span class="n">IsNull</span><span class="p">()),</span>
+    <span class="p">(</span><span class="s1">'IsNull'</span><span class="p">,</span> <span class="n">IsNull</span><span class="p">()),</span>
     <span class="c1"># 2. DateTime features</span>
-    <span class="p">(</span><span class="s1">&#39;DurationToDatetime&#39;</span><span class="p">,</span> <span class="n">DurationToDatetime</span><span class="p">(</span>
-        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;TransactionDT&#39;</span><span class="p">],</span>
+    <span class="p">(</span><span class="s1">'DurationToDatetime'</span><span class="p">,</span> <span class="n">DurationToDatetime</span><span class="p">(</span>
+        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'TransactionDT'</span><span class="p">],</span>
         <span class="n">reference_date</span><span class="o">=</span><span class="n">START_DATE</span><span class="p">,</span>
-        <span class="n">unit</span><span class="o">=</span><span class="s1">&#39;s&#39;</span><span class="p">,</span>
+        <span class="n">unit</span><span class="o">=</span><span class="s1">'s'</span><span class="p">,</span>
         <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)),</span>
-    <span class="p">(</span><span class="s1">&#39;dt_timebin&#39;</span><span class="p">,</span> <span class="n">TimeBinFeatures</span><span class="p">(</span>
-        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;TransactionDT__datetime&#39;</span><span class="p">],</span>
-        <span class="n">bin_types</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;part_of_day&#39;</span><span class="p">,</span> <span class="s1">&#39;rush_hour&#39;</span><span class="p">]</span>
+    <span class="p">(</span><span class="s1">'dt_timebin'</span><span class="p">,</span> <span class="n">TimeBinFeatures</span><span class="p">(</span>
+        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'TransactionDT__datetime'</span><span class="p">],</span>
+        <span class="n">bin_types</span><span class="o">=</span><span class="p">[</span><span class="s1">'part_of_day'</span><span class="p">,</span> <span class="s1">'rush_hour'</span><span class="p">]</span>
     <span class="p">)),</span>
-    <span class="p">(</span><span class="s1">&#39;dt_cyclic&#39;</span><span class="p">,</span> <span class="n">CyclicFeatures</span><span class="p">(</span>
-        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;TransactionDT__datetime&#39;</span><span class="p">],</span>
+    <span class="p">(</span><span class="s1">'dt_cyclic'</span><span class="p">,</span> <span class="n">CyclicFeatures</span><span class="p">(</span>
+        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'TransactionDT__datetime'</span><span class="p">],</span>
         <span class="n">angles</span><span class="o">=</span><span class="p">[</span><span class="mi">180</span> <span class="o">*</span> <span class="n">i</span> <span class="o">/</span> <span class="mi">4</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">8</span><span class="p">)],</span>
         <span class="n">components</span><span class="o">=</span><span class="n">cyclic_components</span>
     <span class="p">)),</span>
-    <span class="p">(</span><span class="s1">&#39;dt_business&#39;</span><span class="p">,</span> <span class="n">BusinessTimeFeatures</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;TransactionDT__datetime&#39;</span><span class="p">])),</span>
-    <span class="p">(</span><span class="s1">&#39;dt_holiday&#39;</span><span class="p">,</span> <span class="n">HolidayFeatures</span><span class="p">(</span>
-        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;TransactionDT__datetime&#39;</span><span class="p">],</span>
-        <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;is_holiday&#39;</span><span class="p">,</span> <span class="s1">&#39;days_to_holiday&#39;</span><span class="p">,</span> <span class="s1">&#39;days_from_holiday&#39;</span><span class="p">]</span>
+    <span class="p">(</span><span class="s1">'dt_business'</span><span class="p">,</span> <span class="n">BusinessTimeFeatures</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'TransactionDT__datetime'</span><span class="p">])),</span>
+    <span class="p">(</span><span class="s1">'dt_holiday'</span><span class="p">,</span> <span class="n">HolidayFeatures</span><span class="p">(</span>
+        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'TransactionDT__datetime'</span><span class="p">],</span>
+        <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s1">'is_holiday'</span><span class="p">,</span> <span class="s1">'days_to_holiday'</span><span class="p">,</span> <span class="s1">'days_from_holiday'</span><span class="p">]</span>
     <span class="p">)),</span>
-    <span class="p">(</span><span class="s1">&#39;dt_ordinal&#39;</span><span class="p">,</span> <span class="n">OrdinalFeatures</span><span class="p">(</span>
-        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;TransactionDT__datetime&#39;</span><span class="p">],</span>
+    <span class="p">(</span><span class="s1">'dt_ordinal'</span><span class="p">,</span> <span class="n">OrdinalFeatures</span><span class="p">(</span>
+        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'TransactionDT__datetime'</span><span class="p">],</span>
         <span class="n">components</span><span class="o">=</span><span class="n">ordinal_components</span><span class="p">,</span>
         <span class="n">drop_columns</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)),</span>
     <span class="c1"># 3. Impute missing values</span>
-    <span class="p">(</span><span class="s1">&#39;NumericImputer&#39;</span><span class="p">,</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s1">&#39;StringImputer&#39;</span><span class="p">,</span> <span class="n">StringImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;constant&#39;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s1">&#39;MISSING&#39;</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s1">'NumericImputer'</span><span class="p">,</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'mean'</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s1">'StringImputer'</span><span class="p">,</span> <span class="n">StringImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'constant'</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s1">'MISSING'</span><span class="p">)),</span>
     <span class="c1"># 4. Handle rare categories</span>
-    <span class="p">(</span><span class="s1">&#39;RareCategoryEncoder&#39;</span><span class="p">,</span> <span class="n">RareCategoryEncoder</span><span class="p">(</span><span class="n">min_count</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s1">'RareCategoryEncoder'</span><span class="p">,</span> <span class="n">RareCategoryEncoder</span><span class="p">(</span><span class="n">min_count</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)),</span>
     <span class="c1"># 5. Email domain parsing</span>
-    <span class="p">(</span><span class="s1">&#39;Split&#39;</span><span class="p">,</span> <span class="n">Split</span><span class="p">(</span>
-        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;P_emaildomain&#39;</span><span class="p">,</span> <span class="s1">&#39;R_emaildomain&#39;</span><span class="p">],</span>
-        <span class="n">by</span><span class="o">=</span><span class="s1">&#39;.&#39;</span><span class="p">,</span>
+    <span class="p">(</span><span class="s1">'Split'</span><span class="p">,</span> <span class="n">Split</span><span class="p">(</span>
+        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'P_emaildomain'</span><span class="p">,</span> <span class="s1">'R_emaildomain'</span><span class="p">],</span>
+        <span class="n">by</span><span class="o">=</span><span class="s1">'.'</span><span class="p">,</span>
         <span class="n">max_splits</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
         <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span>
     <span class="p">)),</span>
-    <span class="p">(</span><span class="s1">&#39;ComparisonFeatures&#39;</span><span class="p">,</span> <span class="n">ComparisonFeatures</span><span class="p">(</span>
-        <span class="n">subset_a</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;P_emaildomain&#39;</span><span class="p">,</span> <span class="s1">&#39;P_emaildomain__split_._0&#39;</span><span class="p">,</span> <span class="s1">&#39;P_emaildomain__split_._1&#39;</span><span class="p">,</span> <span class="s1">&#39;P_emaildomain__split_._2&#39;</span><span class="p">],</span>
-        <span class="n">subset_b</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;R_emaildomain&#39;</span><span class="p">,</span> <span class="s1">&#39;R_emaildomain__split_._0&#39;</span><span class="p">,</span> <span class="s1">&#39;R_emaildomain__split_._1&#39;</span><span class="p">,</span> <span class="s1">&#39;R_emaildomain__split_._2&#39;</span><span class="p">],</span>
-        <span class="n">operators</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;==&#39;</span><span class="p">,</span> <span class="s1">&#39;==&#39;</span><span class="p">,</span> <span class="s1">&#39;==&#39;</span><span class="p">,</span> <span class="s1">&#39;==&#39;</span><span class="p">]</span>
+    <span class="p">(</span><span class="s1">'ComparisonFeatures'</span><span class="p">,</span> <span class="n">ComparisonFeatures</span><span class="p">(</span>
+        <span class="n">subset_a</span><span class="o">=</span><span class="p">[</span><span class="s1">'P_emaildomain'</span><span class="p">,</span> <span class="s1">'P_emaildomain__split_._0'</span><span class="p">,</span> <span class="s1">'P_emaildomain__split_._1'</span><span class="p">,</span> <span class="s1">'P_emaildomain__split_._2'</span><span class="p">],</span>
+        <span class="n">subset_b</span><span class="o">=</span><span class="p">[</span><span class="s1">'R_emaildomain'</span><span class="p">,</span> <span class="s1">'R_emaildomain__split_._0'</span><span class="p">,</span> <span class="s1">'R_emaildomain__split_._1'</span><span class="p">,</span> <span class="s1">'R_emaildomain__split_._2'</span><span class="p">],</span>
+        <span class="n">operators</span><span class="o">=</span><span class="p">[</span><span class="s1">'=='</span><span class="p">,</span> <span class="s1">'=='</span><span class="p">,</span> <span class="s1">'=='</span><span class="p">,</span> <span class="s1">'=='</span><span class="p">]</span>
     <span class="p">)),</span>
     <span class="c1"># 6. Transaction amount discretization</span>
-    <span class="p">(</span><span class="s1">&#39;GeometricDiscretizer&#39;</span><span class="p">,</span> <span class="n">GeometricDiscretizer</span><span class="p">(</span>
-        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;TransactionAmt&#39;</span><span class="p">],</span>
+    <span class="p">(</span><span class="s1">'GeometricDiscretizer'</span><span class="p">,</span> <span class="n">GeometricDiscretizer</span><span class="p">(</span>
+        <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'TransactionAmt'</span><span class="p">],</span>
         <span class="n">num_bins</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
         <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span>
     <span class="p">)),</span>
     <span class="c1"># 7. Group statistics features</span>
-    <span class="p">(</span><span class="s1">&#39;GroupStatisticsFeatures&#39;</span><span class="p">,</span> <span class="n">GroupStatisticsFeatures</span><span class="p">(</span>
+    <span class="p">(</span><span class="s1">'GroupStatisticsFeatures'</span><span class="p">,</span> <span class="n">GroupStatisticsFeatures</span><span class="p">(</span>
         <span class="n">subset</span><span class="o">=</span><span class="n">subset_numeric</span><span class="p">,</span>
         <span class="n">by</span><span class="o">=</span><span class="n">string_columns</span><span class="p">,</span>
-        <span class="n">func</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;mean&#39;</span><span class="p">,</span> <span class="s1">&#39;zscore&#39;</span><span class="p">,</span> <span class="s1">&#39;minmax&#39;</span><span class="p">]</span>
+        <span class="n">func</span><span class="o">=</span><span class="p">[</span><span class="s1">'mean'</span><span class="p">,</span> <span class="s1">'zscore'</span><span class="p">,</span> <span class="s1">'minmax'</span><span class="p">]</span>
     <span class="p">)),</span>
     <span class="c1"># 7b. Impute nulls introduced by unseen groups at test time (absolute stats have no</span>
     <span class="c1"># fill_value fallback, by design — see GroupStatisticsFeatures docstring)</span>
-    <span class="p">(</span><span class="s1">&#39;NumericImputer2&#39;</span><span class="p">,</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s1">'NumericImputer2'</span><span class="p">,</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'mean'</span><span class="p">)),</span>
     <span class="c1"># 8. Interaction features between string columns</span>
-    <span class="p">(</span><span class="s1">&#39;InteractionFeatures&#39;</span><span class="p">,</span> <span class="n">InteractionFeatures</span><span class="p">(</span>
+    <span class="p">(</span><span class="s1">'InteractionFeatures'</span><span class="p">,</span> <span class="n">InteractionFeatures</span><span class="p">(</span>
         <span class="n">subset</span><span class="o">=</span><span class="n">string_columns</span><span class="p">,</span>
     <span class="p">)),</span>
     <span class="c1"># 9. Weight of Evidence encoding</span>
-    <span class="p">(</span><span class="s1">&#39;WOEEncoder&#39;</span><span class="p">,</span> <span class="n">WOEEncoder</span><span class="p">()),</span>
+    <span class="p">(</span><span class="s1">'WOEEncoder'</span><span class="p">,</span> <span class="n">WOEEncoder</span><span class="p">()),</span>
     <span class="c1"># 10. Feature selection</span>
-    <span class="p">(</span><span class="s1">&#39;DropConstantColumns&#39;</span><span class="p">,</span> <span class="n">DropConstantColumns</span><span class="p">()),</span>
-    <span class="p">(</span><span class="s1">&#39;CorrelationFilter&#39;</span><span class="p">,</span> <span class="n">CorrelationFilter</span><span class="p">(</span><span class="n">max_corr</span><span class="o">=</span><span class="mf">0.75</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s1">'DropConstantColumns'</span><span class="p">,</span> <span class="n">DropConstantColumns</span><span class="p">()),</span>
+    <span class="p">(</span><span class="s1">'CorrelationFilter'</span><span class="p">,</span> <span class="n">CorrelationFilter</span><span class="p">(</span><span class="n">max_corr</span><span class="o">=</span><span class="mf">0.75</span><span class="p">)),</span>
 <span class="p">]</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Building feature engineering pipeline...&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Building feature engineering pipeline..."</span><span class="p">)</span>
 <span class="n">pipe</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">(</span><span class="n">steps</span><span class="o">=</span><span class="n">steps</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Fitting and transforming training data...&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Fitting and transforming training data..."</span><span class="p">)</span>
 <span class="n">X_train_transformed</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Transforming test data...&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Transforming test data..."</span><span class="p">)</span>
 <span class="n">X_test_transformed</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="si">{</span><span class="s1">&#39;=&#39;</span><span class="o">*</span><span class="mi">60</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Original features: </span><span class="si">{</span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Engineered features: </span><span class="si">{</span><span class="n">X_train_transformed</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Feature increase: +</span><span class="si">{</span><span class="n">X_train_transformed</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> features&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;=&#39;</span><span class="o">*</span><span class="mi">60</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="s1">'='</span><span class="o">*</span><span class="mi">60</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Original features: </span><span class="si">{</span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Engineered features: </span><span class="si">{</span><span class="n">X_train_transformed</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Feature increase: +</span><span class="si">{</span><span class="n">X_train_transformed</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> features"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'='</span><span class="o">*</span><span class="mi">60</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -853,8 +853,8 @@ Feature increase: +-183 features
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Calculate class imbalance ratio</span>
 <span class="n">imbalance_ratio</span> <span class="o">=</span> <span class="nb">round</span><span class="p">((</span><span class="n">y_train</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="p">(</span><span class="n">y_train</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="mi">3</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Imbalance ratio (legitimate/fraud): </span><span class="si">{</span><span class="n">imbalance_ratio</span><span class="si">}</span><span class="s2">:1&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Fraud rate: </span><span class="si">{</span><span class="n">y_train</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Imbalance ratio (legitimate/fraud): </span><span class="si">{</span><span class="n">imbalance_ratio</span><span class="si">}</span><span class="s2">:1"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Fraud rate: </span><span class="si">{</span><span class="n">y_train</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="c1"># Define model parameters</span>
 <span class="c1"># max_depth=6/n_estimators=450 (reduced depth from 8, increased trees from 300) — chosen</span>
@@ -863,29 +863,29 @@ Feature increase: +-183 features
 <span class="c1"># below): AUC drops only ~0.9 points vs depth=8/n=300 (0.9186 vs 0.9278) while meaningfully</span>
 <span class="c1"># reducing the native-vs-ONNX divergence driven by decision-boundary sensitivity.</span>
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s1">&#39;n_estimators&#39;</span><span class="p">:</span> <span class="mi">450</span><span class="p">,</span>
-    <span class="s1">&#39;max_depth&#39;</span><span class="p">:</span> <span class="mi">6</span><span class="p">,</span>
-    <span class="s1">&#39;learning_rate&#39;</span><span class="p">:</span> <span class="mf">0.03</span><span class="p">,</span>
-    <span class="s1">&#39;subsample&#39;</span><span class="p">:</span> <span class="mf">0.9</span><span class="p">,</span>
-    <span class="s1">&#39;colsample_bytree&#39;</span><span class="p">:</span> <span class="mf">0.9</span><span class="p">,</span>
-    <span class="s1">&#39;min_child_weight&#39;</span><span class="p">:</span> <span class="mi">79</span><span class="p">,</span>
-    <span class="s1">&#39;reg_alpha&#39;</span><span class="p">:</span> <span class="mf">0.3</span><span class="p">,</span>
-    <span class="s1">&#39;reg_lambda&#39;</span><span class="p">:</span> <span class="mf">0.3</span><span class="p">,</span>
-    <span class="s1">&#39;objective&#39;</span><span class="p">:</span> <span class="s1">&#39;binary:logistic&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;eval_metric&#39;</span><span class="p">:</span> <span class="s1">&#39;auc&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;scale_pos_weight&#39;</span><span class="p">:</span> <span class="n">imbalance_ratio</span><span class="p">,</span>
-    <span class="s1">&#39;random_state&#39;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-    <span class="s1">&#39;n_jobs&#39;</span><span class="p">:</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span>
+    <span class="s1">'n_estimators'</span><span class="p">:</span> <span class="mi">450</span><span class="p">,</span>
+    <span class="s1">'max_depth'</span><span class="p">:</span> <span class="mi">6</span><span class="p">,</span>
+    <span class="s1">'learning_rate'</span><span class="p">:</span> <span class="mf">0.03</span><span class="p">,</span>
+    <span class="s1">'subsample'</span><span class="p">:</span> <span class="mf">0.9</span><span class="p">,</span>
+    <span class="s1">'colsample_bytree'</span><span class="p">:</span> <span class="mf">0.9</span><span class="p">,</span>
+    <span class="s1">'min_child_weight'</span><span class="p">:</span> <span class="mi">79</span><span class="p">,</span>
+    <span class="s1">'reg_alpha'</span><span class="p">:</span> <span class="mf">0.3</span><span class="p">,</span>
+    <span class="s1">'reg_lambda'</span><span class="p">:</span> <span class="mf">0.3</span><span class="p">,</span>
+    <span class="s1">'objective'</span><span class="p">:</span> <span class="s1">'binary:logistic'</span><span class="p">,</span>
+    <span class="s1">'eval_metric'</span><span class="p">:</span> <span class="s1">'auc'</span><span class="p">,</span>
+    <span class="s1">'scale_pos_weight'</span><span class="p">:</span> <span class="n">imbalance_ratio</span><span class="p">,</span>
+    <span class="s1">'random_state'</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="s1">'n_jobs'</span><span class="p">:</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span>
 <span class="p">}</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Training XGBoost model...&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Training XGBoost model..."</span><span class="p">)</span>
 <span class="n">estimator</span> <span class="o">=</span> <span class="n">XGBClassifier</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
 <span class="n">estimator</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train_transformed</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">y_train</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">60</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Training accuracy: </span><span class="si">{</span><span class="n">estimator</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">X_train_transformed</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span><span class="w"> </span><span class="n">y_train</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">60</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Model training completed successfully!&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"="</span><span class="o">*</span><span class="mi">60</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Training accuracy: </span><span class="si">{</span><span class="n">estimator</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">X_train_transformed</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span><span class="w"> </span><span class="n">y_train</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"="</span><span class="o">*</span><span class="mi">60</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Model training completed successfully!"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -915,30 +915,30 @@ Model training completed successfully!
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Extract feature importances</span>
 <span class="n">fi</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-    <span class="s2">&quot;feature&quot;</span><span class="p">:</span> <span class="n">X_train_transformed</span><span class="o">.</span><span class="n">columns</span><span class="p">,</span>
-    <span class="s2">&quot;importance&quot;</span><span class="p">:</span> <span class="n">estimator</span><span class="o">.</span><span class="n">feature_importances_</span>
+    <span class="s2">"feature"</span><span class="p">:</span> <span class="n">X_train_transformed</span><span class="o">.</span><span class="n">columns</span><span class="p">,</span>
+    <span class="s2">"importance"</span><span class="p">:</span> <span class="n">estimator</span><span class="o">.</span><span class="n">feature_importances_</span>
 <span class="p">})</span>
-<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="s2">&quot;importance&quot;</span><span class="p">,</span> <span class="n">descending</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">with_columns</span><span class="p">((</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;importance&quot;</span><span class="p">)</span> <span class="o">/</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;importance&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">&quot;importance_norm&quot;</span><span class="p">))</span>
+<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="s2">"importance"</span><span class="p">,</span> <span class="n">descending</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">with_columns</span><span class="p">((</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"importance"</span><span class="p">)</span> <span class="o">/</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"importance"</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"importance_norm"</span><span class="p">))</span>
 
 <span class="c1"># Flag engineered features (contain __ separator)</span>
-<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">&quot;is_engineered&quot;</span><span class="p">))</span>
-<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">with_row_index</span><span class="p">(</span><span class="s2">&quot;rank&quot;</span><span class="p">)</span>
-<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">with_columns</span><span class="p">((</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;rank&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">&quot;rank&quot;</span><span class="p">))</span>
+<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"feature"</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"__"</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"is_engineered"</span><span class="p">))</span>
+<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">with_row_index</span><span class="p">(</span><span class="s2">"rank"</span><span class="p">)</span>
+<span class="n">fi</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">with_columns</span><span class="p">((</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"rank"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"rank"</span><span class="p">))</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Top 20 Most Important Features for Fraud Detection:&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">90</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Top 20 Most Important Features for Fraud Detection:"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"="</span><span class="o">*</span><span class="mi">90</span><span class="p">)</span>
 <span class="n">display</span><span class="p">(</span><span class="n">fi</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="si">{</span><span class="s1">&#39;=&#39;</span><span class="o">*</span><span class="mi">90</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="s1">'='</span><span class="o">*</span><span class="mi">90</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="n">top_20</span> <span class="o">=</span> <span class="n">fi</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">20</span><span class="p">)</span>
-<span class="n">engineered_count</span> <span class="o">=</span> <span class="n">top_20</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;is_engineered&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="n">engineered_count</span> <span class="o">=</span> <span class="n">top_20</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"is_engineered"</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 <span class="n">original_count</span> <span class="o">=</span> <span class="mi">20</span> <span class="o">-</span> <span class="n">engineered_count</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Engineered features in top 20: </span><span class="si">{</span><span class="n">engineered_count</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Original features in top 20: </span><span class="si">{</span><span class="n">original_count</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Top 10 Engineered Features:&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">90</span><span class="p">)</span>
-<span class="n">display</span><span class="p">(</span><span class="n">fi</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;is_engineered&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Engineered features in top 20: </span><span class="si">{</span><span class="n">engineered_count</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Original features in top 20: </span><span class="si">{</span><span class="n">original_count</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Top 10 Engineered Features:"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"="</span><span class="o">*</span><span class="mi">90</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">fi</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"is_engineered"</span><span class="p">))</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
 </pre></div>
 </div>
 </div>
@@ -1036,24 +1036,24 @@ Top 10 Engineered Features:
 <span class="kn">import</span><span class="w"> </span><span class="nn">onnx</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 
-<span class="n">ONNX_DIR</span> <span class="o">=</span> <span class="s2">&quot;onnx_models&quot;</span>
+<span class="n">ONNX_DIR</span> <span class="o">=</span> <span class="s2">"onnx_models"</span>
 <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">ONNX_DIR</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 <span class="c1"># ── 6.1  Audit ONNX compatibility ────────────────────────────────────────────</span>
 <span class="n">compat</span> <span class="o">=</span> <span class="n">check_pipeline_onnx_compatibility</span><span class="p">(</span><span class="n">pipe</span><span class="p">)</span>
 <span class="n">supported</span>     <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ok</span> <span class="ow">in</span> <span class="n">compat</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">ok</span><span class="p">)</span>
 <span class="n">not_supported</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ok</span> <span class="ow">in</span> <span class="n">compat</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Native ONNX converters  (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">supported</span><span class="p">)</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">supported</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Identity pass-throughs  (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">not_supported</span><span class="p">)</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">not_supported</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Native ONNX converters  (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">supported</span><span class="p">)</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">supported</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Identity pass-throughs  (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">not_supported</span><span class="p">)</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">not_supported</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="c1"># ── 6.2  Export preprocessing pipeline ───────────────────────────────────────</span>
-<span class="c1"># errors=&quot;coerce&quot; keeps the graph valid for unsupported steps</span>
-<span class="n">preprocessing_onnx</span> <span class="o">=</span> <span class="n">pipeline_to_onnx</span><span class="p">(</span><span class="n">pipe</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">&quot;coerce&quot;</span><span class="p">)</span>
-<span class="n">onnx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">preprocessing_onnx</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">ONNX_DIR</span><span class="si">}</span><span class="s2">/fraud_preprocessing.onnx&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Preprocessing graph saved.&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  Inputs : </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">preprocessing_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">input</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  Outputs: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">preprocessing_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">output</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  Nodes  : </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">preprocessing_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">node</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="c1"># errors="coerce" keeps the graph valid for unsupported steps</span>
+<span class="n">preprocessing_onnx</span> <span class="o">=</span> <span class="n">pipeline_to_onnx</span><span class="p">(</span><span class="n">pipe</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"coerce"</span><span class="p">)</span>
+<span class="n">onnx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">preprocessing_onnx</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ONNX_DIR</span><span class="si">}</span><span class="s2">/fraud_preprocessing.onnx"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Preprocessing graph saved."</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Inputs : </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">preprocessing_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">input</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Outputs: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">preprocessing_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">output</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Nodes  : </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">preprocessing_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">node</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -1084,10 +1084,10 @@ Preprocessing graph saved.
 
 <span class="n">xgb_onnx</span> <span class="o">=</span> <span class="n">convert_xgboost</span><span class="p">(</span>
     <span class="n">estimator</span><span class="o">.</span><span class="n">get_booster</span><span class="p">(),</span>
-    <span class="n">initial_types</span><span class="o">=</span><span class="p">[(</span><span class="s2">&quot;input&quot;</span><span class="p">,</span> <span class="n">FloatTensorType</span><span class="p">([</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_features</span><span class="p">]))],</span>
+    <span class="n">initial_types</span><span class="o">=</span><span class="p">[(</span><span class="s2">"input"</span><span class="p">,</span> <span class="n">FloatTensorType</span><span class="p">([</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_features</span><span class="p">]))],</span>
 <span class="p">)</span>
-<span class="n">onnx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">xgb_onnx</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">ONNX_DIR</span><span class="si">}</span><span class="s2">/fraud_xgb.onnx&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;XGBoost model exported  (</span><span class="si">{</span><span class="n">n_features</span><span class="si">}</span><span class="s2"> input features)&quot;</span><span class="p">)</span>
+<span class="n">onnx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">xgb_onnx</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ONNX_DIR</span><span class="si">}</span><span class="s2">/fraud_xgb.onnx"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"XGBoost model exported  (</span><span class="si">{</span><span class="n">n_features</span><span class="si">}</span><span class="s2"> input features)"</span><span class="p">)</span>
 
 <span class="c1"># ── 6.4  Build end-to-end scoring model: raw data → fraud probability ─────────</span>
 <span class="c1"># pipeline_to_scoring_onnx chains: preprocessing → column bridge → ML model</span>
@@ -1095,12 +1095,12 @@ Preprocessing graph saved.
     <span class="n">pipe</span><span class="p">,</span>
     <span class="n">xgb_onnx</span><span class="p">,</span>
     <span class="n">feature_columns</span><span class="o">=</span><span class="n">feature_columns</span><span class="p">,</span>
-    <span class="n">errors</span><span class="o">=</span><span class="s2">&quot;coerce&quot;</span><span class="p">,</span>
+    <span class="n">errors</span><span class="o">=</span><span class="s2">"coerce"</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">onnx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">scoring_onnx</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">ONNX_DIR</span><span class="si">}</span><span class="s2">/fraud_scoring.onnx&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">End-to-end scoring model saved.&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  Inputs : </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">scoring_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">input</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  Outputs: </span><span class="si">{</span><span class="p">[</span><span class="n">o</span><span class="o">.</span><span class="n">name</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">scoring_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">output</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="n">onnx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">scoring_onnx</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ONNX_DIR</span><span class="si">}</span><span class="s2">/fraud_scoring.onnx"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">End-to-end scoring model saved."</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Inputs : </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">scoring_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">input</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Outputs: </span><span class="si">{</span><span class="p">[</span><span class="n">o</span><span class="o">.</span><span class="n">name</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">scoring_onnx</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">output</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -1244,28 +1244,28 @@ trade-off already rejected for <code class="docutils literal notranslate"><span 
 <span class="n">scoring_session</span> <span class="o">=</span> <span class="n">create_session</span><span class="p">(</span>
     <span class="n">scoring_onnx</span><span class="p">,</span>
     <span class="c1"># save the pre-optimised graph so subsequent loads skip re-optimisation</span>
-    <span class="n">optimized_model_path</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">ONNX_DIR</span><span class="si">}</span><span class="s2">/fraud_scoring_opt.onnx&quot;</span><span class="p">,</span>
+    <span class="n">optimized_model_path</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ONNX_DIR</span><span class="si">}</span><span class="s2">/fraud_scoring_opt.onnx"</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="c1"># Preprocessing only — run_session handles Polars→numpy type mapping automatically</span>
 <span class="n">X_test_onnx</span> <span class="o">=</span> <span class="n">run_session</span><span class="p">(</span><span class="n">pre_session</span><span class="p">,</span> <span class="n">X_test</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">50_000</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;ONNX preprocessing output: </span><span class="si">{</span><span class="n">X_test_onnx</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ONNX preprocessing output: </span><span class="si">{</span><span class="n">X_test_onnx</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="c1"># End-to-end: raw columns → fraud label + probabilities</span>
 <span class="n">onnx_preds</span> <span class="o">=</span> <span class="n">run_session</span><span class="p">(</span><span class="n">scoring_session</span><span class="p">,</span> <span class="n">X_test</span><span class="p">)</span>
-<span class="n">onnx_probs</span> <span class="o">=</span> <span class="n">onnx_preds</span><span class="p">[</span><span class="s2">&quot;probabilities&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="mi">1</span><span class="p">]</span>
+<span class="n">onnx_probs</span> <span class="o">=</span> <span class="n">onnx_preds</span><span class="p">[</span><span class="s2">"probabilities"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="mi">1</span><span class="p">]</span>
 
 <span class="c1"># Verify parity with the original native (non-ONNX) predictions</span>
 <span class="c1"># NOTE: a residual discrepancy is expected for this dataset/model combination — see the</span>
-<span class="c1"># &quot;ONNX Precision Note&quot; in the Summary section below.</span>
+<span class="c1"># "ONNX Precision Note" in the Summary section below.</span>
 
 <span class="n">native_probs</span> <span class="o">=</span> <span class="n">estimator</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_test_transformed</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">]</span>
 <span class="n">max_diff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">native_probs</span> <span class="o">-</span> <span class="n">onnx_probs</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
 <span class="n">median_diff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">native_probs</span> <span class="o">-</span> <span class="n">onnx_probs</span><span class="p">)))</span>
 <span class="n">pct_over_1e4</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="nb">abs</span><span class="p">(</span><span class="n">native_probs</span> <span class="o">-</span> <span class="n">onnx_probs</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">1e-4</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Max |native - ONNX| probability difference: </span><span class="si">{</span><span class="n">max_diff</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Median |native - ONNX| probability difference: </span><span class="si">{</span><span class="n">median_diff</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Rows with |native - ONNX| &gt; 1e-4: </span><span class="si">{</span><span class="n">pct_over_1e4</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Max |native - ONNX| probability difference: </span><span class="si">{</span><span class="n">max_diff</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Median |native - ONNX| probability difference: </span><span class="si">{</span><span class="n">median_diff</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Rows with |native - ONNX| &gt; 1e-4: </span><span class="si">{</span><span class="n">pct_over_1e4</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -1297,19 +1297,19 @@ Rows with |native - ONNX| &gt; 1e-4: 27.1%
 <span class="c1"># xgb_onnx: standalone model — must be fed gators-preprocessed features</span>
 <span class="n">xgb_session</span>     <span class="o">=</span> <span class="n">create_session</span><span class="p">(</span><span class="n">xgb_onnx</span><span class="p">)</span>
 <span class="n">xgb_input_name</span>  <span class="o">=</span> <span class="n">xgb_session</span><span class="o">.</span><span class="n">get_inputs</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">name</span>
-<span class="n">X_xgb</span>           <span class="o">=</span> <span class="n">X_test_transformed</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s2">&quot;float32&quot;</span><span class="p">)</span>
+<span class="n">X_xgb</span>           <span class="o">=</span> <span class="n">X_test_transformed</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s2">"float32"</span><span class="p">)</span>
 <span class="n">xgb_out</span>         <span class="o">=</span> <span class="n">xgb_session</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="p">{</span><span class="n">xgb_input_name</span><span class="p">:</span> <span class="n">X_xgb</span><span class="p">})</span>
 <span class="n">xgb_probs</span>       <span class="o">=</span> <span class="n">xgb_out</span><span class="p">[</span><span class="mi">1</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">]</span>   <span class="c1"># P(fraud) from xgb_onnx</span>
 
 <span class="c1"># scoring_onnx: end-to-end — fed raw columns, preprocessing baked into the graph</span>
-<span class="n">scoring_probs</span> <span class="o">=</span> <span class="n">run_session</span><span class="p">(</span><span class="n">scoring_session</span><span class="p">,</span> <span class="n">X_test</span><span class="p">)[</span><span class="s2">&quot;probabilities&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="mi">1</span><span class="p">]</span>
+<span class="n">scoring_probs</span> <span class="o">=</span> <span class="n">run_session</span><span class="p">(</span><span class="n">scoring_session</span><span class="p">,</span> <span class="n">X_test</span><span class="p">)[</span><span class="s2">"probabilities"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="mi">1</span><span class="p">]</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Path&#39;</span><span class="si">:</span><span class="s2">&lt;45</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">&#39;P(fraud) first 5 rows&#39;</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=&quot;</span> <span class="o">*</span> <span class="mi">75</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;xgb_onnx  (gators features → xgb)&#39;</span><span class="si">:</span><span class="s2">&lt;45</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">xgb_probs</span><span class="p">[:</span><span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;scoring_onnx (raw data → pipeline → xgb)&#39;</span><span class="si">:</span><span class="s2">&lt;45</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">scoring_probs</span><span class="p">[:</span><span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Path'</span><span class="si">:</span><span class="s2">&lt;45</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">'P(fraud) first 5 rows'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"="</span> <span class="o">*</span> <span class="mi">75</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'xgb_onnx  (gators features → xgb)'</span><span class="si">:</span><span class="s2">&lt;45</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">xgb_probs</span><span class="p">[:</span><span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'scoring_onnx (raw data → pipeline → xgb)'</span><span class="si">:</span><span class="s2">&lt;45</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">scoring_probs</span><span class="p">[:</span><span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="n">max_diff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">xgb_probs</span> <span class="o">-</span> <span class="n">scoring_probs</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Max |xgb_onnx - scoring_onnx|: </span><span class="si">{</span><span class="n">max_diff</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Max |xgb_onnx - scoring_onnx|: </span><span class="si">{</span><span class="n">max_diff</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -1373,7 +1373,7 @@ Max |xgb_onnx - scoring_onnx|: 1.06e-01
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -1443,8 +1443,8 @@ Max |xgb_onnx - scoring_onnx|: 1.06e-01
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1455,7 +1455,7 @@ Max |xgb_onnx - scoring_onnx|: 1.06e-01
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -1470,8 +1470,7 @@ Max |xgb_onnx - scoring_onnx|: 1.06e-01
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

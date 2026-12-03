@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -11,11 +10,11 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://paypal.github.io/gators/api/encoders.html" />
 <meta property="og:site_name" content="Gators - High-Performance ML Preprocessing Library" />
-<meta property="og:description" content="Categorical Encoding: BinaryEncoder- Binary encoding for categorical features, CatBoostEncoder- CatBoost-style encoding, CountEncoder- Frequency-based encodi..." />
+<meta property="og:description" content="Categorical Encoding: BackwardDifferenceEncoder- Backward difference contrast coding, BaseNEncoder- Base-N digit encoding (binary is base 2), BinaryEncoder- ..." />
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
-<meta name="description" content="Categorical Encoding: BinaryEncoder- Binary encoding for categorical features, CatBoostEncoder- CatBoost-style encoding, CountEncoder- Frequency-based encodi..." />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="Categorical Encoding: BackwardDifferenceEncoder- Backward difference contrast coding, BaseNEncoder- Base-N digit encoding (binary is base 2), BinaryEncoder- ..." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>Encoders &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,23 +36,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="../_static/documentation_options.js?v=9172181d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -63,6 +61,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -77,6 +80,7 @@
     <link rel="prev" title="Clippers" href="clippers.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -172,7 +176,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -257,7 +261,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -276,8 +280,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -288,8 +291,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -300,7 +302,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -309,7 +311,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -323,7 +325,7 @@
       
       
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -394,8 +396,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -406,8 +407,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -424,13 +424,14 @@
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="data_cleaning.html">Data Cleaning</a></li>
 <li class="toctree-l1"><a class="reference internal" href="clippers.html">Clippers</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">Encoders</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Encoders</a></li>
 <li class="toctree-l1"><a class="reference internal" href="feature_generation.html">Feature Generation - Numeric</a></li>
 <li class="toctree-l1"><a class="reference internal" href="feature_generation_str.html">Feature Generation - String</a></li>
 <li class="toctree-l1"><a class="reference internal" href="feature_generation_dt.html">Feature Generation - DateTime</a></li>
 <li class="toctree-l1"><a class="reference internal" href="imputers.html">Imputers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="discretizers.html">Discretizers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scalers.html">Scalers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="decomposition.html">Decomposition</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pipeline.html">Pipeline</a></li>
 <li class="toctree-l1"><a class="reference internal" href="feature_selection.html">Feature Selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="onnx_converters.html">ONNX Export</a></li>
@@ -478,7 +479,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="../index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     
@@ -506,15 +507,21 @@
 <section id="categorical-encoding">
 <h2>Categorical Encoding<a class="headerlink" href="#categorical-encoding" title="Link to this heading">#</a></h2>
 <ul class="simple">
+<li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.BackwardDifferenceEncoder" title="gators.encoders.contrast_encoders.BackwardDifferenceEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">BackwardDifferenceEncoder</span></code></a> - Backward difference contrast coding</p></li>
+<li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.BaseNEncoder" title="gators.encoders.base_n_encoder.BaseNEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseNEncoder</span></code></a> - Base-N digit encoding (binary is base 2)</p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.BinaryEncoder" title="gators.encoders.binary_encoder.BinaryEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">BinaryEncoder</span></code></a> - Binary encoding for categorical features</p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.CatBoostEncoder" title="gators.encoders.catboost_encoder.CatBoostEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">CatBoostEncoder</span></code></a> - CatBoost-style encoding</p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.CountEncoder" title="gators.encoders.count_encoder.CountEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">CountEncoder</span></code></a> - Frequency-based encoding</p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.HashEncoder" title="gators.encoders.hash_encoder.HashEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">HashEncoder</span></code></a> - Hashing trick encoding</p></li>
+<li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.HelmertEncoder" title="gators.encoders.contrast_encoders.HelmertEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">HelmertEncoder</span></code></a> - Helmert contrast coding</p></li>
+<li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.LabelEncoder" title="gators.encoders.label_encoder.LabelEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">LabelEncoder</span></code></a> - Integer encoding of the target labels <code class="docutils literal notranslate"><span class="pre">y</span></code></p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.LeaveOneOutEncoder" title="gators.encoders.leave_one_out_encoder.LeaveOneOutEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">LeaveOneOutEncoder</span></code></a> - Leave-one-out encoding</p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.OneHotEncoder" title="gators.encoders.onehot_encoder.OneHotEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">OneHotEncoder</span></code></a> - One-hot encoding</p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.OrdinalEncoder" title="gators.encoders.ordinal_encoder.OrdinalEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">OrdinalEncoder</span></code></a> - Ordinal encoding for ordered categories</p></li>
+<li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.PolynomialEncoder" title="gators.encoders.contrast_encoders.PolynomialEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">PolynomialEncoder</span></code></a> - Orthogonal polynomial contrast coding</p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.RareCategoryEncoder" title="gators.encoders.rare_category_encoder.RareCategoryEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">RareCategoryEncoder</span></code></a> - Handle rare categories</p></li>
-<li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.TargetEncoder" title="gators.encoders.target_encoder.TargetEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">TargetEncoder</span></code></a> - Target mean encoding</p></li>
+<li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.SumEncoder" title="gators.encoders.contrast_encoders.SumEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">SumEncoder</span></code></a> - Sum (deviation) contrast coding</p></li>
+<li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.TargetEncoder" title="gators.encoders.target_encoder.TargetEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">TargetEncoder</span></code></a> - Target encoding with smoothing, cross-fitting and multiclass targets</p></li>
 <li><p><a class="reference internal" href="../gators.encoders.html#gators.encoders.WOEEncoder" title="gators.encoders.woe_encoder.WOEEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">WOEEncoder</span></code></a> - Weight of Evidence encoding</p></li>
 </ul>
 </section>
@@ -555,7 +562,7 @@
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -600,8 +607,8 @@
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -612,7 +619,7 @@
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -627,8 +634,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

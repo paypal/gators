@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -15,7 +14,7 @@
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
 <meta name="description" content="Module contents: Clipping transformers for outlier handling." />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>gators.clippers package &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,23 +36,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="_static/documentation_options.js?v=9172181d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -63,6 +61,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -75,6 +78,7 @@
     <link rel="search" title="Search" href="search.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -170,7 +174,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -255,7 +259,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -274,8 +278,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -286,8 +289,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -298,7 +300,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -307,7 +309,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -323,7 +325,7 @@
       
         
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -394,8 +396,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -406,8 +407,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -457,7 +457,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">gators.clippers package</span></li>
@@ -538,58 +538,58 @@ None values indicate no bound on that side.</p>
 </div>
 <p>Clip with both lower and upper bounds:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s2">&quot;age&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mi">5</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">150</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s2">&quot;salary&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mi">1000</span><span class="p">,</span> <span class="mi">50000</span><span class="p">,</span> <span class="mi">2000000</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mi">5</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">150</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s2">"salary"</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mi">1000</span><span class="p">,</span> <span class="mi">50000</span><span class="p">,</span> <span class="mi">2000000</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span> <span class="o">=</span> <span class="n">CustomClipper</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">lower_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;age&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;salary&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
-<span class="gp">... </span>    <span class="n">upper_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;age&quot;</span><span class="p">:</span> <span class="mi">120</span><span class="p">,</span> <span class="s2">&quot;salary&quot;</span><span class="p">:</span> <span class="mi">1000000</span><span class="p">}</span>
+<span class="gp">... </span>    <span class="n">lower_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"salary"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+<span class="gp">... </span>    <span class="n">upper_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="mi">120</span><span class="p">,</span> <span class="s2">"salary"</span><span class="p">:</span> <span class="mi">1000000</span><span class="p">}</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="go">shape: (3, 2)</span>
-<span class="go">┌─────┬──────────┐</span>
-<span class="go">│ age ┆ salary   │</span>
-<span class="go">│ --- ┆ ---      │</span>
-<span class="go">│ f64 ┆ f64      │</span>
-<span class="go">╞═════╪══════════╡</span>
-<span class="go">│ 0.0 ┆ 0.0      │</span>
-<span class="go">│ 25.0┆ 50000.0  │</span>
-<span class="go">│ 120.0┆1000000.0│</span>
-<span class="go">└─────┴──────────┘</span>
+<span class="go">┌─────┬─────────┐</span>
+<span class="go">│ age ┆ salary  │</span>
+<span class="go">│ --- ┆ ---     │</span>
+<span class="go">│ i64 ┆ i64     │</span>
+<span class="go">╞═════╪═════════╡</span>
+<span class="go">│ 0   ┆ 0       │</span>
+<span class="go">│ 25  ┆ 50000   │</span>
+<span class="go">│ 120 ┆ 1000000 │</span>
+<span class="go">└─────┴─────────┘</span>
 </pre></div>
 </div>
 <p>Clip with only lower bounds:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span> <span class="o">=</span> <span class="n">CustomClipper</span><span class="p">(</span><span class="n">lower_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;age&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span> <span class="o">=</span> <span class="n">CustomClipper</span><span class="p">(</span><span class="n">lower_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="go">shape: (3, 2)</span>
-<span class="go">┌─────┬──────────┐</span>
-<span class="go">│ age ┆ salary   │</span>
-<span class="go">│ --- ┆ ---      │</span>
-<span class="go">│ f64 ┆ f64      │</span>
-<span class="go">╞═════╪══════════╡</span>
-<span class="go">│ 0.0 ┆ -1000.0  │</span>
-<span class="go">│ 25.0┆ 50000.0  │</span>
-<span class="go">│ 150.0┆2000000.0│</span>
-<span class="go">└─────┴──────────┘</span>
+<span class="go">┌─────┬─────────┐</span>
+<span class="go">│ age ┆ salary  │</span>
+<span class="go">│ --- ┆ ---     │</span>
+<span class="go">│ i64 ┆ i64     │</span>
+<span class="go">╞═════╪═════════╡</span>
+<span class="go">│ 0   ┆ -1000   │</span>
+<span class="go">│ 25  ┆ 50000   │</span>
+<span class="go">│ 150 ┆ 2000000 │</span>
+<span class="go">└─────┴─────────┘</span>
 </pre></div>
 </div>
 <p>Create new columns instead of modifying in place:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span> <span class="o">=</span> <span class="n">CustomClipper</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">lower_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;age&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
-<span class="gp">... </span>    <span class="n">upper_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;age&quot;</span><span class="p">:</span> <span class="mi">120</span><span class="p">},</span>
+<span class="gp">... </span>    <span class="n">lower_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+<span class="gp">... </span>    <span class="n">upper_bounds</span><span class="o">=</span><span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="mi">120</span><span class="p">},</span>
 <span class="gp">... </span>    <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="go">shape: (3, 2)</span>
-<span class="go">┌──────────────────┬─────────┐</span>
-<span class="go">│ age__clip_custom ┆ salary  │</span>
-<span class="go">│ ---              ┆ ---     │</span>
-<span class="go">│ f64              ┆ f64     │</span>
-<span class="go">╞══════════════════╪═════════╡</span>
-<span class="go">│ 0.0              ┆ -1000.0 │</span>
-<span class="go">│ 25.0             ┆ 50000.0 │</span>
-<span class="go">│ 120.0            ┆2000000.0│</span>
-<span class="go">└──────────────────┴─────────┘</span>
+<span class="go">┌─────────┬──────────────────┐</span>
+<span class="go">│ salary  ┆ age__clip_custom │</span>
+<span class="go">│ ---     ┆ ---              │</span>
+<span class="go">│ i64     ┆ i64              │</span>
+<span class="go">╞═════════╪══════════════════╡</span>
+<span class="go">│ -1000   ┆ 0                │</span>
+<span class="go">│ 50000   ┆ 25               │</span>
+<span class="go">│ 2000000 ┆ 120              │</span>
+<span class="go">└─────────┴──────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -633,7 +633,7 @@ None values indicate no bound on that side.</p>
 <dd class="field-odd"><p><a class="reference internal" href="#gators.clippers.CustomClipper" title="gators.clippers.CustomClipper">CustomClipper</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/exceptions.html#ValueError" title="(in Python v3.14)"><strong>ValueError</strong></a> – If no bounds are specified or if specified columns don’t exist in X.</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If no bounds are specified or if specified columns don’t exist in X.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -670,7 +670,7 @@ Values outside this range are clipped to the boundary values.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n_sigmas</strong> (int<em>, </em><em>default=3</em>) – Number of standard deviations to use for clipping bounds.
 Must be a positive integer.</p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of numeric columns to clip. If None, all numeric columns are selected.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of numeric columns to clip. If None, all numeric columns are selected.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, clip values in the original columns.
 If False, create new columns with suffix ‘__clip_gaussian’.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=True</em>) – If inplace=False, whether to drop the original columns after clipping.
@@ -686,110 +686,111 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample DataFrame with outliers</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span>  <span class="c1"># 100.0 is an outlier</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">50.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span>  <span class="c1"># -50.0 is an outlier</span>
-<span class="gp">... </span>    <span class="s1">&#39;C&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span>  <span class="c1"># 100.0 is an outlier</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">50.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span>  <span class="c1"># -50.0 is an outlier</span>
+<span class="gp">... </span>    <span class="s1">'C'</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip using 3 standard deviations (default)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">GaussianClipper(n_sigmas=3, subset=[&#39;A&#39;, &#39;B&#39;, &#39;C&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">GaussianClipper(drop_columns=True, subset=None, inplace=False, n_sigmas=3)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">clipper</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (5, 3)</span>
-<span class="go">┌───────────────────┬───────────────────┬───────────────────┐</span>
-<span class="go">│ A__clip_gaussian  ┆ B__clip_gaussian  ┆ C__clip_gaussian  │</span>
-<span class="go">│ ---               ┆ ---               ┆ ---               │</span>
-<span class="go">│ f64               ┆ f64               ┆ f64               │</span>
-<span class="go">╞═══════════════════╪═══════════════════╪═══════════════════╡</span>
-<span class="go">│ 1.0               ┆ -24.8             ┆ 10.0              │</span>
-<span class="go">│ 2.0               ┆ 5.0               ┆ 20.0              │</span>
-<span class="go">│ 3.0               ┆ 6.0               ┆ 30.0              │</span>
-<span class="go">│ 4.0               ┆ 7.0               ┆ 40.0              │</span>
-<span class="go">│ 42.8              ┆ 8.0               ┆ 50.0              │</span>
-<span class="go">└───────────────────┴───────────────────┴───────────────────┘</span>
+<span class="go">┌──────────────────┬──────────────────┬──────────────────┐</span>
+<span class="go">│ A__clip_gaussian ┆ B__clip_gaussian ┆ C__clip_gaussian │</span>
+<span class="go">│ ---              ┆ ---              ┆ ---              │</span>
+<span class="go">│ f64              ┆ f64              ┆ f64              │</span>
+<span class="go">╞══════════════════╪══════════════════╪══════════════════╡</span>
+<span class="go">│ 1.0              ┆ -50.0            ┆ 10.0             │</span>
+<span class="go">│ 2.0              ┆ 5.0              ┆ 20.0             │</span>
+<span class="go">│ 3.0              ┆ 6.0              ┆ 30.0             │</span>
+<span class="go">│ 4.0              ┆ 7.0              ┆ 40.0             │</span>
+<span class="go">│ 100.0            ┆ 8.0              ┆ 50.0             │</span>
+<span class="go">└──────────────────┴──────────────────┴──────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip using 2 standard deviations (more aggressive)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_2sigma</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">n_sigmas</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<p>With 5 rows, no value can lie more than 1.79 sample standard deviations from the mean,
+so the default of 3 leaves this frame unchanged. One standard deviation clips the outliers:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_2sigma</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">n_sigmas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_2sigma</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">GaussianClipper(n_sigmas=2, subset=[&#39;A&#39;, &#39;B&#39;, &#39;C&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">GaussianClipper(drop_columns=True, subset=None, inplace=False, n_sigmas=1)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_2sigma</span> <span class="o">=</span> <span class="n">clipper_2sigma</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_2sigma</span><span class="p">)</span>
 <span class="go">shape: (5, 3)</span>
-<span class="go">┌───────────────────┬───────────────────┬───────────────────┐</span>
-<span class="go">│ A__clip_gaussian  ┆ B__clip_gaussian  ┆ C__clip_gaussian  │</span>
-<span class="go">│ ---               ┆ ---               ┆ ---               │</span>
-<span class="go">│ f64               ┆ f64               ┆ f64               │</span>
-<span class="go">╞═══════════════════╪═══════════════════╪═══════════════════╡</span>
-<span class="go">│ 1.0               ┆ -16.5             ┆ 10.0              │</span>
-<span class="go">│ 2.0               ┆ 5.0               ┆ 20.0              │</span>
-<span class="go">│ 3.0               ┆ 6.0               ┆ 30.0              │</span>
-<span class="go">│ 4.0               ┆ 7.0               ┆ 40.0              │</span>
-<span class="go">│ 28.5              ┆ 8.0               ┆ 50.0              │</span>
-<span class="go">└───────────────────┴───────────────────┴───────────────────┘</span>
+<span class="go">┌──────────────────┬──────────────────┬──────────────────┐</span>
+<span class="go">│ A__clip_gaussian ┆ B__clip_gaussian ┆ C__clip_gaussian │</span>
+<span class="go">│ ---              ┆ ---              ┆ ---              │</span>
+<span class="go">│ f64              ┆ f64              ┆ f64              │</span>
+<span class="go">╞══════════════════╪══════════════════╪══════════════════╡</span>
+<span class="go">│ 1.0              ┆ -30.092291       ┆ 14.188612        │</span>
+<span class="go">│ 2.0              ┆ 5.0              ┆ 20.0             │</span>
+<span class="go">│ 3.0              ┆ 6.0              ┆ 30.0             │</span>
+<span class="go">│ 4.0              ┆ 7.0              ┆ 40.0             │</span>
+<span class="go">│ 65.617657        ┆ 8.0              ┆ 45.811388        │</span>
+<span class="go">└──────────────────┴──────────────────┴──────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip with drop_columns=False to keep original columns</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_no_drop</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">n_sigmas</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_no_drop</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">n_sigmas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_no_drop</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">GaussianClipper(n_sigmas=3, subset=[&#39;A&#39;, &#39;B&#39;, &#39;C&#39;], drop_columns=False, inplace=False)</span>
+<span class="go">GaussianClipper(drop_columns=False, subset=None, inplace=False, n_sigmas=1)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_no_drop</span> <span class="o">=</span> <span class="n">clipper_no_drop</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_no_drop</span><span class="p">)</span>
 <span class="go">shape: (5, 6)</span>
-<span class="go">┌───────┬────────┬──────┬───────────────────┬───────────────────┬───────────────────┐</span>
-<span class="go">│ A     ┆ B      ┆ C    ┆ A__clip_gaussian  ┆ B__clip_gaussian  ┆ C__clip_gaussian  │</span>
-<span class="go">│ ---   ┆ ---    ┆ ---  ┆ ---               ┆ ---               ┆ ---               │</span>
-<span class="go">│ f64   ┆ f64    ┆ f64  ┆ f64               ┆ f64               ┆ f64               │</span>
-<span class="go">╞═══════╪════════╪══════╪═══════════════════╪═══════════════════╪═══════════════════╡</span>
-<span class="go">│ 1.0   ┆ -50.0  ┆ 10.0 ┆ 1.0               ┆ -24.8             ┆ 10.0              │</span>
-<span class="go">│ 2.0   ┆ 5.0    ┆ 20.0 ┆ 2.0               ┆ 5.0               ┆ 20.0              │</span>
-<span class="go">│ 3.0   ┆ 6.0    ┆ 30.0 ┆ 3.0               ┆ 6.0               ┆ 30.0              │</span>
-<span class="go">│ 4.0   ┆ 7.0    ┆ 40.0 ┆ 4.0               ┆ 7.0               ┆ 40.0              │</span>
-<span class="go">│ 100.0 ┆ 8.0    ┆ 50.0 ┆ 42.8              ┆ 8.0               ┆ 50.0              │</span>
-<span class="go">└───────┴────────┴──────┴───────────────────┴───────────────────┴───────────────────┘</span>
+<span class="go">┌───────┬───────┬──────┬──────────────────┬──────────────────┬──────────────────┐</span>
+<span class="go">│ A     ┆ B     ┆ C    ┆ A__clip_gaussian ┆ B__clip_gaussian ┆ C__clip_gaussian │</span>
+<span class="go">│ ---   ┆ ---   ┆ ---  ┆ ---              ┆ ---              ┆ ---              │</span>
+<span class="go">│ f64   ┆ f64   ┆ f64  ┆ f64              ┆ f64              ┆ f64              │</span>
+<span class="go">╞═══════╪═══════╪══════╪══════════════════╪══════════════════╪══════════════════╡</span>
+<span class="go">│ 1.0   ┆ -50.0 ┆ 10.0 ┆ 1.0              ┆ -30.092291       ┆ 14.188612        │</span>
+<span class="go">│ 2.0   ┆ 5.0   ┆ 20.0 ┆ 2.0              ┆ 5.0              ┆ 20.0             │</span>
+<span class="go">│ 3.0   ┆ 6.0   ┆ 30.0 ┆ 3.0              ┆ 6.0              ┆ 30.0             │</span>
+<span class="go">│ 4.0   ┆ 7.0   ┆ 40.0 ┆ 4.0              ┆ 7.0              ┆ 40.0             │</span>
+<span class="go">│ 100.0 ┆ 8.0   ┆ 50.0 ┆ 65.617657        ┆ 8.0              ┆ 45.811388        │</span>
+<span class="go">└───────┴───────┴──────┴──────────────────┴──────────────────┴──────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip only a subset of columns</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_subset</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">n_sigmas</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_subset</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">n_sigmas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_subset</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">GaussianClipper(n_sigmas=3, subset=[&#39;A&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">GaussianClipper(drop_columns=True, subset=['A'], inplace=False, n_sigmas=1)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_subset</span> <span class="o">=</span> <span class="n">clipper_subset</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_subset</span><span class="p">)</span>
 <span class="go">shape: (5, 3)</span>
-<span class="go">┌────────┬──────┬───────────────────┐</span>
-<span class="go">│ B      ┆ C    ┆ A__clip_gaussian  │</span>
-<span class="go">│ ---    ┆ ---  ┆ ---               │</span>
-<span class="go">│ f64    ┆ f64  ┆ f64               │</span>
-<span class="go">╞════════╪══════╪═══════════════════╡</span>
-<span class="go">│ -50.0  ┆ 10.0 ┆ 1.0               │</span>
-<span class="go">│ 5.0    ┆ 20.0 ┆ 2.0               │</span>
-<span class="go">│ 6.0    ┆ 30.0 ┆ 3.0               │</span>
-<span class="go">│ 7.0    ┆ 40.0 ┆ 4.0               │</span>
-<span class="go">│ 8.0    ┆ 50.0 ┆ 42.8              │</span>
-<span class="go">└────────┴──────┴───────────────────┘</span>
+<span class="go">┌───────┬──────┬──────────────────┐</span>
+<span class="go">│ B     ┆ C    ┆ A__clip_gaussian │</span>
+<span class="go">│ ---   ┆ ---  ┆ ---              │</span>
+<span class="go">│ f64   ┆ f64  ┆ f64              │</span>
+<span class="go">╞═══════╪══════╪══════════════════╡</span>
+<span class="go">│ -50.0 ┆ 10.0 ┆ 1.0              │</span>
+<span class="go">│ 5.0   ┆ 20.0 ┆ 2.0              │</span>
+<span class="go">│ 6.0   ┆ 30.0 ┆ 3.0              │</span>
+<span class="go">│ 7.0   ┆ 40.0 ┆ 4.0              │</span>
+<span class="go">│ 8.0   ┆ 50.0 ┆ 65.617657        │</span>
+<span class="go">└───────┴──────┴──────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip inplace (modifies original columns)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_inplace</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">n_sigmas</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_inplace</span> <span class="o">=</span> <span class="n">GaussianClipper</span><span class="p">(</span><span class="n">n_sigmas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_inplace</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">GaussianClipper(n_sigmas=3, subset=[&#39;A&#39;, &#39;B&#39;, &#39;C&#39;], drop_columns=True, inplace=True)</span>
+<span class="go">GaussianClipper(drop_columns=True, subset=None, inplace=True, n_sigmas=1)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_inplace</span> <span class="o">=</span> <span class="n">clipper_inplace</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_inplace</span><span class="p">)</span>
 <span class="go">shape: (5, 3)</span>
-<span class="go">┌───────┬────────┬──────┐</span>
-<span class="go">│ A     ┆ B      ┆ C    │</span>
-<span class="go">│ ---   ┆ ---    ┆ ---  │</span>
-<span class="go">│ f64   ┆ f64    ┆ f64  │</span>
-<span class="go">╞═══════╪════════╪══════╡</span>
-<span class="go">│ 1.0   ┆ -24.8  ┆ 10.0 │</span>
-<span class="go">│ 2.0   ┆ 5.0    ┆ 20.0 │</span>
-<span class="go">│ 3.0   ┆ 6.0    ┆ 30.0 │</span>
-<span class="go">│ 4.0   ┆ 7.0    ┆ 40.0 │</span>
-<span class="go">│ 42.8  ┆ 8.0    ┆ 50.0 │</span>
-<span class="go">└───────┴────────┴──────┘</span>
+<span class="go">┌───────────┬────────────┬───────────┐</span>
+<span class="go">│ A         ┆ B          ┆ C         │</span>
+<span class="go">│ ---       ┆ ---        ┆ ---       │</span>
+<span class="go">│ f64       ┆ f64        ┆ f64       │</span>
+<span class="go">╞═══════════╪════════════╪═══════════╡</span>
+<span class="go">│ 1.0       ┆ -30.092291 ┆ 14.188612 │</span>
+<span class="go">│ 2.0       ┆ 5.0        ┆ 20.0      │</span>
+<span class="go">│ 3.0       ┆ 6.0        ┆ 30.0      │</span>
+<span class="go">│ 4.0       ┆ 7.0        ┆ 40.0      │</span>
+<span class="go">│ 65.617657 ┆ 8.0        ┆ 45.811388 │</span>
+<span class="go">└───────────┴────────────┴───────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -831,7 +832,7 @@ used for outlier detection (n_iqrs=1.5 is the standard for box plots).</p>
 Must be a positive number. Common values:
 - 1.5: Standard box plot outlier threshold
 - 3.0: Extreme outlier threshold</p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of numeric columns to clip. If None, all numeric columns are selected.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of numeric columns to clip. If None, all numeric columns are selected.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, clip values in the original columns.
 If False, create new columns with suffix ‘__clip_iqr’.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=True</em>) – If inplace=False, whether to drop the original columns after clipping.
@@ -847,63 +848,61 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample DataFrame with outliers</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">,</span> <span class="mf">17.0</span><span class="p">,</span> <span class="mf">18.0</span><span class="p">,</span> <span class="mf">19.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">100.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">,</span> <span class="mf">17.0</span><span class="p">,</span> <span class="mf">18.0</span><span class="p">,</span> <span class="mf">19.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">,</span> <span class="mf">17.0</span><span class="p">,</span> <span class="mf">18.0</span><span class="p">,</span> <span class="mf">19.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">100.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">,</span> <span class="mf">17.0</span><span class="p">,</span> <span class="mf">18.0</span><span class="p">,</span> <span class="mf">19.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">],</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip using 1.5 IQRs (default, standard box plot threshold)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span> <span class="o">=</span> <span class="n">IQRClipper</span><span class="p">(</span><span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">IQRClipper(n_iqrs=1.5, subset=[&#39;A&#39;, &#39;B&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">IQRClipper(drop_columns=True, subset=None, inplace=False, n_iqrs=1.5)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">clipper</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (12, 2)</span>
-<span class="go">┌──────────────┬──────────────┐</span>
-<span class="go">│ A__clip_iqr  ┆ B__clip_iqr  │</span>
-<span class="go">│ ---          ┆ ---          │</span>
-<span class="go">│ f64          ┆ f64          │</span>
-<span class="go">╞══════════════╪══════════════╡</span>
-<span class="go">│ 10.0         ┆ 1.25         │</span>
-<span class="go">│ 11.0         ┆ 10.0         │</span>
-<span class="go">│ 12.0         ┆ 11.0         │</span>
-<span class="go">│ 13.0         ┆ 12.0         │</span>
-<span class="go">│ 14.0         ┆ 13.0         │</span>
-<span class="go">│ 15.0         ┆ 14.0         │</span>
-<span class="go">│ 16.0         ┆ 15.0         │</span>
-<span class="go">│ 17.0         ┆ 16.0         │</span>
-<span class="go">│ 18.0         ┆ 17.0         │</span>
-<span class="go">│ 19.0         ┆ 18.0         │</span>
-<span class="go">│ 20.0         ┆ 19.0         │</span>
-<span class="go">│ 28.75        ┆ 20.0         │</span>
-<span class="go">└──────────────┴──────────────┘</span>
+<span class="go">┌─────────────┬─────────────┐</span>
+<span class="go">│ A__clip_iqr ┆ B__clip_iqr │</span>
+<span class="go">│ ---         ┆ ---         │</span>
+<span class="go">│ f64         ┆ f64         │</span>
+<span class="go">╞═════════════╪═════════════╡</span>
+<span class="go">│ 10.0        ┆ 4.5         │</span>
+<span class="go">│ 11.0        ┆ 10.0        │</span>
+<span class="go">│ 12.0        ┆ 11.0        │</span>
+<span class="go">│ 13.0        ┆ 12.0        │</span>
+<span class="go">│ 14.0        ┆ 13.0        │</span>
+<span class="go">│ …           ┆ …           │</span>
+<span class="go">│ 17.0        ┆ 16.0        │</span>
+<span class="go">│ 18.0        ┆ 17.0        │</span>
+<span class="go">│ 19.0        ┆ 18.0        │</span>
+<span class="go">│ 20.0        ┆ 19.0        │</span>
+<span class="go">│ 25.5        ┆ 20.0        │</span>
+<span class="go">└─────────────┴─────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># More conservative clipping with 3 IQRs</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_3iqr</span> <span class="o">=</span> <span class="n">IQRClipper</span><span class="p">(</span><span class="n">n_iqrs</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_3iqr</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">IQRClipper(n_iqrs=3.0, subset=[&#39;A&#39;, &#39;B&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">IQRClipper(drop_columns=True, subset=None, inplace=False, n_iqrs=3.0)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_3iqr</span> <span class="o">=</span> <span class="n">clipper_3iqr</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_3iqr</span><span class="p">)</span>
 <span class="go">shape: (12, 2)</span>
-<span class="go">┌──────────────┬──────────────┐</span>
-<span class="go">│ A__clip_iqr  ┆ B__clip_iqr  │</span>
-<span class="go">│ ---          ┆ ---          │</span>
-<span class="go">│ f64          ┆ f64          │</span>
-<span class="go">╞══════════════╪══════════════╡</span>
-<span class="go">│ 10.0         ┆ -15.0        │</span>
-<span class="go">│ 11.0         ┆ 10.0         │</span>
-<span class="go">│ 12.0         ┆ 11.0         │</span>
-<span class="go">│ 13.0         ┆ 12.0         │</span>
-<span class="go">│ 14.0         ┆ 13.0         │</span>
-<span class="go">│ 15.0         ┆ 14.0         │</span>
-<span class="go">│ 16.0         ┆ 15.0         │</span>
-<span class="go">│ 17.0         ┆ 16.0         │</span>
-<span class="go">│ 18.0         ┆ 17.0         │</span>
-<span class="go">│ 19.0         ┆ 18.0         │</span>
-<span class="go">│ 20.0         ┆ 19.0         │</span>
-<span class="go">│ 43.0         ┆ 20.0         │</span>
-<span class="go">└──────────────┴──────────────┘</span>
+<span class="go">┌─────────────┬─────────────┐</span>
+<span class="go">│ A__clip_iqr ┆ B__clip_iqr │</span>
+<span class="go">│ ---         ┆ ---         │</span>
+<span class="go">│ f64         ┆ f64         │</span>
+<span class="go">╞═════════════╪═════════════╡</span>
+<span class="go">│ 10.0        ┆ -3.0        │</span>
+<span class="go">│ 11.0        ┆ 10.0        │</span>
+<span class="go">│ 12.0        ┆ 11.0        │</span>
+<span class="go">│ 13.0        ┆ 12.0        │</span>
+<span class="go">│ 14.0        ┆ 13.0        │</span>
+<span class="go">│ …           ┆ …           │</span>
+<span class="go">│ 17.0        ┆ 16.0        │</span>
+<span class="go">│ 18.0        ┆ 17.0        │</span>
+<span class="go">│ 19.0        ┆ 18.0        │</span>
+<span class="go">│ 20.0        ┆ 19.0        │</span>
+<span class="go">│ 33.0        ┆ 20.0        │</span>
+<span class="go">└─────────────┴─────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -944,7 +943,7 @@ Clipping bounds: [median - n_mads*MAD, median + n_mads*MAD]</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n_mads</strong> (float<em>, </em><em>default=3.0</em>) – Number of MADs from the median to use for clipping bounds.
 Must be a positive number.</p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of numeric columns to clip. If None, all numeric columns are selected.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of numeric columns to clip. If None, all numeric columns are selected.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, clip values in the original columns.
 If False, create new columns with suffix ‘__clip_mad’.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=True</em>) – If inplace=False, whether to drop the original columns after clipping.
@@ -960,63 +959,61 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample DataFrame with outliers</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">,</span> <span class="mf">17.0</span><span class="p">,</span> <span class="mf">18.0</span><span class="p">,</span> <span class="mf">19.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">100.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">,</span> <span class="mf">17.0</span><span class="p">,</span> <span class="mf">18.0</span><span class="p">,</span> <span class="mf">19.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">,</span> <span class="mf">17.0</span><span class="p">,</span> <span class="mf">18.0</span><span class="p">,</span> <span class="mf">19.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">100.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">,</span> <span class="mf">17.0</span><span class="p">,</span> <span class="mf">18.0</span><span class="p">,</span> <span class="mf">19.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">],</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip using 3 MADs (default)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span> <span class="o">=</span> <span class="n">MADClipper</span><span class="p">(</span><span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">MADClipper(n_mads=3.0, subset=[&#39;A&#39;, &#39;B&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">MADClipper(drop_columns=True, subset=None, inplace=False, n_mads=3.0)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">clipper</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (12, 2)</span>
-<span class="go">┌──────────────┬──────────────┐</span>
-<span class="go">│ A__clip_mad  ┆ B__clip_mad  │</span>
-<span class="go">│ ---          ┆ ---          │</span>
-<span class="go">│ f64          ┆ f64          │</span>
-<span class="go">╞══════════════╪══════════════╡</span>
-<span class="go">│ 10.0         ┆ -12.5        │</span>
-<span class="go">│ 11.0         ┆ 10.0         │</span>
-<span class="go">│ 12.0         ┆ 11.0         │</span>
-<span class="go">│ 13.0         ┆ 12.0         │</span>
-<span class="go">│ 14.0         ┆ 13.0         │</span>
-<span class="go">│ 15.0         ┆ 14.0         │</span>
-<span class="go">│ 16.0         ┆ 15.0         │</span>
-<span class="go">│ 17.0         ┆ 16.0         │</span>
-<span class="go">│ 18.0         ┆ 17.0         │</span>
-<span class="go">│ 19.0         ┆ 18.0         │</span>
-<span class="go">│ 20.0         ┆ 19.0         │</span>
-<span class="go">│ 27.5         ┆ 20.0         │</span>
-<span class="go">└──────────────┴──────────────┘</span>
+<span class="go">┌─────────────┬─────────────┐</span>
+<span class="go">│ A__clip_mad ┆ B__clip_mad │</span>
+<span class="go">│ ---         ┆ ---         │</span>
+<span class="go">│ f64         ┆ f64         │</span>
+<span class="go">╞═════════════╪═════════════╡</span>
+<span class="go">│ 10.0        ┆ 5.5         │</span>
+<span class="go">│ 11.0        ┆ 10.0        │</span>
+<span class="go">│ 12.0        ┆ 11.0        │</span>
+<span class="go">│ 13.0        ┆ 12.0        │</span>
+<span class="go">│ 14.0        ┆ 13.0        │</span>
+<span class="go">│ …           ┆ …           │</span>
+<span class="go">│ 17.0        ┆ 16.0        │</span>
+<span class="go">│ 18.0        ┆ 17.0        │</span>
+<span class="go">│ 19.0        ┆ 18.0        │</span>
+<span class="go">│ 20.0        ┆ 19.0        │</span>
+<span class="go">│ 24.5        ┆ 20.0        │</span>
+<span class="go">└─────────────┴─────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># More aggressive clipping with 2 MADs</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_2mad</span> <span class="o">=</span> <span class="n">MADClipper</span><span class="p">(</span><span class="n">n_mads</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_2mad</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">MADClipper(n_mads=2.0, subset=[&#39;A&#39;, &#39;B&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">MADClipper(drop_columns=True, subset=None, inplace=False, n_mads=2.0)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_2mad</span> <span class="o">=</span> <span class="n">clipper_2mad</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_2mad</span><span class="p">)</span>
 <span class="go">shape: (12, 2)</span>
-<span class="go">┌──────────────┬──────────────┐</span>
-<span class="go">│ A__clip_mad  ┆ B__clip_mad  │</span>
-<span class="go">│ ---          ┆ ---          │</span>
-<span class="go">│ f64          ┆ f64          │</span>
-<span class="go">╞══════════════╪══════════════╡</span>
-<span class="go">│ 10.0         ┆ -5.0         │</span>
-<span class="go">│ 11.0         ┆ 10.0         │</span>
-<span class="go">│ 12.0         ┆ 11.0         │</span>
-<span class="go">│ 13.0         ┆ 12.0         │</span>
-<span class="go">│ 14.0         ┆ 13.0         │</span>
-<span class="go">│ 15.0         ┆ 14.0         │</span>
-<span class="go">│ 16.0         ┆ 15.0         │</span>
-<span class="go">│ 17.0         ┆ 16.0         │</span>
-<span class="go">│ 18.0         ┆ 17.0         │</span>
-<span class="go">│ 19.0         ┆ 18.0         │</span>
-<span class="go">│ 20.0         ┆ 19.0         │</span>
-<span class="go">│ 22.5         ┆ 20.0         │</span>
-<span class="go">└──────────────┴──────────────┘</span>
+<span class="go">┌─────────────┬─────────────┐</span>
+<span class="go">│ A__clip_mad ┆ B__clip_mad │</span>
+<span class="go">│ ---         ┆ ---         │</span>
+<span class="go">│ f64         ┆ f64         │</span>
+<span class="go">╞═════════════╪═════════════╡</span>
+<span class="go">│ 10.0        ┆ 8.5         │</span>
+<span class="go">│ 11.0        ┆ 10.0        │</span>
+<span class="go">│ 12.0        ┆ 11.0        │</span>
+<span class="go">│ 13.0        ┆ 12.0        │</span>
+<span class="go">│ 14.0        ┆ 13.0        │</span>
+<span class="go">│ …           ┆ …           │</span>
+<span class="go">│ 17.0        ┆ 16.0        │</span>
+<span class="go">│ 18.0        ┆ 17.0        │</span>
+<span class="go">│ 19.0        ┆ 18.0        │</span>
+<span class="go">│ 20.0        ┆ 19.0        │</span>
+<span class="go">│ 21.5        ┆ 20.0        │</span>
+<span class="go">└─────────────┴─────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1055,7 +1052,7 @@ the bulk of the data distribution.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>lower_quantile</strong> (float<em>, </em><em>default=0.01</em>) – Lower quantile threshold (0 to 1). Values below this quantile are clipped.</p></li>
 <li><p><strong>upper_quantile</strong> (float<em>, </em><em>default=0.99</em>) – Upper quantile threshold (0 to 1). Values above this quantile are clipped.</p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of numeric columns to clip. If None, all numeric columns are selected.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of numeric columns to clip. If None, all numeric columns are selected.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, clip values in the original columns.
 If False, create new columns with suffix ‘__clip_quantile’.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=True</em>) – If inplace=False, whether to drop the original columns after clipping.
@@ -1071,84 +1068,84 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample DataFrame with outliers</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">9.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">50.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">9.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">9.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">50.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">9.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip using 1st and 99th percentiles (default)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span> <span class="o">=</span> <span class="n">QuantileClipper</span><span class="p">(</span><span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">QuantileClipper(lower_quantile=0.01, upper_quantile=0.99, subset=[&#39;A&#39;, &#39;B&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">QuantileClipper(drop_columns=True, subset=None, inplace=False, lower_quantile=0.01, upper_quantile=0.99)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">clipper</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (10, 2)</span>
-<span class="go">┌─────────────────────┬─────────────────────┐</span>
-<span class="go">│ A__clip_quantile    ┆ B__clip_quantile    │</span>
-<span class="go">│ ---                 ┆ ---                 │</span>
-<span class="go">│ f64                 ┆ f64                 │</span>
-<span class="go">╞═════════════════════╪═════════════════════╡</span>
-<span class="go">│ 1.09                ┆ -45.1               │</span>
-<span class="go">│ 2.0                 ┆ 2.0                 │</span>
-<span class="go">│ 3.0                 ┆ 3.0                 │</span>
-<span class="go">│ 4.0                 ┆ 4.0                 │</span>
-<span class="go">│ 5.0                 ┆ 5.0                 │</span>
-<span class="go">│ 6.0                 ┆ 6.0                 │</span>
-<span class="go">│ 7.0                 ┆ 7.0                 │</span>
-<span class="go">│ 8.0                 ┆ 8.0                 │</span>
-<span class="go">│ 9.0                 ┆ 9.0                 │</span>
-<span class="go">│ 9.91                ┆ 9.91                │</span>
-<span class="go">└─────────────────────┴─────────────────────┘</span>
+<span class="go">┌──────────────────┬──────────────────┐</span>
+<span class="go">│ A__clip_quantile ┆ B__clip_quantile │</span>
+<span class="go">│ ---              ┆ ---              │</span>
+<span class="go">│ f64              ┆ f64              │</span>
+<span class="go">╞══════════════════╪══════════════════╡</span>
+<span class="go">│ 1.0              ┆ -50.0            │</span>
+<span class="go">│ 2.0              ┆ 2.0              │</span>
+<span class="go">│ 3.0              ┆ 3.0              │</span>
+<span class="go">│ 4.0              ┆ 4.0              │</span>
+<span class="go">│ 5.0              ┆ 5.0              │</span>
+<span class="go">│ 6.0              ┆ 6.0              │</span>
+<span class="go">│ 7.0              ┆ 7.0              │</span>
+<span class="go">│ 8.0              ┆ 8.0              │</span>
+<span class="go">│ 9.0              ┆ 9.0              │</span>
+<span class="go">│ 100.0            ┆ 10.0             │</span>
+<span class="go">└──────────────────┴──────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># More aggressive clipping with 5th and 95th percentiles</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_5_95</span> <span class="o">=</span> <span class="n">QuantileClipper</span><span class="p">(</span><span class="n">lower_quantile</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">upper_quantile</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_5_95</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">QuantileClipper(lower_quantile=0.05, upper_quantile=0.95, subset=[&#39;A&#39;, &#39;B&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">QuantileClipper(drop_columns=True, subset=None, inplace=False, lower_quantile=0.05, upper_quantile=0.95)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_5_95</span> <span class="o">=</span> <span class="n">clipper_5_95</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_5_95</span><span class="p">)</span>
 <span class="go">shape: (10, 2)</span>
-<span class="go">┌─────────────────────┬─────────────────────┐</span>
-<span class="go">│ A__clip_quantile    ┆ B__clip_quantile    │</span>
-<span class="go">│ ---                 ┆ ---                 │</span>
-<span class="go">│ f64                 ┆ f64                 │</span>
-<span class="go">╞═════════════════════╪═════════════════════╡</span>
-<span class="go">│ 1.45                ┆ -21.5               │</span>
-<span class="go">│ 2.0                 ┆ 2.0                 │</span>
-<span class="go">│ 3.0                 ┆ 3.0                 │</span>
-<span class="go">│ 4.0                 ┆ 4.0                 │</span>
-<span class="go">│ 5.0                 ┆ 5.0                 │</span>
-<span class="go">│ 6.0                 ┆ 6.0                 │</span>
-<span class="go">│ 7.0                 ┆ 7.0                 │</span>
-<span class="go">│ 8.0                 ┆ 8.0                 │</span>
-<span class="go">│ 9.0                 ┆ 9.0                 │</span>
-<span class="go">│ 8.55                ┆ 9.55                │</span>
-<span class="go">└─────────────────────┴─────────────────────┘</span>
+<span class="go">┌──────────────────┬──────────────────┐</span>
+<span class="go">│ A__clip_quantile ┆ B__clip_quantile │</span>
+<span class="go">│ ---              ┆ ---              │</span>
+<span class="go">│ f64              ┆ f64              │</span>
+<span class="go">╞══════════════════╪══════════════════╡</span>
+<span class="go">│ 1.0              ┆ -50.0            │</span>
+<span class="go">│ 2.0              ┆ 2.0              │</span>
+<span class="go">│ 3.0              ┆ 3.0              │</span>
+<span class="go">│ 4.0              ┆ 4.0              │</span>
+<span class="go">│ 5.0              ┆ 5.0              │</span>
+<span class="go">│ 6.0              ┆ 6.0              │</span>
+<span class="go">│ 7.0              ┆ 7.0              │</span>
+<span class="go">│ 8.0              ┆ 8.0              │</span>
+<span class="go">│ 9.0              ┆ 9.0              │</span>
+<span class="go">│ 100.0            ┆ 10.0             │</span>
+<span class="go">└──────────────────┴──────────────────┘</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Clip only specific columns</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_subset</span> <span class="o">=</span> <span class="n">QuantileClipper</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_subset</span> <span class="o">=</span> <span class="n">QuantileClipper</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">clipper_subset</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">QuantileClipper(lower_quantile=0.01, upper_quantile=0.99, subset=[&#39;A&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">QuantileClipper(drop_columns=True, subset=['A'], inplace=False, lower_quantile=0.01, upper_quantile=0.99)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_subset</span> <span class="o">=</span> <span class="n">clipper_subset</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_subset</span><span class="p">)</span>
 <span class="go">shape: (10, 2)</span>
-<span class="go">┌────────┬─────────────────────┐</span>
-<span class="go">│ B      ┆ A__clip_quantile    │</span>
-<span class="go">│ ---    ┆ ---                 │</span>
-<span class="go">│ f64    ┆ f64                 │</span>
-<span class="go">╞════════╪═════════════════════╡</span>
-<span class="go">│ -50.0  ┆ 1.09                │</span>
-<span class="go">│ 2.0    ┆ 2.0                 │</span>
-<span class="go">│ 3.0    ┆ 3.0                 │</span>
-<span class="go">│ 4.0    ┆ 4.0                 │</span>
-<span class="go">│ 5.0    ┆ 5.0                 │</span>
-<span class="go">│ 6.0    ┆ 6.0                 │</span>
-<span class="go">│ 7.0    ┆ 7.0                 │</span>
-<span class="go">│ 8.0    ┆ 8.0                 │</span>
-<span class="go">│ 9.0    ┆ 9.0                 │</span>
-<span class="go">│ 10.0   ┆ 9.91                │</span>
-<span class="go">└────────┴─────────────────────┘</span>
+<span class="go">┌───────┬──────────────────┐</span>
+<span class="go">│ B     ┆ A__clip_quantile │</span>
+<span class="go">│ ---   ┆ ---              │</span>
+<span class="go">│ f64   ┆ f64              │</span>
+<span class="go">╞═══════╪══════════════════╡</span>
+<span class="go">│ -50.0 ┆ 1.0              │</span>
+<span class="go">│ 2.0   ┆ 2.0              │</span>
+<span class="go">│ 3.0   ┆ 3.0              │</span>
+<span class="go">│ 4.0   ┆ 4.0              │</span>
+<span class="go">│ 5.0   ┆ 5.0              │</span>
+<span class="go">│ 6.0   ┆ 6.0              │</span>
+<span class="go">│ 7.0   ┆ 7.0              │</span>
+<span class="go">│ 8.0   ┆ 8.0              │</span>
+<span class="go">│ 9.0   ┆ 9.0              │</span>
+<span class="go">│ 10.0  ┆ 100.0            │</span>
+<span class="go">└───────┴──────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1168,6 +1165,89 @@ Ignored when inplace=True.</p></li>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="#gators.clippers.QuantileClipper" title="gators.clippers.QuantileClipper">QuantileClipper</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="gators.clippers.OutlierTrimmer">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">gators.clippers.</span></span><span class="sig-name descname"><span class="pre">OutlierTrimmer</span></span><a class="reference internal" href="_modules/gators/clippers/outlier_trimmer.html#OutlierTrimmer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#gators.clippers.OutlierTrimmer" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">gators.transformer._base_transformer._RowFilterMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">gators.transformer._base_transformer._BaseTransformer</span></code></p>
+<p>Remove rows with values outside the bounds fitted by a clipper.</p>
+<p>The clippers cap values at fitted bounds; <code class="docutils literal notranslate"><span class="pre">OutlierTrimmer</span></code> drops the rows instead.
+It fits a copy of <code class="docutils literal notranslate"><span class="pre">clipper</span></code> and uses the bounds it computed, so every clipping
+method (Gaussian, IQR, MAD, quantile or custom bounds) is available for trimming.
+The equivalent of <code class="docutils literal notranslate"><span class="pre">feature_engine.outliers.OutlierTrimmer</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>clipper</strong> (<a class="reference internal" href="#gators.clippers.CustomClipper" title="gators.clippers.CustomClipper"><em>CustomClipper</em></a><em>, </em><a class="reference internal" href="#gators.clippers.GaussianClipper" title="gators.clippers.GaussianClipper"><em>GaussianClipper</em></a><em>, </em><a class="reference internal" href="#gators.clippers.IQRClipper" title="gators.clippers.IQRClipper"><em>IQRClipper</em></a><em>, </em><a class="reference internal" href="#gators.clippers.MADClipper" title="gators.clippers.MADClipper"><em>MADClipper</em></a><em> or </em><a class="reference internal" href="#gators.clippers.QuantileClipper" title="gators.clippers.QuantileClipper"><em>QuantileClipper</em></a><em>, </em><em>default=IQRClipper</em><em>(</em><em>)</em>) – Clipper whose bounds define outliers. Its <code class="docutils literal notranslate"><span class="pre">subset</span></code> selects the checked columns
+and its other parameters set the bounds; its <code class="docutils literal notranslate"><span class="pre">inplace</span></code> and <code class="docutils literal notranslate"><span class="pre">drop_columns</span></code> are
+not used. It is cloned before fitting, so the instance passed is left unfitted.</p></li>
+<li><p><strong>tail</strong> (<em>{'both'</em><em>, </em><em>'left'</em><em>, </em><em>'right'}</em><em>, </em><em>default='both'</em>) – Drop rows below the lower bound and above the upper bound (‘both’), only below
+the lower bound (‘left’) or only above the upper bound (‘right’).</p></li>
+</ul>
+</dd>
+</dl>
+<div class="admonition-notes admonition">
+<p class="admonition-title">Notes</p>
+<p>A row is dropped if any checked column is out of bounds. Missing values (null, or
+NaN in float columns) are not outliers: those rows are kept. Use
+<code class="docutils literal notranslate"><span class="pre">transform_x_y(X,</span> <span class="pre">y)</span></code> to get the kept rows of <code class="docutils literal notranslate"><span class="pre">y</span></code> as well; <code class="docutils literal notranslate"><span class="pre">gators.Pipeline</span></code>
+does this in <code class="docutils literal notranslate"><span class="pre">fit</span></code>, <code class="docutils literal notranslate"><span class="pre">fit_transform</span></code> and <code class="docutils literal notranslate"><span class="pre">transform_x_y</span></code>. <code class="docutils literal notranslate"><span class="pre">transform(X)</span></code>
+removes rows at inference too. There is no ONNX converter: removing rows cannot be
+expressed row by row.</p>
+</div>
+<div class="admonition-examples admonition">
+<p class="admonition-title">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.clippers</span><span class="w"> </span><span class="kn">import</span> <span class="n">IQRClipper</span><span class="p">,</span> <span class="n">OutlierTrimmer</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"a"</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">],</span> <span class="s2">"b"</span><span class="p">:</span> <span class="p">[</span><span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">7</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">9</span><span class="p">]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">trimmer</span> <span class="o">=</span> <span class="n">OutlierTrimmer</span><span class="p">(</span><span class="n">clipper</span><span class="o">=</span><span class="n">IQRClipper</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="n">n_iqrs</span><span class="o">=</span><span class="mf">1.5</span><span class="p">))</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">trimmer</span><span class="o">.</span><span class="n">bounds_</span>
+<span class="go">{'a': (-1.0, 7.0)}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">Xt</span><span class="p">,</span> <span class="n">yt</span> <span class="o">=</span> <span class="n">trimmer</span><span class="o">.</span><span class="n">transform_x_y</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">Xt</span><span class="p">[</span><span class="s2">"a"</span><span class="p">]</span><span class="o">.</span><span class="n">to_list</span><span class="p">(),</span> <span class="n">yt</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
+<span class="go">([1.0, 2.0, 3.0, 4.0], [0, 1, 0, 1])</span>
+</pre></div>
+</div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="gators.clippers.OutlierTrimmer.fit">
+<span class="sig-name descname"><span class="pre">fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">polars.DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">polars.Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#gators.clippers.OutlierTrimmer" title="gators.clippers.outlier_trimmer.OutlierTrimmer"><span class="pre">gators.clippers.outlier_trimmer.OutlierTrimmer</span></a></span></span><a class="reference internal" href="_modules/gators/clippers/outlier_trimmer.html#OutlierTrimmer.fit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#gators.clippers.OutlierTrimmer.fit" title="Link to this definition">#</a></dt>
+<dd><p>Fit a copy of <code class="docutils literal notranslate"><span class="pre">clipper</span></code> and keep its bounds.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>X</strong> (<em>pl.DataFrame</em>) – Input DataFrame.</p></li>
+<li><p><strong>y</strong> (<em>pl.Series</em><em>, </em><em>default=None</em>) – Target variable, passed to the clipper.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Fitted transformer instance.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#gators.clippers.OutlierTrimmer" title="gators.clippers.OutlierTrimmer">OutlierTrimmer</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="gators.clippers.OutlierTrimmer.transform">
+<span class="sig-name descname"><span class="pre">transform</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">polars.DataFrame</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">polars.DataFrame</span></span></span><a class="reference internal" href="_modules/gators/clippers/outlier_trimmer.html#OutlierTrimmer.transform"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#gators.clippers.OutlierTrimmer.transform" title="Link to this definition">#</a></dt>
+<dd><p>Remove the rows with a value outside the fitted bounds.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>X</strong> (<em>pl.DataFrame</em>) – Input DataFrame.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The kept rows.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pl.DataFrame</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1194,7 +1274,7 @@ Ignored when inplace=True.</p></li>
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -1228,6 +1308,11 @@ Ignored when inplace=True.</p></li>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.clippers.QuantileClipper"><code class="docutils literal notranslate"><span class="pre">QuantileClipper</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.clippers.QuantileClipper.fit"><code class="docutils literal notranslate"><span class="pre">QuantileClipper.fit()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.clippers.OutlierTrimmer"><code class="docutils literal notranslate"><span class="pre">OutlierTrimmer</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.clippers.OutlierTrimmer.fit"><code class="docutils literal notranslate"><span class="pre">OutlierTrimmer.fit()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#gators.clippers.OutlierTrimmer.transform"><code class="docutils literal notranslate"><span class="pre">OutlierTrimmer.transform()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1264,8 +1349,8 @@ Ignored when inplace=True.</p></li>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1276,7 +1361,7 @@ Ignored when inplace=True.</p></li>
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -1291,8 +1376,7 @@ Ignored when inplace=True.</p></li>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

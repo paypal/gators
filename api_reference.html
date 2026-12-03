@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -11,11 +10,11 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://paypal.github.io/gators/api_reference.html" />
 <meta property="og:site_name" content="Gators - High-Performance ML Preprocessing Library" />
-<meta property="og:description" content="Complete reference for all Gators transformers, organized by functionality. Overview: Gators provides 108 transformers across 11 categories, all with a consi..." />
+<meta property="og:description" content="Complete reference for all Gators transformers, organized by functionality. Overview: Gators provides 131 transformers across 12 categories, all with a consi..." />
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
-<meta name="description" content="Complete reference for all Gators transformers, organized by functionality. Overview: Gators provides 108 transformers across 11 categories, all with a consi..." />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="Complete reference for all Gators transformers, organized by functionality. Overview: Gators provides 131 transformers across 12 categories, all with a consi..." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>API Reference &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,23 +36,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="_static/documentation_options.js?v=9172181d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -63,6 +61,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -77,6 +80,7 @@
     <link rel="prev" title="Quick Start" href="quickstart.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -172,7 +176,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -227,7 +231,7 @@
 
 
 <li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
     API Reference
   </a>
 </li>
@@ -257,7 +261,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -276,8 +280,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -288,8 +291,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -300,7 +302,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -309,7 +311,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -323,7 +325,7 @@
       
       
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -354,7 +356,7 @@
 
 
 <li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
     API Reference
   </a>
 </li>
@@ -394,8 +396,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -406,8 +407,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -431,6 +431,7 @@
 <li class="toctree-l1"><a class="reference internal" href="api/imputers.html">Imputers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/discretizers.html">Discretizers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/scalers.html">Scalers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/decomposition.html">Decomposition</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/pipeline.html">Pipeline</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/feature_selection.html">Feature Selection</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/onnx_converters.html">ONNX Export</a></li>
@@ -478,7 +479,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">API Reference</span></li>
@@ -505,26 +506,28 @@
 </div>
 <section id="overview">
 <h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">#</a></h2>
-<p>Gators provides <strong>108 transformers</strong> across 11 categories, all with a consistent sklearn-compatible API.
-Each transformer implements <code class="docutils literal notranslate"><span class="pre">.fit()</span></code> and <code class="docutils literal notranslate"><span class="pre">.transform()</span></code> methods and works seamlessly with Polars DataFrames.</p>
+<p>Gators provides <strong>131 transformers</strong> across 12 categories, all with a consistent sklearn-compatible API.
+Each transformer implements <code class="docutils literal notranslate"><span class="pre">.fit()</span></code> and <code class="docutils literal notranslate"><span class="pre">.transform()</span></code> methods and works seamlessly with Polars DataFrames.
+<code class="docutils literal notranslate"><span class="pre">transform</span></code> also accepts a <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code> and returns a <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code>, so a fitted <code class="docutils literal notranslate"><span class="pre">Pipeline</span></code> runs as
+one Polars query; <code class="docutils literal notranslate"><span class="pre">fit</span></code> collects a <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code> once.</p>
 <section id="data-cleaning">
 <h3>Data Cleaning<a class="headerlink" href="#data-cleaning" title="Link to this heading">#</a></h3>
-<p>Quality filters, type casting, deduplication, rounding, and data quality transformations. <strong>(16 transformers)</strong></p>
+<p>Quality filters, type casting, deduplication, missing-row removal, sentinel-to-null conversion, rounding, and data quality transformations. <strong>(18 transformers)</strong></p>
 <p><a class="reference internal" href="api/data_cleaning.html"><span class="doc">View Data Cleaning API</span></a></p>
 </section>
 <section id="clippers">
 <h3>Clippers<a class="headerlink" href="#clippers" title="Link to this heading">#</a></h3>
-<p>Outlier detection and clipping strategies: Custom, Gaussian, IQR, MAD, and Quantile. <strong>(5 transformers)</strong></p>
+<p>Outlier detection and clipping strategies: Custom, Gaussian, IQR, MAD, and Quantile, plus OutlierTrimmer to remove outlier rows. <strong>(6 transformers)</strong></p>
 <p><a class="reference internal" href="api/clippers.html"><span class="doc">View Clippers API</span></a></p>
 </section>
 <section id="encoders">
 <h3>Encoders<a class="headerlink" href="#encoders" title="Link to this heading">#</a></h3>
-<p>Categorical encoding: Binary, CatBoost, Count, Hash, LeaveOneOut, OneHot, Ordinal, RareCategory, Target, WOE. <strong>(10 transformers)</strong></p>
+<p>Categorical encoding: BackwardDifference, BaseN, Binary, CatBoost, Count, Hash, Helmert, LeaveOneOut, OneHot, Ordinal, Polynomial, RareCategory, Sum, Target, WOE, and LabelEncoder for the target. <strong>(16 transformers)</strong></p>
 <p><a class="reference internal" href="api/encoders.html"><span class="doc">View Encoders API</span></a></p>
 </section>
 <section id="feature-generation">
 <h3>Feature Generation<a class="headerlink" href="#feature-generation" title="Link to this heading">#</a></h3>
-<p>Create numeric features: polynomial, ratios, Fourier, group aggregations, rolling windows, and custom rules. <strong>(21 transformers)</strong></p>
+<p>Create numeric features: polynomial, splines, ratios, Fourier, custom functions, group aggregations, rolling, expanding and exponentially weighted windows, and custom rules. <strong>(25 transformers)</strong></p>
 <p><a class="reference internal" href="api/feature_generation.html"><span class="doc">View Feature Generation API</span></a></p>
 </section>
 <section id="string-features">
@@ -539,7 +542,7 @@ Each transformer implements <code class="docutils literal notranslate"><span cla
 </section>
 <section id="imputers">
 <h3>Imputers<a class="headerlink" href="#imputers" title="Link to this heading">#</a></h3>
-<p>Handle missing values with mean, median, mode, constant, KNN, iterative, or group-based strategies. <strong>(6 transformers)</strong></p>
+<p>Handle missing values with mean, median, mode, constant, end-of-tail, interpolation, KNN, iterative, or group-based strategies. <strong>(6 transformers)</strong></p>
 <p><a class="reference internal" href="api/imputers.html"><span class="doc">View Imputers API</span></a></p>
 </section>
 <section id="discretizers">
@@ -549,8 +552,13 @@ Each transformer implements <code class="docutils literal notranslate"><span cla
 </section>
 <section id="scalers">
 <h3>Scalers<a class="headerlink" href="#scalers" title="Link to this heading">#</a></h3>
-<p>Normalize and transform features: Standard, MinMax, Robust, BoxCox, Yeo-Johnson, Log1p, and more. <strong>(9 transformers)</strong></p>
+<p>Normalize and transform features: Standard, MinMax, MaxAbs, Robust, Quantile, BoxCox, Yeo-Johnson, Log1p, row-wise Normalizer, and more. <strong>(12 transformers)</strong></p>
 <p><a class="reference internal" href="api/scalers.html"><span class="doc">View Scalers API</span></a></p>
+</section>
+<section id="decomposition">
+<h3>Decomposition<a class="headerlink" href="#decomposition" title="Link to this heading">#</a></h3>
+<p>Linear dimensionality reduction: PCA (with whitening) and truncated SVD, fitted with NumPy and exported to ONNX as a single matrix product. <strong>(2 transformers)</strong></p>
+<p><a class="reference internal" href="api/decomposition.html"><span class="doc">View Decomposition API</span></a></p>
 </section>
 <section id="pipeline">
 <h3>Pipeline<a class="headerlink" href="#pipeline" title="Link to this heading">#</a></h3>
@@ -559,7 +567,7 @@ Each transformer implements <code class="docutils literal notranslate"><span cla
 </section>
 <section id="feature-selection">
 <h3>Feature Selection<a class="headerlink" href="#feature-selection" title="Link to this heading">#</a></h3>
-<p>Select important features using Pearson correlation, Information Value, mutual information, permutation importance, and Population Stability Index.</p>
+<p>Select important features using Pearson correlation, Information Value, mutual information, permutation importance, Population Stability Index, univariate top-k or percentile scores, a fitted model’s importances, and recursive feature elimination. <strong>(11 transformers)</strong></p>
 <p><a class="reference internal" href="api/feature_selection.html"><span class="doc">View Feature Selection API</span></a></p>
 </section>
 <section id="onnx-export">
@@ -574,9 +582,14 @@ Each transformer implements <code class="docutils literal notranslate"><span cla
 <span class="n">onnx_model</span> <span class="o">=</span> <span class="n">to_onnx_graph</span><span class="p">(</span><span class="n">fitted_transformer</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>All transformer classes are covered by ONNX converters, with the exception of a small set of
-transformers whose operations have no ONNX-representable equivalent (e.g. window/partition
-aggregations, fuzzy string distance, and variable-length tokenization) - see each transformer’s
+<p>Most transformer classes are covered by ONNX converters. The exceptions are transformers whose
+operations have no ONNX-representable equivalent: string transformers that need variable-length
+tokenization, string slicing or length, or fuzzy string distance (<code class="docutils literal notranslate"><span class="pre">CharacterStatistics</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ExtractSubstring</span></code>, <code class="docutils literal notranslate"><span class="pre">Length</span></code>, <code class="docutils literal notranslate"><span class="pre">NGram</span></code>, <code class="docutils literal notranslate"><span class="pre">Occurrences</span></code>, <code class="docutils literal notranslate"><span class="pre">PatternDetector</span></code>,
+<code class="docutils literal notranslate"><span class="pre">RegexExtractFeatures</span></code>, <code class="docutils literal notranslate"><span class="pre">StringSimilarity</span></code>, <code class="docutils literal notranslate"><span class="pre">WordStatistics</span></code>); steps that read other rows or
+remove rows (<code class="docutils literal notranslate"><span class="pre">EWMFeatures</span></code>, <code class="docutils literal notranslate"><span class="pre">ExpandingWindowFeatures</span></code>, <code class="docutils literal notranslate"><span class="pre">GroupLagFeatures</span></code>,
+<code class="docutils literal notranslate"><span class="pre">RollingStatisticsFeatures</span></code>, <code class="docutils literal notranslate"><span class="pre">TimeWindowFeatures</span></code>, <code class="docutils literal notranslate"><span class="pre">DropDuplicateRows</span></code>, <code class="docutils literal notranslate"><span class="pre">DropMissingRows</span></code>,
+<code class="docutils literal notranslate"><span class="pre">OutlierTrimmer</span></code>); and <code class="docutils literal notranslate"><span class="pre">LabelEncoder</span></code>, which encodes the target <code class="docutils literal notranslate"><span class="pre">y</span></code>. See each transformer’s
 docstring for ONNX support notes.</p>
 <p><a class="reference internal" href="api/onnx_converters.html"><span class="doc">View ONNX Export API</span></a></p>
 </section>
@@ -618,7 +631,7 @@ docstring for ONNX support notes.</p>
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -640,6 +653,7 @@ docstring for ONNX support notes.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#imputers">Imputers</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#discretizers">Discretizers</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scalers">Scalers</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#decomposition">Decomposition</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pipeline">Pipeline</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#feature-selection">Feature Selection</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#onnx-export">ONNX Export</a></li>
@@ -677,8 +691,8 @@ docstring for ONNX support notes.</p>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -689,7 +703,7 @@ docstring for ONNX support notes.</p>
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -704,8 +718,7 @@ docstring for ONNX support notes.</p>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

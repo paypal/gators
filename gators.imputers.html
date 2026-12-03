@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -15,7 +14,7 @@
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
 <meta name="description" content="Module contents:" />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>gators.imputers package &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,23 +36,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="_static/documentation_options.js?v=9172181d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -63,6 +61,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -75,6 +78,7 @@
     <link rel="search" title="Search" href="search.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -170,7 +174,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -255,7 +259,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -274,8 +278,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -286,8 +289,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -298,7 +300,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -307,7 +309,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -323,7 +325,7 @@
       
         
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -394,8 +396,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -406,8 +407,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -457,7 +457,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">gators.imputers package</span></li>
@@ -495,7 +495,7 @@
 <li><p>”most_frequent”: Fill with the mode (most frequent value)</p></li>
 </ul>
 </p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of boolean columns to impute. If None, all boolean columns are selected.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of boolean columns to impute. If None, all boolean columns are selected.</p></li>
 <li><p><strong>value</strong> (bool<em>, </em><em>default=False</em>) – Value to use when strategy is ‘constant’.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, impute values in the original columns.
 If False, create new columns with suffix ‘__impute_{strategy}’.</p></li>
@@ -512,13 +512,13 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="kc">False</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">False</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="kc">False</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">False</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute with &#39;most_frequent&#39; strategy</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">BooleanImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">&quot;most_frequent&quot;</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute with 'most_frequent' strategy</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">BooleanImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"most_frequent"</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">imputer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">imputer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
@@ -536,9 +536,9 @@ Ignored when inplace=True.</p></li>
 <span class="go">└─────────────────────────┴─────────────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute with &#39;constant&#39; strategy</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute with 'constant' strategy</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.imputers</span><span class="w"> </span><span class="kn">import</span> <span class="n">BooleanImputer</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">BooleanImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">&quot;constant&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">BooleanImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"constant"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">imputer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">imputer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
@@ -558,7 +558,7 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute with columns specified</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.imputers</span><span class="w"> </span><span class="kn">import</span> <span class="n">BooleanImputer</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">BooleanImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">&quot;constant&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;B&#39;</span><span class="p">],</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">BooleanImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"constant"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'B'</span><span class="p">],</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">imputer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span><span class="n">imputer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
@@ -632,7 +632,7 @@ and filling with the median or mean of each group.</p>
 <li><p>’mean’: Fill with the mean of each group</p></li>
 </ul>
 </p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of numeric columns to impute. If None, all numeric columns (except group_by_column) are selected.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of numeric columns to impute. If None, all numeric columns (except group_by_column) are selected.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, impute values in the original columns.
 If False, create new columns with suffix ‘__impute_groupby_{strategy}’.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=True</em>) – If inplace=False, whether to drop the original columns after imputation.
@@ -648,16 +648,16 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample DataFrame</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;district&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">,</span> <span class="s1">&#39;A&#39;</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span><span class="p">,</span> <span class="s1">&#39;C&#39;</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;value1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;value2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'district'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'A'</span><span class="p">,</span> <span class="s1">'A'</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">,</span> <span class="s1">'C'</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'value1'</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'value2'</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute using group median</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">GroupByImputer</span><span class="p">(</span><span class="n">group_by_column</span><span class="o">=</span><span class="s1">&#39;district&#39;</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;median&#39;</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">GroupByImputer</span><span class="p">(</span><span class="n">group_by_column</span><span class="o">=</span><span class="s1">'district'</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="s1">'median'</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">GroupByImputer(group_by_column=&#39;district&#39;, strategy=&#39;median&#39;, subset=[&#39;value1&#39;, &#39;value2&#39;], drop_columns=True, inplace=False)</span>
+<span class="go">GroupByImputer(group_by_column='district', strategy='median', subset=None, drop_columns=True, inplace=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">imputer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (5, 3)</span>
@@ -676,12 +676,12 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute using group mean with inplace=True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_inplace</span> <span class="o">=</span> <span class="n">GroupByImputer</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">group_by_column</span><span class="o">=</span><span class="s1">&#39;district&#39;</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">group_by_column</span><span class="o">=</span><span class="s1">'district'</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">strategy</span><span class="o">=</span><span class="s1">'mean'</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">inplace</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_inplace</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">GroupByImputer(group_by_column=&#39;district&#39;, strategy=&#39;mean&#39;, subset=[&#39;value1&#39;, &#39;value2&#39;], drop_columns=True, inplace=True)</span>
+<span class="go">GroupByImputer(group_by_column='district', strategy='mean', subset=None, drop_columns=True, inplace=True)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_inplace</span> <span class="o">=</span> <span class="n">imputer_inplace</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_inplace</span><span class="p">)</span>
 <span class="go">shape: (5, 3)</span>
@@ -750,25 +750,17 @@ values from the previous round are used as predictors for the next,
 gradually refining the estimates.</p>
 <section id="algorithm-fit">
 <h3>Algorithm (fit)<a class="headerlink" href="#algorithm-fit" title="Link to this heading">#</a></h3>
-<ol class="arabic">
+<ol class="arabic simple">
 <li><p>Compute the initial fill statistic (mean or median) for every numeric
 column.</p></li>
 <li><p>Replace all <code class="docutils literal notranslate"><span class="pre">null</span></code> values in the training data with those initial
 statistics.</p></li>
-<li><p>For each of <code class="docutils literal notranslate"><span class="pre">max_iter</span></code> rounds:
-a. For every column in <code class="docutils literal notranslate"><span class="pre">subset</span></code> (processed in ascending order of</p>
-<blockquote>
-<div><p>null count):</p>
-<ul class="simple">
-<li><p>Select rows where the column was <em>originally</em> non-null as the
-training set.</p></li>
-<li><p>Fit OLS (<code class="docutils literal notranslate"><span class="pre">numpy.linalg.lstsq</span></code>) using all other numeric columns
-as features.</p></li>
-<li><p>Predict the imputed values and update those rows in the working
+<li><p>For each of <code class="docutils literal notranslate"><span class="pre">max_iter</span></code> rounds, process every column in <code class="docutils literal notranslate"><span class="pre">subset</span></code>
+(ascending order of null count): select rows where the column was
+<em>originally</em> non-null as the training set, fit OLS
+(<code class="docutils literal notranslate"><span class="pre">numpy.linalg.lstsq</span></code>) using all other numeric columns as features,
+then predict the imputed values and update those rows in the working
 copy of the data.</p></li>
-</ul>
-</div></blockquote>
-</li>
 <li><p>Store the final regression coefficients.</p></li>
 </ol>
 </section>
@@ -792,7 +784,7 @@ predict and update every null position.</p></li>
 contain at least one null in the training data are selected.</p>
 </dd>
 <dt class="field-even">type subset<span class="colon">:</span></dt>
-<dd class="field-even"><p>list[str] or None, default=None</p>
+<dd class="field-even"><p>list[str], polars selector or None, default=None</p>
 </dd>
 <dt class="field-odd">param initial_strategy<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Statistic used to initialize missing values before the first pass.</p>
@@ -819,26 +811,26 @@ contain at least one null in the training data are selected.</p>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s2">&quot;age&quot;</span><span class="p">:</span>    <span class="p">[</span><span class="mf">25.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">35.0</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s2">&quot;salary&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">50.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span>  <span class="mf">70.0</span><span class="p">,</span> <span class="mf">80.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s2">&quot;score&quot;</span><span class="p">:</span>  <span class="p">[</span> <span class="mf">5.0</span><span class="p">,</span>  <span class="mf">8.0</span><span class="p">,</span>   <span class="mf">7.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span>  <span class="mf">6.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s2">"age"</span><span class="p">:</span>    <span class="p">[</span><span class="mf">25.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">35.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s2">"salary"</span><span class="p">:</span> <span class="p">[</span><span class="mf">50.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span>  <span class="mf">70.0</span><span class="p">,</span> <span class="mf">80.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s2">"score"</span><span class="p">:</span>  <span class="p">[</span> <span class="mf">5.0</span><span class="p">,</span>  <span class="mf">8.0</span><span class="p">,</span>   <span class="mf">7.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span>  <span class="mf">6.0</span><span class="p">],</span>
 <span class="gp">... </span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">IterativeImputer</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">IterativeImputer(max_iter=5, subset=[&#39;age&#39;, &#39;salary&#39;, &#39;score&#39;], initial_strategy=&#39;mean&#39;)</span>
+<span class="go">IterativeImputer(max_iter=5, subset=None, initial_strategy='mean', inplace=True, drop_columns=True)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="go">shape: (5, 3)</span>
-<span class="go">┌──────────┬──────────┬──────────┐</span>
-<span class="go">│ age      ┆ salary   ┆ score    │</span>
-<span class="go">│ ---      ┆ ---      ┆ ---      │</span>
-<span class="go">│ f64      ┆ f64      ┆ f64      │</span>
-<span class="go">╞══════════╪══════════╪══════════╡</span>
-<span class="go">│ 25.0     ┆ 50.0     ┆ 5.0      │</span>
-<span class="go">│ 30.0     ┆ ...      ┆ 8.0      │</span>
-<span class="go">│ ...      ┆ 70.0     ┆ 7.0      │</span>
-<span class="go">│ 40.0     ┆ 80.0     ┆ ...      │</span>
-<span class="go">│ 35.0     ┆ 60.0     ┆ 6.0      │</span>
-<span class="go">└──────────┴──────────┴──────────┘</span>
+<span class="go">┌───────────┬──────────┬──────────┐</span>
+<span class="go">│ age       ┆ salary   ┆ score    │</span>
+<span class="go">│ ---       ┆ ---      ┆ ---      │</span>
+<span class="go">│ f64       ┆ f64      ┆ f64      │</span>
+<span class="go">╞═══════════╪══════════╪══════════╡</span>
+<span class="go">│ 25.0      ┆ 50.0     ┆ 5.0      │</span>
+<span class="go">│ 30.0      ┆ 73.44006 ┆ 8.0      │</span>
+<span class="go">│ 43.992828 ┆ 70.0     ┆ 7.0      │</span>
+<span class="go">│ 40.0      ┆ 80.0     ┆ 8.514043 │</span>
+<span class="go">│ 35.0      ┆ 60.0     ┆ 6.0      │</span>
+<span class="go">└───────────┴──────────┴──────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -912,7 +904,7 @@ imputer when columns have very different magnitudes.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n_neighbors</strong> (int<em>, </em><em>default=5</em>) – Number of nearest neighbors to use for imputation.</p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>] or </em><em>None</em><em>, </em><em>default=None</em>) – Numeric columns to impute.  If <code class="docutils literal notranslate"><span class="pre">None</span></code>, all numeric columns that
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – Numeric columns to impute.  If <code class="docutils literal notranslate"><span class="pre">None</span></code>, all numeric columns that
 contain at least one null in the training data are selected
 automatically.</p></li>
 <li><p><strong>weights</strong> (<em>{'uniform'</em><em>, </em><em>'distance'}</em><em>, </em><em>default='uniform'</em>) – <p>Weight function applied when aggregating neighbor values.</p>
@@ -966,12 +958,12 @@ available to compute distances.</p>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s2">&quot;age&quot;</span><span class="p">:</span>    <span class="p">[</span><span class="mf">25.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">,</span> <span class="mf">35.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s2">&quot;salary&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">50.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">,</span> <span class="mf">70.0</span><span class="p">,</span> <span class="mf">80.0</span><span class="p">,</span> <span class="mf">75.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s2">"age"</span><span class="p">:</span>    <span class="p">[</span><span class="mf">25.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">,</span> <span class="mf">35.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s2">"salary"</span><span class="p">:</span> <span class="p">[</span><span class="mf">50.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">,</span> <span class="mf">70.0</span><span class="p">,</span> <span class="mf">80.0</span><span class="p">,</span> <span class="mf">75.0</span><span class="p">],</span>
 <span class="gp">... </span><span class="p">})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">KNNImputer</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">KNNImputer</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">KNNImputer(n_neighbors=2, subset=[&#39;age&#39;], weights=&#39;uniform&#39;)</span>
+<span class="go">KNNImputer(n_neighbors=2, subset=['age'], weights='uniform', inplace=True, drop_columns=True)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="go">shape: (5, 2)</span>
 <span class="go">┌──────┬────────┐</span>
@@ -983,7 +975,7 @@ available to compute distances.</p>
 <span class="go">│ 30.0 ┆ 60.0   │</span>
 <span class="go">│ 35.0 ┆ 70.0   │</span>
 <span class="go">│ 40.0 ┆ 80.0   │</span>
-<span class="go">│ 37.5 ┆ 75.0   │  ← mean of the 2 nearest neighbours (age=35, age=40)</span>
+<span class="go">│ 37.5 ┆ 75.0   │</span>
 <span class="go">└──────┴────────┘</span>
 </pre></div>
 </div>
@@ -1045,12 +1037,38 @@ available to compute distances.</p>
 <li><p>’max’: Fill with the maximum value in each column</p></li>
 <li><p>’forward’: Fill with the previous non-null value (forward fill)</p></li>
 <li><p>’backward’: Fill with the next non-null value (backward fill)</p></li>
+<li><p>’interpolate’: Fill by interpolating between the neighbouring non-null
+values, in row order or along the column <code class="docutils literal notranslate"><span class="pre">by</span></code>. Leading and trailing
+missing values have only one neighbour and stay null; chain another
+imputer to fill them. Like ‘forward’ and ‘backward’, the fill depends on
+the other rows of the batch being transformed.</p></li>
 <li><p>’zero’: Fill missing values with 0</p></li>
 <li><p>’one’: Fill missing values with 1</p></li>
+<li><p>’gaussian_tail’: Fill with a value at the end of the distribution,
+<code class="docutils literal notranslate"><span class="pre">mean</span> <span class="pre">+</span> <span class="pre">fold</span> <span class="pre">*</span> <span class="pre">std</span></code> (<code class="docutils literal notranslate"><span class="pre">tail='right'</span></code>) or <code class="docutils literal notranslate"><span class="pre">mean</span> <span class="pre">-</span> <span class="pre">fold</span> <span class="pre">*</span> <span class="pre">std</span></code> (<code class="docutils literal notranslate"><span class="pre">tail='left'</span></code>)</p></li>
+<li><p>’iqr_tail’: Fill with an IQR fence, <code class="docutils literal notranslate"><span class="pre">Q3</span> <span class="pre">+</span> <span class="pre">fold</span> <span class="pre">*</span> <span class="pre">IQR</span></code> (<code class="docutils literal notranslate"><span class="pre">tail='right'</span></code>)
+or <code class="docutils literal notranslate"><span class="pre">Q1</span> <span class="pre">-</span> <span class="pre">fold</span> <span class="pre">*</span> <span class="pre">IQR</span></code> (<code class="docutils literal notranslate"><span class="pre">tail='left'</span></code>)</p></li>
 </ul>
+<p>The tail strategies keep missingness visible to the model by filling
+with a value outside the bulk of the observed data.</p>
 </p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of numeric columns to impute. If None, all numeric columns are selected.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of numeric columns to impute. If None, all numeric columns are selected
+(integer, float and decimal; Categorical, Enum, String, Boolean and temporal
+columns are left out). Temporal columns (Date, Datetime, Duration, Time) can be
+named explicitly: they keep their dtype and support every strategy except
+‘constant’, ‘zero’ and ‘one’.</p></li>
 <li><p><strong>value</strong> (int<em> | </em>float<em>, </em><em>default=0</em>) – Value to use when strategy is ‘constant’.</p></li>
+<li><p><strong>interpolation</strong> (<em>Literal</em><em>[</em><em>'linear'</em><em>, </em><em>'nearest'</em><em>]</em><em>, </em><em>default='linear'</em>) – Interpolation method for the ‘interpolate’ strategy. Integer columns are
+rounded back to their dtype after linear interpolation.</p></li>
+<li><p><strong>by</strong> (str<em> or </em><em>None</em><em>, </em><em>default=None</em>) – Column giving the x-axis for the ‘interpolate’ strategy (for example a
+timestamp), so gaps are filled in proportion to the distance between rows.
+It need not be sorted. Only linear interpolation of non-temporal columns is
+supported along <code class="docutils literal notranslate"><span class="pre">by</span></code>. When <code class="docutils literal notranslate"><span class="pre">subset=None</span></code> this column is not imputed.
+Ignored by the other strategies.</p></li>
+<li><p><strong>tail</strong> (<em>Literal</em><em>[</em><em>'right'</em><em>, </em><em>'left'</em><em>]</em><em>, </em><em>default='right'</em>) – Which end of the distribution the tail strategies fill with.</p></li>
+<li><p><strong>fold</strong> (float<em> or </em><em>None</em><em>, </em><em>default=None</em>) – Distance from the centre for the tail strategies: the number of standard
+deviations for ‘gaussian_tail’ (default 3) or of IQRs for ‘iqr_tail’
+(default 1.5). Must be positive. Ignored by the other strategies.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, impute values in the original columns.
 If False, create new columns with suffix ‘__impute_{strategy}’.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=True</em>) – If inplace=False, whether to drop the original columns after imputation.
@@ -1066,16 +1084,16 @@ Ignored when inplace=True.</p></li>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Sample DataFrame</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;A&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;B&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">5.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;C&#39;</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'A'</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'B'</span><span class="p">:</span> <span class="p">[</span><span class="mf">5.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'C'</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute using the mean strategy</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'mean'</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">NumericImputer(strategy=&#39;mean&#39;, subset=[&#39;A&#39;, &#39;B&#39;, &#39;C&#39;], value=0.0, drop_columns=True, inplace=False)</span>
+<span class="go">NumericImputer(strategy='mean', subset=None, value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X</span> <span class="o">=</span> <span class="n">imputer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X</span><span class="p">)</span>
 <span class="go">shape: (4, 3)</span>
@@ -1092,9 +1110,9 @@ Ignored when inplace=True.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute using a constant value</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_constant</span> <span class="o">=</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;constant&#39;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_constant</span> <span class="o">=</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'constant'</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_constant</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">NumericImputer(strategy=&#39;constant&#39;, subset=[&#39;A&#39;, &#39;B&#39;, &#39;C&#39;], value=0, drop_columns=True, inplace=False)</span>
+<span class="go">NumericImputer(strategy='constant', subset=None, value=0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_constant</span> <span class="o">=</span> <span class="n">imputer_constant</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_constant</span><span class="p">)</span>
 <span class="go">shape: (4, 3)</span>
@@ -1111,9 +1129,9 @@ Ignored when inplace=True.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute with drop_columns=False</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_no_drop</span> <span class="o">=</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_no_drop</span> <span class="o">=</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'mean'</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_no_drop</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">NumericImputer(strategy=&#39;mean&#39;, subset=[&#39;A&#39;, &#39;B&#39;, &#39;C&#39;], value=0.0, drop_columns=False, inplace=False)</span>
+<span class="go">NumericImputer(strategy='mean', subset=None, value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=False, inplace=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_no_drop</span> <span class="o">=</span> <span class="n">imputer_no_drop</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_no_drop</span><span class="p">)</span>
 <span class="go">shape: (4, 6)</span>
@@ -1130,9 +1148,9 @@ Ignored when inplace=True.</p></li>
 </pre></div>
 </div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Impute with a subset of columns</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_subset</span> <span class="o">=</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">,</span> <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_subset</span> <span class="o">=</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'mean'</span><span class="p">,</span> <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'A'</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer_subset</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">NumericImputer(strategy=&#39;mean&#39;, subset=[&#39;A&#39;], value=0.0, drop_columns=True, inplace=False)</span>
+<span class="go">NumericImputer(strategy='mean', subset=['A'], value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transformed_X_subset</span> <span class="o">=</span> <span class="n">imputer_subset</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">transformed_X_subset</span><span class="p">)</span>
 <span class="go">shape: (4, 3)</span>
@@ -1202,8 +1220,10 @@ Ignored when inplace=True.</p></li>
 <li><p>”most_frequent”: Fill with the mode (most frequent value)</p></li>
 </ul>
 </p></li>
-<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>default=None</em>) – List of string columns to impute. If None, all string columns are selected.</p></li>
-<li><p><strong>value</strong> (str<em>, </em><em>default='__NULL__'</em>) – Value to use when strategy is ‘constant’.</p></li>
+<li><p><strong>subset</strong> (list<em>[</em>str<em>]</em><em>, </em><em>polars selector</em><em> or </em><em>None</em><em>, </em><em>default=None</em>) – List of string columns to impute. If None, all String, Categorical and Enum
+columns are selected. Column dtypes are preserved.</p></li>
+<li><p><strong>value</strong> (str<em>, </em><em>default='__NULL__'</em>) – Value to use when strategy is ‘constant’. For an Enum column the fill value
+must be one of its categories, otherwise <code class="docutils literal notranslate"><span class="pre">fit</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
 <li><p><strong>inplace</strong> (bool<em>, </em><em>default=True</em>) – If True, impute values in the original columns.
 If False, create new columns with suffix ‘__impute_{strategy}’.</p></li>
 <li><p><strong>drop_columns</strong> (bool<em>, </em><em>default=True</em>) – If inplace=False, whether to drop the original columns after imputation.
@@ -1216,13 +1236,13 @@ Ignored when inplace=True.</p></li>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">gators.imputers</span><span class="w"> </span><span class="kn">import</span> <span class="n">StringImputer</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<span class="gp">... </span>    <span class="s1">&#39;col1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;col2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;cat&#39;</span><span class="p">,</span> <span class="s1">&#39;dog&#39;</span><span class="p">,</span> <span class="s1">&#39;mouse&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="s1">&#39;col3&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;Paris&#39;</span><span class="p">,</span> <span class="s1">&#39;London&#39;</span><span class="p">,</span> <span class="s1">&#39;Berlin&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="s1">'col1'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'a'</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'col2'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'cat'</span><span class="p">,</span> <span class="s1">'dog'</span><span class="p">,</span> <span class="s1">'mouse'</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="s1">'col3'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'Paris'</span><span class="p">,</span> <span class="s1">'London'</span><span class="p">,</span> <span class="s1">'Berlin'</span><span class="p">,</span> <span class="s1">''</span><span class="p">]</span>
 <span class="gp">... </span><span class="p">})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">StringImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;most_frequent&#39;</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">StringImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'most_frequent'</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<span class="go">StringImputer(strategy=&#39;most_frequent&#39;, subset=[&#39;col1&#39;, &#39;col2&#39;, &#39;col3&#39;], value=&#39;__NULL__&#39;, drop_columns=True, inplace=False)</span>
+<span class="go">StringImputer(strategy='most_frequent', subset=None, value='__NULL__', drop_columns=True, inplace=False)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X_imputed</span> <span class="o">=</span> <span class="n">imputer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">X_imputed</span><span class="p">)</span>
 <span class="go">shape: (4, 3)</span>
@@ -1238,21 +1258,21 @@ Ignored when inplace=True.</p></li>
 <span class="go">└────────────────────────────┴────────────────────────────┴────────────────────────────┘</span>
 </pre></div>
 </div>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">StringImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;most_frequent&#39;</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">StringImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'most_frequent'</span><span class="p">,</span> <span class="n">drop_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X_imputed</span> <span class="o">=</span> <span class="n">imputer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">X_imputed</span><span class="p">)</span>
 <span class="go">shape: (4, 6)</span>
-<span class="go">┌──────┬───────┬────────┬──────────────────┬─────────────────┬─────────────────┐</span>
-<span class="go">│ col1 ┆ col2  ┆ col3   ┆ col1__impute_mos ┆ col2__impute_mo ┆ col3__impute_mo │</span>
-<span class="go">│ ---  ┆ ---   ┆ ---    ┆ t_frequent       ┆ st_frequent     ┆ st_frequent     │</span>
-<span class="go">│ str  ┆ str   ┆ str    ┆ ---              ┆ ---             ┆ ---             │</span>
-<span class="go">│      ┆       ┆        ┆ str              ┆ str             ┆ str             │</span>
-<span class="go">╞══════╪═══════╪════════╪══════════════════╪═════════════════╪═════════════════╡</span>
-<span class="go">│ a    ┆ cat   ┆ Paris  ┆ a                ┆ cat             ┆ Paris           │</span>
-<span class="go">│ null ┆ dog   ┆ London ┆ a                ┆ dog             ┆ London          │</span>
-<span class="go">│ b    ┆ mouse ┆ Berlin ┆ b                ┆ mouse           ┆ Berlin          │</span>
-<span class="go">│ null ┆ null  ┆        ┆ a                ┆ cat             ┆                 │</span>
-<span class="go">└──────┴───────┴────────┴──────────────────┴─────────────────┴─────────────────┘</span>
+<span class="go">┌──────┬───────┬────────┬────────────────────────┬────────────────────────┬────────────────────────┐</span>
+<span class="go">│ col1 ┆ col2  ┆ col3   ┆ col1__impute_most_freq ┆ col2__impute_most_freq ┆ col3__impute_most_freq │</span>
+<span class="go">│ ---  ┆ ---   ┆ ---    ┆ uent                   ┆ uent                   ┆ uent                   │</span>
+<span class="go">│ str  ┆ str   ┆ str    ┆ ---                    ┆ ---                    ┆ ---                    │</span>
+<span class="go">│      ┆       ┆        ┆ str                    ┆ str                    ┆ str                    │</span>
+<span class="go">╞══════╪═══════╪════════╪════════════════════════╪════════════════════════╪════════════════════════╡</span>
+<span class="go">│ a    ┆ cat   ┆ Paris  ┆ a                      ┆ cat                    ┆ Paris                  │</span>
+<span class="go">│ null ┆ dog   ┆ London ┆ a                      ┆ dog                    ┆ London                 │</span>
+<span class="go">│ b    ┆ mouse ┆ Berlin ┆ b                      ┆ mouse                  ┆ Berlin                 │</span>
+<span class="go">│ null ┆ null  ┆        ┆ a                      ┆ cat                    ┆                        │</span>
+<span class="go">└──────┴───────┴────────┴────────────────────────┴────────────────────────┴────────────────────────┘</span>
 </pre></div>
 </div>
 </div>
@@ -1315,7 +1335,7 @@ Ignored when inplace=True.</p></li>
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -1396,8 +1416,8 @@ Ignored when inplace=True.</p></li>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1408,7 +1428,7 @@ Ignored when inplace=True.</p></li>
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -1423,8 +1443,7 @@ Ignored when inplace=True.</p></li>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

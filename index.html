@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -15,7 +14,7 @@
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
 <meta name="description" content="Gators Logo Gators is a lightning-fast data preprocessing and feature engineering library built on top of Polars, designed to streamline your entire ML workf..." />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>Key Features &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,23 +36,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="_static/documentation_options.js?v=9172181d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -63,6 +61,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -76,6 +79,7 @@
     <link rel="next" title="Installation" href="installation.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -171,7 +175,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -256,7 +260,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -275,8 +279,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -287,8 +290,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -299,7 +301,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -308,7 +310,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -324,7 +326,7 @@
       
         
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -395,8 +397,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -407,8 +408,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -473,9 +473,10 @@ scikit-learn and feature-engine across common preprocessing tasks (see Benchmark
 <li><p>🚀 <strong>Lightning Fast</strong>: Benchmarked faster than scikit-learn and feature-engine on common preprocessing tasks</p></li>
 <li><p>🔄 <strong>Unified API</strong>: Consistent sklearn-style <code class="docutils literal notranslate"><span class="pre">.fit()</span></code> and <code class="docutils literal notranslate"><span class="pre">.transform()</span></code> interface</p></li>
 <li><p>📦 <strong>Production Ready</strong>: Deploy the same Python code from notebook to production</p></li>
-<li><p>🎯 <strong>Comprehensive</strong>: 108 preprocessing transformers across 11 categories</p></li>
+<li><p>🎯 <strong>Comprehensive</strong>: 131 preprocessing transformers across 12 categories</p></li>
 <li><p>🔗 <strong>Pipeline Support</strong>: Chain transformers seamlessly with the Pipeline class</p></li>
-<li><p>📤 <strong>ONNX Export</strong>: Export fitted pipelines to ONNX for low-latency inference (most transformers supported; a handful of <code class="docutils literal notranslate"><span class="pre">feature_generation_str</span></code> transformers can’t convert due to ONNX’s limited string-tensor op support)</p></li>
+<li><p>💤 <strong>Lazy Execution</strong>: <code class="docutils literal notranslate"><span class="pre">transform</span></code> on a Polars <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code> returns a <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code>, so a fitted pipeline runs as one optimised Polars query, streaming included</p></li>
+<li><p>📤 <strong>ONNX Export</strong>: Export fitted pipelines to ONNX for low-latency inference (most transformers supported; string transformers that need tokenization or fuzzy matching, and steps that read other rows or remove rows, can’t convert)</p></li>
 <li><p>🎓 <strong>Easy to Learn</strong>: If you know sklearn, you already know Gators</p></li>
 </ul>
 </section>
@@ -574,15 +575,15 @@ equivalents (same algorithm, <code class="docutils literal notranslate"><span cl
 <span class="kn">from</span><span class="w"> </span><span class="nn">gators.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
 
 <span class="c1"># Load your data</span>
-<span class="n">X</span> <span class="o">=</span>  <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">&quot;data.csv&quot;</span><span class="p">)</span>
+<span class="n">X</span> <span class="o">=</span>  <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">"data.csv"</span><span class="p">)</span>
 
 <span class="c1"># Build a preprocessing pipeline</span>
 <span class="n">pipeline</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">(</span><span class="n">steps</span><span class="o">=</span><span class="p">[</span>
-    <span class="p">(</span><span class="s1">&#39;drop_nan&#39;</span><span class="p">,</span> <span class="n">DropHighNaNRatio</span><span class="p">(</span><span class="n">max_ratio</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)),</span>  <span class="c1"># drop columns with &gt;50% missing values</span>
-    <span class="p">(</span><span class="s1">&#39;impute&#39;</span><span class="p">,</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">&#39;median&#39;</span><span class="p">)),</span>  <span class="c1"># impute missing values with median</span>
-    <span class="p">(</span><span class="s1">&#39;variance&#39;</span><span class="p">,</span> <span class="n">VarianceFilter</span><span class="p">(</span><span class="n">min_var</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)),</span>     <span class="c1"># remove numerical columns with a variance &lt; 0.01</span>
-    <span class="p">(</span><span class="s1">&#39;encode&#39;</span><span class="p">,</span> <span class="n">OneHotEncoder</span><span class="p">()),</span>  <span class="c1"># one-hot encode categorical variables</span>
-    <span class="p">(</span><span class="s1">&#39;scale&#39;</span><span class="p">,</span> <span class="n">StandardScaler</span><span class="p">())</span>  <span class="c1"># standardize numerical features</span>
+    <span class="p">(</span><span class="s1">'drop_nan'</span><span class="p">,</span> <span class="n">DropHighNaNRatio</span><span class="p">(</span><span class="n">max_ratio</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)),</span>  <span class="c1"># drop columns with &gt;50% missing values</span>
+    <span class="p">(</span><span class="s1">'impute'</span><span class="p">,</span> <span class="n">NumericImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s1">'median'</span><span class="p">)),</span>  <span class="c1"># impute missing values with median</span>
+    <span class="p">(</span><span class="s1">'variance'</span><span class="p">,</span> <span class="n">VarianceFilter</span><span class="p">(</span><span class="n">min_std_dev</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)),</span>     <span class="c1"># remove numerical columns with a std dev &lt; 0.01</span>
+    <span class="p">(</span><span class="s1">'encode'</span><span class="p">,</span> <span class="n">OneHotEncoder</span><span class="p">()),</span>  <span class="c1"># one-hot encode categorical variables</span>
+    <span class="p">(</span><span class="s1">'scale'</span><span class="p">,</span> <span class="n">StandardScaler</span><span class="p">())</span>  <span class="c1"># standardize numerical features</span>
 <span class="p">])</span>
 
 <span class="c1"># Fit and transform</span>
@@ -594,20 +595,21 @@ equivalents (same algorithm, <code class="docutils literal notranslate"><span cl
 </section>
 <section id="what-can-gators-do">
 <h1>What Can Gators Do?<a class="headerlink" href="#what-can-gators-do" title="Link to this heading">#</a></h1>
-<p><strong>108 transformers across 11 categories:</strong></p>
+<p><strong>131 transformers across 12 categories:</strong></p>
 <ul class="simple">
-<li><p>🧹 <a class="reference internal" href="api/data_cleaning.html"><span class="doc">Data Cleaning</span></a> - Quality filters, deduplication, rounding, and type casting (16)</p></li>
-<li><p>✂️ <a class="reference internal" href="api/clippers.html"><span class="doc">Clippers</span></a> - Custom, Gaussian, IQR, MAD, and Quantile outlier clipping (5)</p></li>
-<li><p>🧩 <a class="reference internal" href="api/encoders.html"><span class="doc">Encoders</span></a> - OneHot, Target, WOE, CatBoost, Binary, Hash, and more (10)</p></li>
-<li><p>🎯 <a class="reference internal" href="api/feature_generation.html"><span class="doc">Numeric Features</span></a> - Polynomial, ratio, Fourier, aggregation, rule-based (21)</p></li>
+<li><p>🧹 <a class="reference internal" href="api/data_cleaning.html"><span class="doc">Data Cleaning</span></a> - Quality filters, deduplication, missing-row removal, sentinel values, rounding, and type casting (18)</p></li>
+<li><p>✂️ <a class="reference internal" href="api/clippers.html"><span class="doc">Clippers</span></a> - Custom, Gaussian, IQR, MAD, and Quantile outlier clipping, and outlier row removal (6)</p></li>
+<li><p>🧩 <a class="reference internal" href="api/encoders.html"><span class="doc">Encoders</span></a> - OneHot, Target, WOE, CatBoost, Binary, base-N, contrast, Hash, target labels, and more (16)</p></li>
+<li><p>🎯 <a class="reference internal" href="api/feature_generation.html"><span class="doc">Numeric Features</span></a> - Polynomial, ratio, Fourier, splines, custom functions, rolling, expanding and EWM windows, aggregation, rule-based (25)</p></li>
 <li><p>📝 <a class="reference internal" href="api/feature_generation_str.html"><span class="doc">String Features</span></a> - Length, patterns, n-grams, TF-IDF, regex extraction (19)</p></li>
 <li><p>📅 <a class="reference internal" href="api/feature_generation_dt.html"><span class="doc">DateTime Features</span></a> - Cyclical encoding, holidays, business hours, time windows (8)</p></li>
-<li><p>🔄 <a class="reference internal" href="api/imputers.html"><span class="doc">Imputation</span></a> - Numeric, string, boolean, KNN, iterative, and group-based strategies (6)</p></li>
+<li><p>🔄 <a class="reference internal" href="api/imputers.html"><span class="doc">Imputation</span></a> - Numeric (incl. end-of-tail and interpolation), string, boolean, KNN, iterative, and group-based strategies (6)</p></li>
 <li><p>📊 <a class="reference internal" href="api/discretizers.html"><span class="doc">Discretization</span></a> - Equal-width, quantile, tree-based binning, and more (7)</p></li>
-<li><p>⚖️ <a class="reference internal" href="api/scalers.html"><span class="doc">Scalers</span></a> - Standard, min-max, robust, Box-Cox, Yeo-Johnson, and more (9)</p></li>
-<li><p>✨ <a class="reference internal" href="api/feature_selection.html"><span class="doc">Feature Selection</span></a> - Correlation, stability, IV, mutual information, permutation (6)</p></li>
+<li><p>⚖️ <a class="reference internal" href="api/scalers.html"><span class="doc">Scalers</span></a> - Standard, min-max, max-abs, robust, quantile, Box-Cox, Yeo-Johnson, row normalisation, and more (12)</p></li>
+<li><p>📐 <a class="reference internal" href="api/decomposition.html"><span class="doc">Decomposition</span></a> - PCA and truncated SVD (2)</p></li>
+<li><p>✨ <a class="reference internal" href="api/feature_selection.html"><span class="doc">Feature Selection</span></a> - Correlation, stability, IV, mutual information, permutation, k-best, model-based, RFE (11)</p></li>
 <li><p>🔗 <a class="reference internal" href="api/pipeline.html"><span class="doc">Pipeline</span></a> - Chain transformers seamlessly (1)</p></li>
-<li><p>📤 <strong>ONNX Export</strong> - Export most fitted pipelines to ONNX for language-agnostic inference (a handful of <code class="docutils literal notranslate"><span class="pre">feature_generation_str</span></code> transformers aren’t convertible)</p></li>
+<li><p>📤 <strong>ONNX Export</strong> - Export most fitted pipelines to ONNX for language-agnostic inference (see the <a class="reference internal" href="api/onnx_converters.html"><span class="doc">ONNX Export API</span></a> for the exceptions)</p></li>
 </ul>
 <section id="credits">
 <h2>Credits<a class="headerlink" href="#credits" title="Link to this heading">#</a></h2>
@@ -662,7 +664,7 @@ equivalents (same algorithm, <code class="docutils literal notranslate"><span cl
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -716,8 +718,8 @@ equivalents (same algorithm, <code class="docutils literal notranslate"><span cl
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -728,7 +730,7 @@ equivalents (same algorithm, <code class="docutils literal notranslate"><span cl
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -743,8 +745,7 @@ equivalents (same algorithm, <code class="docutils literal notranslate"><span cl
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -26,23 +25,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="_static/documentation_options.js?v=9172181d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -52,6 +50,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -64,6 +67,7 @@
     <link rel="search" title="Search" href="search.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -159,7 +163,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -244,7 +248,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -263,8 +267,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -275,8 +278,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -287,7 +289,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -308,7 +310,7 @@
       
         
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -379,8 +381,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -391,8 +392,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -509,12 +509,16 @@
 <h2 id="B">B</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="gators.encoders.html#gators.encoders.BinaryEncoder">BinaryEncoder (class in gators.encoders)</a>
+      <li><a href="gators.encoders.html#gators.encoders.BackwardDifferenceEncoder">BackwardDifferenceEncoder (class in gators.encoders)</a>
 </li>
-      <li><a href="gators.imputers.html#gators.imputers.BooleanImputer">BooleanImputer (class in gators.imputers)</a>
+      <li><a href="gators.encoders.html#gators.encoders.BaseNEncoder">BaseNEncoder (class in gators.encoders)</a>
+</li>
+      <li><a href="gators.encoders.html#gators.encoders.BinaryEncoder">BinaryEncoder (class in gators.encoders)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.imputers.html#gators.imputers.BooleanImputer">BooleanImputer (class in gators.imputers)</a>
+</li>
       <li><a href="gators.scalers.html#gators.scalers.BoxCox">BoxCox (class in gators.scalers)</a>
 </li>
       <li><a href="gators.feature_generation_dt.html#gators.feature_generation_dt.BusinessTimeFeatures">BusinessTimeFeatures (class in gators.feature_generation_dt)</a>
@@ -550,13 +554,29 @@
 </li>
         <li><a href="gators.feature_selection.html#gators.feature_selection.PSIFilter.columns_to_drop_">(gators.feature_selection.PSIFilter attribute)</a>
 </li>
-      </ul></li>
-      <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.CombineFeatures">CombineFeatures (class in gators.feature_generation_str)</a>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.RFE.columns_to_drop_">(gators.feature_selection.RFE attribute)</a>
 </li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.RFECV.columns_to_drop_">(gators.feature_selection.RFECV attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectFromModel.columns_to_drop_">(gators.feature_selection.SelectFromModel attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectKBest.columns_to_drop_">(gators.feature_selection.SelectKBest attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectPercentile.columns_to_drop_">(gators.feature_selection.SelectPercentile attribute)</a>
+</li>
+      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.CombineFeatures">CombineFeatures (class in gators.feature_generation_str)</a>
+</li>
       <li><a href="gators.feature_generation.html#gators.feature_generation.ComparisonFeatures">ComparisonFeatures (class in gators.feature_generation)</a>
 </li>
+      <li><a href="gators.decomposition.html#gators.decomposition.PCA.components_">components_ (gators.decomposition.PCA attribute)</a>
+
+      <ul>
+        <li><a href="gators.decomposition.html#gators.decomposition.TruncatedSVD.components_">(gators.decomposition.TruncatedSVD attribute)</a>
+</li>
+      </ul></li>
       <li><a href="gators.feature_generation.html#gators.feature_generation.PlanRotationFeatures.compute_column_names">compute_column_names() (gators.feature_generation.PlanRotationFeatures method)</a>
 </li>
       <li><a href="gators.feature_selection.html#gators.feature_selection.compute_iv">compute_iv() (in module gators.feature_selection)</a>
@@ -578,6 +598,8 @@
       <li><a href="gators.clippers.html#gators.clippers.CustomClipper">CustomClipper (class in gators.clippers)</a>
 </li>
       <li><a href="gators.discretizers.html#gators.discretizers.CustomDiscretizer">CustomDiscretizer (class in gators.discretizers)</a>
+</li>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.RFECV.cv_results_">cv_results_ (gators.feature_selection.RFECV attribute)</a>
 </li>
       <li><a href="gators.feature_generation_dt.html#gators.feature_generation_dt.CyclicFeatures">CyclicFeatures (class in gators.feature_generation_dt)</a>
 </li>
@@ -605,6 +627,8 @@
 </li>
       <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropLowCardinality">DropLowCardinality (class in gators.data_cleaning)</a>
 </li>
+      <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropMissingRows">DropMissingRows (class in gators.data_cleaning)</a>
+</li>
       <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropNearConstantColumns">DropNearConstantColumns (class in gators.data_cleaning)</a>
 </li>
       <li><a href="gators.feature_generation_dt.html#gators.feature_generation_dt.DurationToDatetime">DurationToDatetime (class in gators.feature_generation_dt)</a>
@@ -619,12 +643,36 @@
 </li>
       <li><a href="gators.feature_generation.html#gators.feature_generation.EntropyFeatures">EntropyFeatures (class in gators.feature_generation)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gators.discretizers.html#gators.discretizers.EqualLengthDiscretizer">EqualLengthDiscretizer (class in gators.discretizers)</a>
 </li>
       <li><a href="gators.discretizers.html#gators.discretizers.EqualSizeDiscretizer">EqualSizeDiscretizer (class in gators.discretizers)</a>
 </li>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.RFE.estimator_">estimator_ (gators.feature_selection.RFE attribute)</a>
+
+      <ul>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.RFECV.estimator_">(gators.feature_selection.RFECV attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectFromModel.estimator_">(gators.feature_selection.SelectFromModel attribute)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.feature_generation.html#gators.feature_generation.EWMFeatures">EWMFeatures (class in gators.feature_generation)</a>
+</li>
+      <li><a href="gators.feature_generation.html#gators.feature_generation.ExpandingWindowFeatures">ExpandingWindowFeatures (class in gators.feature_generation)</a>
+</li>
+      <li><a href="gators.decomposition.html#gators.decomposition.PCA.explained_variance_">explained_variance_ (gators.decomposition.PCA attribute)</a>
+
+      <ul>
+        <li><a href="gators.decomposition.html#gators.decomposition.TruncatedSVD.explained_variance_">(gators.decomposition.TruncatedSVD attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="gators.decomposition.html#gators.decomposition.PCA.explained_variance_ratio_">explained_variance_ratio_ (gators.decomposition.PCA attribute)</a>
+
+      <ul>
+        <li><a href="gators.decomposition.html#gators.decomposition.TruncatedSVD.explained_variance_ratio_">(gators.decomposition.TruncatedSVD attribute)</a>
+</li>
+      </ul></li>
       <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.ExtractSubstring">ExtractSubstring (class in gators.feature_generation_str)</a>
 </li>
   </ul></td>
@@ -646,6 +694,8 @@
 </li>
         <li><a href="gators.clippers.html#gators.clippers.MADClipper.fit">(gators.clippers.MADClipper method)</a>
 </li>
+        <li><a href="gators.clippers.html#gators.clippers.OutlierTrimmer.fit">(gators.clippers.OutlierTrimmer method)</a>
+</li>
         <li><a href="gators.clippers.html#gators.clippers.QuantileClipper.fit">(gators.clippers.QuantileClipper method)</a>
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.CastColumns.fit">(gators.data_cleaning.CastColumns method)</a>
@@ -664,6 +714,8 @@
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropLowCardinality.fit">(gators.data_cleaning.DropLowCardinality method)</a>
 </li>
+        <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropMissingRows.fit">(gators.data_cleaning.DropMissingRows method)</a>
+</li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropNearConstantColumns.fit">(gators.data_cleaning.DropNearConstantColumns method)</a>
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.HighCardinalityFilter.fit">(gators.data_cleaning.HighCardinalityFilter method)</a>
@@ -677,6 +729,8 @@
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.RoundSignificantDigits.fit">(gators.data_cleaning.RoundSignificantDigits method)</a>
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.SelectColumns.fit">(gators.data_cleaning.SelectColumns method)</a>
+</li>
+        <li><a href="gators.data_cleaning.html#gators.data_cleaning.SentinelToNull.fit">(gators.data_cleaning.SentinelToNull method)</a>
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.VarianceFilter.fit">(gators.data_cleaning.VarianceFilter method)</a>
 </li>
@@ -702,6 +756,8 @@
 </li>
         <li><a href="gators.encoders.html#gators.encoders.HashEncoder.fit">(gators.encoders.HashEncoder method)</a>
 </li>
+        <li><a href="gators.encoders.html#gators.encoders.LabelEncoder.fit">(gators.encoders.LabelEncoder method)</a>
+</li>
         <li><a href="gators.encoders.html#gators.encoders.LeaveOneOutEncoder.fit">(gators.encoders.LeaveOneOutEncoder method)</a>
 </li>
         <li><a href="gators.encoders.html#gators.encoders.OneHotEncoder.fit">(gators.encoders.OneHotEncoder method)</a>
@@ -726,7 +782,13 @@
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.EntropyFeatures.fit">(gators.feature_generation.EntropyFeatures method)</a>
 </li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.EWMFeatures.fit">(gators.feature_generation.EWMFeatures method)</a>
+</li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.ExpandingWindowFeatures.fit">(gators.feature_generation.ExpandingWindowFeatures method)</a>
+</li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.FourierFeatures.fit">(gators.feature_generation.FourierFeatures method)</a>
+</li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.FunctionTransformer.fit">(gators.feature_generation.FunctionTransformer method)</a>
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.GeneralizedRatioFeatures.fit">(gators.feature_generation.GeneralizedRatioFeatures method)</a>
 </li>
@@ -753,6 +815,8 @@
         <li><a href="gators.feature_generation.html#gators.feature_generation.RuleFeatures.fit">(gators.feature_generation.RuleFeatures method)</a>
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.ScalarMathFeatures.fit">(gators.feature_generation.ScalarMathFeatures method)</a>
+</li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.SplineFeatures.fit">(gators.feature_generation.SplineFeatures method)</a>
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.WeightedSumFeatures.fit">(gators.feature_generation.WeightedSumFeatures method)</a>
 </li>
@@ -822,6 +886,8 @@
 </li>
         <li><a href="gators.feature_selection.html#gators.feature_selection.PSIFilter.fit">(gators.feature_selection.PSIFilter method)</a>
 </li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectFromModel.fit">(gators.feature_selection.SelectFromModel method)</a>
+</li>
         <li><a href="gators.imputers.html#gators.imputers.BooleanImputer.fit">(gators.imputers.BooleanImputer method)</a>
 </li>
         <li><a href="gators.imputers.html#gators.imputers.GroupByImputer.fit">(gators.imputers.GroupByImputer method)</a>
@@ -844,9 +910,15 @@
 </li>
         <li><a href="gators.scalers.html#gators.scalers.Log1pScaler.fit">(gators.scalers.Log1pScaler method)</a>
 </li>
+        <li><a href="gators.scalers.html#gators.scalers.MaxAbsScaler.fit">(gators.scalers.MaxAbsScaler method)</a>
+</li>
         <li><a href="gators.scalers.html#gators.scalers.MinmaxScaler.fit">(gators.scalers.MinmaxScaler method)</a>
 </li>
+        <li><a href="gators.scalers.html#gators.scalers.Normalizer.fit">(gators.scalers.Normalizer method)</a>
+</li>
         <li><a href="gators.scalers.html#gators.scalers.PowerScaler.fit">(gators.scalers.PowerScaler method)</a>
+</li>
+        <li><a href="gators.scalers.html#gators.scalers.QuantileTransformer.fit">(gators.scalers.QuantileTransformer method)</a>
 </li>
         <li><a href="gators.scalers.html#gators.scalers.RobustScaler.fit">(gators.scalers.RobustScaler method)</a>
 </li>
@@ -857,11 +929,19 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="gators.pipeline.html#gators.pipeline.Pipeline.fit_transform">fit_transform() (gators.pipeline.Pipeline method)</a>
+      <li><a href="gators.encoders.html#gators.encoders.LabelEncoder.fit_transform">fit_transform() (gators.encoders.LabelEncoder method)</a>
+
+      <ul>
+        <li><a href="gators.encoders.html#gators.encoders.TargetEncoder.fit_transform">(gators.encoders.TargetEncoder method)</a>
 </li>
+        <li><a href="gators.pipeline.html#gators.pipeline.Pipeline.fit_transform">(gators.pipeline.Pipeline method)</a>
+</li>
+      </ul></li>
       <li><a href="gators.feature_generation.html#gators.feature_generation.FourierFeatures">FourierFeatures (class in gators.feature_generation)</a>
 </li>
       <li><a href="gators.feature_selection.html#gators.feature_selection.FeatureStabilitySelector.fsi_scores_">fsi_scores_ (gators.feature_selection.FeatureStabilitySelector attribute)</a>
+</li>
+      <li><a href="gators.feature_generation.html#gators.feature_generation.FunctionTransformer">FunctionTransformer (class in gators.feature_generation)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -881,6 +961,13 @@
 
       <ul>
         <li><a href="gators.data_cleaning.html#module-gators.data_cleaning">module</a>
+</li>
+      </ul></li>
+      <li>
+    gators.decomposition
+
+      <ul>
+        <li><a href="gators.decomposition.html#module-gators.decomposition">module</a>
 </li>
       </ul></li>
       <li>
@@ -967,10 +1054,12 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gators.encoders.html#gators.encoders.HashEncoder">HashEncoder (class in gators.encoders)</a>
 </li>
-      <li><a href="gators.feature_generation.html#gators.feature_generation.HHIFeatures">HHIFeatures (class in gators.feature_generation)</a>
+      <li><a href="gators.encoders.html#gators.encoders.HelmertEncoder">HelmertEncoder (class in gators.encoders)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.feature_generation.html#gators.feature_generation.HHIFeatures">HHIFeatures (class in gators.feature_generation)</a>
+</li>
       <li><a href="gators.data_cleaning.html#gators.data_cleaning.HighCardinalityFilter">HighCardinalityFilter (class in gators.data_cleaning)</a>
 </li>
       <li><a href="gators.feature_generation_dt.html#gators.feature_generation_dt.HolidayFeatures">HolidayFeatures (class in gators.feature_generation_dt)</a>
@@ -989,18 +1078,34 @@
 </li>
       <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.InteractionFeatures">InteractionFeatures (class in gators.feature_generation_str)</a>
 </li>
-      <li><a href="gators.scalers.html#gators.scalers.ArcSinhScaler.inverse_transform">inverse_transform() (gators.scalers.ArcSinhScaler method)</a>
+      <li><a href="gators.encoders.html#gators.encoders.BinaryEncoder.inverse_transform">inverse_transform() (gators.encoders.BinaryEncoder method)</a>
 
       <ul>
+        <li><a href="gators.encoders.html#gators.encoders.CatBoostEncoder.inverse_transform">(gators.encoders.CatBoostEncoder method)</a>
+</li>
+        <li><a href="gators.encoders.html#gators.encoders.LabelEncoder.inverse_transform">(gators.encoders.LabelEncoder method)</a>
+</li>
+        <li><a href="gators.encoders.html#gators.encoders.LeaveOneOutEncoder.inverse_transform">(gators.encoders.LeaveOneOutEncoder method)</a>
+</li>
+        <li><a href="gators.encoders.html#gators.encoders.OneHotEncoder.inverse_transform">(gators.encoders.OneHotEncoder method)</a>
+</li>
+        <li><a href="gators.pipeline.html#gators.pipeline.Pipeline.inverse_transform">(gators.pipeline.Pipeline method)</a>
+</li>
+        <li><a href="gators.scalers.html#gators.scalers.ArcSinhScaler.inverse_transform">(gators.scalers.ArcSinhScaler method)</a>
+</li>
         <li><a href="gators.scalers.html#gators.scalers.ArcSinSquareRootScaler.inverse_transform">(gators.scalers.ArcSinSquareRootScaler method)</a>
 </li>
         <li><a href="gators.scalers.html#gators.scalers.BoxCox.inverse_transform">(gators.scalers.BoxCox method)</a>
 </li>
         <li><a href="gators.scalers.html#gators.scalers.Log1pScaler.inverse_transform">(gators.scalers.Log1pScaler method)</a>
 </li>
+        <li><a href="gators.scalers.html#gators.scalers.MaxAbsScaler.inverse_transform">(gators.scalers.MaxAbsScaler method)</a>
+</li>
         <li><a href="gators.scalers.html#gators.scalers.MinmaxScaler.inverse_transform">(gators.scalers.MinmaxScaler method)</a>
 </li>
         <li><a href="gators.scalers.html#gators.scalers.PowerScaler.inverse_transform">(gators.scalers.PowerScaler method)</a>
+</li>
+        <li><a href="gators.scalers.html#gators.scalers.QuantileTransformer.inverse_transform">(gators.scalers.QuantileTransformer method)</a>
 </li>
         <li><a href="gators.scalers.html#gators.scalers.RobustScaler.inverse_transform">(gators.scalers.RobustScaler method)</a>
 </li>
@@ -1031,18 +1136,22 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gators.imputers.html#gators.imputers.KNNImputer">KNNImputer (class in gators.imputers)</a>
 </li>
+      <li><a href="gators.feature_generation.html#gators.feature_generation.SplineFeatures.knots_">knots_ (gators.feature_generation.SplineFeatures attribute)</a>
+</li>
   </ul></td>
 </tr></table>
 
 <h2 id="L">L</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="gators.encoders.html#gators.encoders.LeaveOneOutEncoder">LeaveOneOutEncoder (class in gators.encoders)</a>
+      <li><a href="gators.encoders.html#gators.encoders.LabelEncoder">LabelEncoder (class in gators.encoders)</a>
 </li>
-      <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.Length">Length (class in gators.feature_generation_str)</a>
+      <li><a href="gators.encoders.html#gators.encoders.LeaveOneOutEncoder">LeaveOneOutEncoder (class in gators.encoders)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.Length">Length (class in gators.feature_generation_str)</a>
+</li>
       <li><a href="gators.scalers.html#gators.scalers.Log1pScaler">Log1pScaler (class in gators.scalers)</a>
 </li>
       <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.Lower">Lower (class in gators.feature_generation_str)</a>
@@ -1057,6 +1166,10 @@
 </li>
       <li><a href="gators.feature_generation.html#gators.feature_generation.MathFeatures">MathFeatures (class in gators.feature_generation)</a>
 </li>
+      <li><a href="gators.scalers.html#gators.scalers.MaxAbsScaler">MaxAbsScaler (class in gators.scalers)</a>
+</li>
+      <li><a href="gators.decomposition.html#gators.decomposition.PCA.mean_">mean_ (gators.decomposition.PCA attribute)</a>
+</li>
       <li><a href="gators.feature_selection.html#gators.feature_selection.MutualInformationSelector.mi_values_">mi_values_ (gators.feature_selection.MutualInformationSelector attribute)</a>
 </li>
       <li><a href="gators.scalers.html#gators.scalers.MinmaxScaler">MinmaxScaler (class in gators.scalers)</a>
@@ -1068,6 +1181,8 @@
         <li><a href="gators.clippers.html#module-gators.clippers">gators.clippers</a>
 </li>
         <li><a href="gators.data_cleaning.html#module-gators.data_cleaning">gators.data_cleaning</a>
+</li>
+        <li><a href="gators.decomposition.html#module-gators.decomposition">gators.decomposition</a>
 </li>
         <li><a href="gators.discretizers.html#module-gators.discretizers">gators.discretizers</a>
 </li>
@@ -1096,11 +1211,33 @@
 <h2 id="N">N</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="gators.feature_generation.html#gators.feature_generation.RollingStatisticsFeatures.new_column_names_">new_column_names_ (gators.feature_generation.RollingStatisticsFeatures attribute)</a>
+      <li><a href="gators.decomposition.html#gators.decomposition.PCA.n_components_">n_components_ (gators.decomposition.PCA attribute)</a>
+
+      <ul>
+        <li><a href="gators.decomposition.html#gators.decomposition.TruncatedSVD.n_components_">(gators.decomposition.TruncatedSVD attribute)</a>
 </li>
+      </ul></li>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.RFE.n_features_">n_features_ (gators.feature_selection.RFE attribute)</a>
+
+      <ul>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.RFECV.n_features_">(gators.feature_selection.RFECV attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="gators.feature_generation.html#gators.feature_generation.EWMFeatures.new_column_names_">new_column_names_ (gators.feature_generation.EWMFeatures attribute)</a>
+
+      <ul>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.ExpandingWindowFeatures.new_column_names_">(gators.feature_generation.ExpandingWindowFeatures attribute)</a>
+</li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.RollingStatisticsFeatures.new_column_names_">(gators.feature_generation.RollingStatisticsFeatures attribute)</a>
+</li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.SplineFeatures.new_column_names_">(gators.feature_generation.SplineFeatures attribute)</a>
+</li>
+      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.NGram">NGram (class in gators.feature_generation_str)</a>
+</li>
+      <li><a href="gators.scalers.html#gators.scalers.Normalizer">Normalizer (class in gators.scalers)</a>
 </li>
       <li><a href="gators.imputers.html#gators.imputers.NumericImputer">NumericImputer (class in gators.imputers)</a>
 </li>
@@ -1114,13 +1251,15 @@
 </li>
       <li><a href="gators.encoders.html#gators.encoders.OneHotEncoder">OneHotEncoder (class in gators.encoders)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/onnx_converters.html#gators.onnx_converters.OnnxNotSupportedError">OnnxNotSupportedError (class in gators.onnx_converters)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gators.encoders.html#gators.encoders.OrdinalEncoder">OrdinalEncoder (class in gators.encoders)</a>
 </li>
       <li><a href="gators.feature_generation_dt.html#gators.feature_generation_dt.OrdinalFeatures">OrdinalFeatures (class in gators.feature_generation_dt)</a>
+</li>
+      <li><a href="gators.clippers.html#gators.clippers.OutlierTrimmer">OutlierTrimmer (class in gators.clippers)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -1130,6 +1269,8 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.PatternDetector">PatternDetector (class in gators.feature_generation_str)</a>
 </li>
+      <li><a href="gators.decomposition.html#gators.decomposition.PCA">PCA (class in gators.decomposition)</a>
+</li>
       <li><a href="gators.feature_selection.html#gators.feature_selection.PermutationImportanceSelector">PermutationImportanceSelector (class in gators.feature_selection)</a>
 </li>
       <li><a href="gators.pipeline.html#gators.pipeline.Pipeline">Pipeline (class in gators.pipeline)</a>
@@ -1138,9 +1279,11 @@
 </li>
       <li><a href="api/onnx_converters.html#gators.onnx_converters.pipeline_to_scoring_onnx">pipeline_to_scoring_onnx() (in module gators.onnx_converters)</a>
 </li>
+      <li><a href="gators.feature_generation.html#gators.feature_generation.PlanRotationFeatures">PlanRotationFeatures (class in gators.feature_generation)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="gators.feature_generation.html#gators.feature_generation.PlanRotationFeatures">PlanRotationFeatures (class in gators.feature_generation)</a>
+      <li><a href="gators.encoders.html#gators.encoders.PolynomialEncoder">PolynomialEncoder (class in gators.encoders)</a>
 </li>
       <li><a href="gators.feature_generation.html#gators.feature_generation.PolynomialFeatures">PolynomialFeatures (class in gators.feature_generation)</a>
 </li>
@@ -1150,6 +1293,12 @@
 </li>
       <li><a href="gators.feature_selection.html#gators.feature_selection.PSIFilter">PSIFilter (class in gators.feature_selection)</a>
 </li>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.SelectKBest.pvalues_">pvalues_ (gators.feature_selection.SelectKBest attribute)</a>
+
+      <ul>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectPercentile.pvalues_">(gators.feature_selection.SelectPercentile attribute)</a>
+</li>
+      </ul></li>
   </ul></td>
 </tr></table>
 
@@ -1162,12 +1311,20 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gators.discretizers.html#gators.discretizers.QuantileDiscretizer">QuantileDiscretizer (class in gators.discretizers)</a>
 </li>
+      <li><a href="gators.scalers.html#gators.scalers.QuantileTransformer">QuantileTransformer (class in gators.scalers)</a>
+</li>
   </ul></td>
 </tr></table>
 
 <h2 id="R">R</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.RFE.ranking_">ranking_ (gators.feature_selection.RFE attribute)</a>
+
+      <ul>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.RFECV.ranking_">(gators.feature_selection.RFECV attribute)</a>
+</li>
+      </ul></li>
       <li><a href="gators.encoders.html#gators.encoders.RareCategoryEncoder">RareCategoryEncoder (class in gators.encoders)</a>
 </li>
       <li><a href="gators.feature_generation.html#gators.feature_generation.RatioFeatures">RatioFeatures (class in gators.feature_generation)</a>
@@ -1178,10 +1335,14 @@
 </li>
       <li><a href="gators.data_cleaning.html#gators.data_cleaning.Replace">Replace (class in gators.data_cleaning)</a>
 </li>
-      <li><a href="gators.scalers.html#gators.scalers.RobustScaler">RobustScaler (class in gators.scalers)</a>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.RFE">RFE (class in gators.feature_selection)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.RFECV">RFECV (class in gators.feature_selection)</a>
+</li>
+      <li><a href="gators.scalers.html#gators.scalers.RobustScaler">RobustScaler (class in gators.scalers)</a>
+</li>
       <li><a href="gators.feature_generation.html#gators.feature_generation.RollingStatisticsFeatures">RollingStatisticsFeatures (class in gators.feature_generation)</a>
 </li>
       <li><a href="gators.data_cleaning.html#gators.data_cleaning.RoundDigits">RoundDigits (class in gators.data_cleaning)</a>
@@ -1202,6 +1363,14 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gators.feature_generation.html#gators.feature_generation.ScalarMathFeatures">ScalarMathFeatures (class in gators.feature_generation)</a>
 </li>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.SelectFromModel.scores_">scores_ (gators.feature_selection.SelectFromModel attribute)</a>
+
+      <ul>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectKBest.scores_">(gators.feature_selection.SelectKBest attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectPercentile.scores_">(gators.feature_selection.SelectPercentile attribute)</a>
+</li>
+      </ul></li>
       <li><a href="gators.feature_selection.html#gators.feature_selection.select_k_best_stable_features">select_k_best_stable_features() (in module gators.feature_selection)</a>
 </li>
       <li><a href="gators.data_cleaning.html#gators.data_cleaning.SelectColumns">SelectColumns (class in gators.data_cleaning)</a>
@@ -1219,10 +1388,36 @@
 </li>
         <li><a href="gators.feature_selection.html#gators.feature_selection.PSIFilter.selected_features_">(gators.feature_selection.PSIFilter attribute)</a>
 </li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.RFE.selected_features_">(gators.feature_selection.RFE attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.RFECV.selected_features_">(gators.feature_selection.RFECV attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectFromModel.selected_features_">(gators.feature_selection.SelectFromModel attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectKBest.selected_features_">(gators.feature_selection.SelectKBest attribute)</a>
+</li>
+        <li><a href="gators.feature_selection.html#gators.feature_selection.SelectPercentile.selected_features_">(gators.feature_selection.SelectPercentile attribute)</a>
+</li>
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.SelectFromModel">SelectFromModel (class in gators.feature_selection)</a>
+</li>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.SelectKBest">SelectKBest (class in gators.feature_selection)</a>
+</li>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.SelectPercentile">SelectPercentile (class in gators.feature_selection)</a>
+</li>
+      <li><a href="gators.data_cleaning.html#gators.data_cleaning.SentinelToNull">SentinelToNull (class in gators.data_cleaning)</a>
+</li>
       <li><a href="gators.pipeline.html#gators.pipeline.Pipeline.set_params">set_params() (gators.pipeline.Pipeline method)</a>
+</li>
+      <li><a href="gators.decomposition.html#gators.decomposition.PCA.singular_values_">singular_values_ (gators.decomposition.PCA attribute)</a>
+
+      <ul>
+        <li><a href="gators.decomposition.html#gators.decomposition.TruncatedSVD.singular_values_">(gators.decomposition.TruncatedSVD attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="gators.feature_generation.html#gators.feature_generation.SplineFeatures">SplineFeatures (class in gators.feature_generation)</a>
 </li>
       <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.Split">Split (class in gators.feature_generation_str)</a>
 </li>
@@ -1238,6 +1433,8 @@
 </li>
       <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.StringSimilarity">StringSimilarity (class in gators.feature_generation_str)</a>
 </li>
+      <li><a href="gators.encoders.html#gators.encoders.SumEncoder">SumEncoder (class in gators.encoders)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -1248,15 +1445,21 @@
 </li>
       <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.TfidfFeatures">TfidfFeatures (class in gators.feature_generation_str)</a>
 </li>
+      <li><a href="gators.feature_selection.html#gators.feature_selection.SelectFromModel.threshold_">threshold_ (gators.feature_selection.SelectFromModel attribute)</a>
+</li>
       <li><a href="gators.feature_generation_dt.html#gators.feature_generation_dt.TimeBinFeatures">TimeBinFeatures (class in gators.feature_generation_dt)</a>
 </li>
       <li><a href="gators.feature_generation_dt.html#gators.feature_generation_dt.TimeWindowFeatures">TimeWindowFeatures (class in gators.feature_generation_dt)</a>
 </li>
       <li><a href="api/onnx_converters.html#gators.onnx_converters.to_onnx_graph">to_onnx_graph() (in module gators.onnx_converters)</a>
 </li>
+      <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.NGram.top_ngrams_">top_ngrams_ (gators.feature_generation_str.NGram attribute)</a>
+</li>
       <li><a href="gators.clippers.html#gators.clippers.CustomClipper.transform">transform() (gators.clippers.CustomClipper method)</a>
 
       <ul>
+        <li><a href="gators.clippers.html#gators.clippers.OutlierTrimmer.transform">(gators.clippers.OutlierTrimmer method)</a>
+</li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.CastColumns.transform">(gators.data_cleaning.CastColumns method)</a>
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.CorrelationFilter.transform">(gators.data_cleaning.CorrelationFilter method)</a>
@@ -1273,6 +1476,8 @@
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropLowCardinality.transform">(gators.data_cleaning.DropLowCardinality method)</a>
 </li>
+        <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropMissingRows.transform">(gators.data_cleaning.DropMissingRows method)</a>
+</li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.DropNearConstantColumns.transform">(gators.data_cleaning.DropNearConstantColumns method)</a>
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.HighCardinalityFilter.transform">(gators.data_cleaning.HighCardinalityFilter method)</a>
@@ -1287,19 +1492,23 @@
 </li>
         <li><a href="gators.data_cleaning.html#gators.data_cleaning.SelectColumns.transform">(gators.data_cleaning.SelectColumns method)</a>
 </li>
-        <li><a href="gators.data_cleaning.html#gators.data_cleaning.VarianceFilter.transform">(gators.data_cleaning.VarianceFilter method)</a>
+        <li><a href="gators.data_cleaning.html#gators.data_cleaning.SentinelToNull.transform">(gators.data_cleaning.SentinelToNull method)</a>
 </li>
-        <li><a href="gators.encoders.html#gators.encoders.BinaryEncoder.transform">(gators.encoders.BinaryEncoder method)</a>
+        <li><a href="gators.data_cleaning.html#gators.data_cleaning.VarianceFilter.transform">(gators.data_cleaning.VarianceFilter method)</a>
 </li>
         <li><a href="gators.encoders.html#gators.encoders.CatBoostEncoder.transform">(gators.encoders.CatBoostEncoder method)</a>
 </li>
         <li><a href="gators.encoders.html#gators.encoders.HashEncoder.transform">(gators.encoders.HashEncoder method)</a>
+</li>
+        <li><a href="gators.encoders.html#gators.encoders.LabelEncoder.transform">(gators.encoders.LabelEncoder method)</a>
 </li>
         <li><a href="gators.encoders.html#gators.encoders.LeaveOneOutEncoder.transform">(gators.encoders.LeaveOneOutEncoder method)</a>
 </li>
         <li><a href="gators.encoders.html#gators.encoders.OneHotEncoder.transform">(gators.encoders.OneHotEncoder method)</a>
 </li>
         <li><a href="gators.encoders.html#gators.encoders.RareCategoryEncoder.transform">(gators.encoders.RareCategoryEncoder method)</a>
+</li>
+        <li><a href="gators.encoders.html#gators.encoders.TargetEncoder.transform">(gators.encoders.TargetEncoder method)</a>
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.AsymmetryIndexFeatures.transform">(gators.feature_generation.AsymmetryIndexFeatures method)</a>
 </li>
@@ -1313,7 +1522,13 @@
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.EntropyFeatures.transform">(gators.feature_generation.EntropyFeatures method)</a>
 </li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.EWMFeatures.transform">(gators.feature_generation.EWMFeatures method)</a>
+</li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.ExpandingWindowFeatures.transform">(gators.feature_generation.ExpandingWindowFeatures method)</a>
+</li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.FourierFeatures.transform">(gators.feature_generation.FourierFeatures method)</a>
+</li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.FunctionTransformer.transform">(gators.feature_generation.FunctionTransformer method)</a>
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.GeneralizedRatioFeatures.transform">(gators.feature_generation.GeneralizedRatioFeatures method)</a>
 </li>
@@ -1340,6 +1555,8 @@
         <li><a href="gators.feature_generation.html#gators.feature_generation.RuleFeatures.transform">(gators.feature_generation.RuleFeatures method)</a>
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.ScalarMathFeatures.transform">(gators.feature_generation.ScalarMathFeatures method)</a>
+</li>
+        <li><a href="gators.feature_generation.html#gators.feature_generation.SplineFeatures.transform">(gators.feature_generation.SplineFeatures method)</a>
 </li>
         <li><a href="gators.feature_generation.html#gators.feature_generation.WeightedSumFeatures.transform">(gators.feature_generation.WeightedSumFeatures method)</a>
 </li>
@@ -1397,8 +1614,6 @@
 </li>
         <li><a href="gators.feature_generation_str.html#gators.feature_generation_str.WordStatistics.transform">(gators.feature_generation_str.WordStatistics method)</a>
 </li>
-        <li><a href="gators.feature_selection.html#gators.feature_selection.PSIFilter.transform">(gators.feature_selection.PSIFilter method)</a>
-</li>
         <li><a href="gators.imputers.html#gators.imputers.BooleanImputer.transform">(gators.imputers.BooleanImputer method)</a>
 </li>
         <li><a href="gators.imputers.html#gators.imputers.GroupByImputer.transform">(gators.imputers.GroupByImputer method)</a>
@@ -1421,9 +1636,15 @@
 </li>
         <li><a href="gators.scalers.html#gators.scalers.Log1pScaler.transform">(gators.scalers.Log1pScaler method)</a>
 </li>
+        <li><a href="gators.scalers.html#gators.scalers.MaxAbsScaler.transform">(gators.scalers.MaxAbsScaler method)</a>
+</li>
         <li><a href="gators.scalers.html#gators.scalers.MinmaxScaler.transform">(gators.scalers.MinmaxScaler method)</a>
 </li>
+        <li><a href="gators.scalers.html#gators.scalers.Normalizer.transform">(gators.scalers.Normalizer method)</a>
+</li>
         <li><a href="gators.scalers.html#gators.scalers.PowerScaler.transform">(gators.scalers.PowerScaler method)</a>
+</li>
+        <li><a href="gators.scalers.html#gators.scalers.QuantileTransformer.transform">(gators.scalers.QuantileTransformer method)</a>
 </li>
         <li><a href="gators.scalers.html#gators.scalers.RobustScaler.transform">(gators.scalers.RobustScaler method)</a>
 </li>
@@ -1434,9 +1655,13 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="gators.pipeline.html#gators.pipeline.Pipeline.transform_x_y">transform_x_y() (gators.pipeline.Pipeline method)</a>
+</li>
       <li><a href="gators.discretizers.html#gators.discretizers.TreeBasedDiscretizer">TreeBasedDiscretizer (class in gators.discretizers)</a>
 </li>
       <li><a href="gators.pipeline.html#gators.pipeline.Pipeline.trim_to">trim_to() (gators.pipeline.Pipeline method)</a>
+</li>
+      <li><a href="gators.decomposition.html#gators.decomposition.TruncatedSVD">TruncatedSVD (class in gators.decomposition)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -1512,8 +1737,8 @@
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1524,7 +1749,7 @@
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -1539,8 +1764,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       

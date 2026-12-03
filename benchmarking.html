@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -15,7 +14,7 @@
 <meta property="og:image" content="https://paypal.github.io/gators/_static/GATORS_LOGO.png" />
 <meta property="og:image:alt" content="Gators - High-Performance ML Preprocessing Library" />
 <meta name="description" content="Gators transformers are timed head-to-head against their closest scikit-learn and feature-engine equivalents. Only transformer pairs that implement the same ..." />
-<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
+<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />
 <meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />
 
     <title>Benchmarking &#8212; Gators - Lightning Fast ML Preprocessing with Polars</title>
@@ -37,23 +36,22 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/gators.css?v=3bfac2a1" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=692d9a0e"></script>
+    <script src="_static/documentation_options.js?v=9172181d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
     <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){ dataLayer.push(arguments); }
@@ -63,6 +61,11 @@
                     'ad_personalization': 'denied',
                     'analytics_storage': 'denied'
                 });
+            </script>
+    <script async="async" src="https://www.googletagmanager.com/gtag/js?id=G-Z5TR8D9VTQ"></script>
+    <script>
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
                 gtag('config', 'G-Z5TR8D9VTQ');
             </script>
@@ -76,6 +79,7 @@
     <link rel="prev" title="IEEE-CIS Fraud Detection with Gators" href="examples/fraud_detection.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
   
@@ -171,7 +175,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -240,7 +244,7 @@
 
 
 <li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
     Benchmarking
   </a>
 </li>
@@ -256,7 +260,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -275,8 +279,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -287,8 +290,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
       
@@ -299,7 +301,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -308,7 +310,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -322,7 +324,7 @@
       
       
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -367,7 +369,7 @@
 
 
 <li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
     Benchmarking
   </a>
 </li>
@@ -393,8 +395,7 @@
           
           
           
-          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/paypal/gators" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
         <li class="nav-item">
           
@@ -405,8 +406,7 @@
           
           
           
-          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">PyPI</span></a>
+          <a href="https://pypi.org/project/gators/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
         </li>
 </ul></div>
         
@@ -463,7 +463,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Benchmarking</span></li>
@@ -491,7 +491,7 @@ implement the same algorithm are compared, and cases with no equivalent implemen
 <code class="docutils literal notranslate"><span class="pre">n/a</span></code> rather than omitted or faked.</p>
 <p>The full benchmark suite lives in the <a class="reference external" href="https://github.com/paypal/gators/tree/main/benchmarks">benchmarks/</a>
 directory of the repository and can be reproduced on your own machine with:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">&quot;.[benchmarks]&quot;</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[benchmarks]"</span>
 python<span class="w"> </span>benchmarks/run_benchmarks.py
 </pre></div>
 </div>
@@ -695,6 +695,341 @@ absolute numbers (relative ordering tends to be more stable).</p></li>
 — treat as directional, not a formal statistical benchmark.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">n/a</span></code> means “no comparable implementation exists”, not “0x” or “untested”.</p></li>
 </ul>
+<p>—</p>
+</section>
+</section>
+<section id="onnx-serving-benchmark">
+<h1>ONNX Serving Benchmark<a class="headerlink" href="#onnx-serving-benchmark" title="Link to this heading">#</a></h1>
+<p>A separate script measures native Polars <code class="docutils literal notranslate"><span class="pre">transform()</span></code> versus an exported ONNX Runtime session —
+the question the fit/transform benchmark above does not answer, namely whether the ONNX export path
+is actually worth using at inference time, not just numerically correct.</p>
+<section id="id2">
+<h2>Methodology<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Pipelines</strong>: three fitted <code class="docutils literal notranslate"><span class="pre">gators.pipeline.Pipeline</span></code> instances restricted to ONNX-exportable
+transformers, fit on 50,000 rows and evaluated on an independently sampled 100,000-row “serving” set:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">impute_scale</span></code>: <code class="docutils literal notranslate"><span class="pre">NumericImputer</span></code> → <code class="docutils literal notranslate"><span class="pre">StandardScaler</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">impute_clip_discretize</span></code>: <code class="docutils literal notranslate"><span class="pre">NumericImputer</span></code> → <code class="docutils literal notranslate"><span class="pre">QuantileClipper</span></code> → <code class="docutils literal notranslate"><span class="pre">EqualSizeDiscretizer</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">impute_encode_scale</span></code>: <code class="docutils literal notranslate"><span class="pre">NumericImputer</span></code> → <code class="docutils literal notranslate"><span class="pre">OneHotEncoder</span></code> → <code class="docutils literal notranslate"><span class="pre">StandardScaler</span></code></p></li>
+</ul>
+</li>
+<li><p><strong>Batch-size sweep</strong>: each pipeline is timed at batch sizes 1 / 10 / 100 / 1,000 / 10,000 / 100,000 —
+batch size 1 is the realistic “one prediction request” serving scenario; larger batches represent
+bulk scoring/offline transform.</p></li>
+<li><p><strong>Correctness first</strong>: for every pipeline, ONNX Runtime output is checked against native Polars
+output (<code class="docutils literal notranslate"><span class="pre">atol=1e-4</span></code>) before any timing is trusted.</p></li>
+<li><p><strong>Timing</strong>: best-of-5 wall-clock time after 2 warm-up calls, one call per batch size.</p></li>
+<li><p><strong>Memory</strong>: <code class="docutils literal notranslate"><span class="pre">resource.getrusage().ru_maxrss</span></code> delta around each call — a process-wide, monotonically
+non-decreasing high-water mark, not a precise per-call allocation count. A delta of 0 means “did not
+set a new peak”, not “used no memory”; treat these numbers as directional only.</p></li>
+<li><p><strong>ONNX Runtime configuration</strong>: <code class="docutils literal notranslate"><span class="pre">CPUExecutionProvider</span></code>, default graph optimizations
+(<code class="docutils literal notranslate"><span class="pre">ORT_ENABLE_ALL</span></code>), <code class="docutils literal notranslate"><span class="pre">intra_op_num_threads=0</span></code> (let ORT choose), <code class="docutils literal notranslate"><span class="pre">inter_op_num_threads=1</span></code> — the
+defaults <code class="docutils literal notranslate"><span class="pre">create_session</span></code> ships with, tuned for single-request latency rather than bulk throughput.</p></li>
+</ul>
+</section>
+<section id="reproducing">
+<h2>Reproducing<a class="headerlink" href="#reproducing" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[onnx,benchmarks]"</span>
+python<span class="w"> </span>benchmarks/run_onnx_benchmarks.py
+</pre></div>
+</div>
+<p>Writes <code class="docutils literal notranslate"><span class="pre">benchmarks/results/onnx_results.csv</span></code> and <code class="docutils literal notranslate"><span class="pre">benchmarks/results/onnx_summary.md</span></code>.</p>
+</section>
+<section id="id3">
+<h2>Environment<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Hardware/OS/Python: same machine as above (macOS 26.6.2, arm64, Python 3.14.5)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">gators</span></code> 1.3.1, <code class="docutils literal notranslate"><span class="pre">polars</span></code> 1.43.0, <code class="docutils literal notranslate"><span class="pre">onnx</span></code> 1.22.0, <code class="docutils literal notranslate"><span class="pre">onnxruntime</span></code> 1.26.0</p></li>
+<li><p>Fit rows: 50,000. Serving rows sampled independently (seed=1) up to 100,000; each batch size is the
+first N rows of that serving set.</p></li>
+</ul>
+</section>
+<section id="id4">
+<h2>Results<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<section id="impute-scale">
+<h3>impute_scale<a class="headerlink" href="#impute-scale" title="Link to this heading">#</a></h3>
+<p>Serialized ONNX graph size: 6,135 bytes.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 10.9%" />
+<col style="width: 12.7%" />
+<col style="width: 12.7%" />
+<col style="width: 12.7%" />
+<col style="width: 14.5%" />
+<col style="width: 14.5%" />
+<col style="width: 10.9%" />
+<col style="width: 10.9%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Batch size</p></th>
+<th class="head"><p>gators (s)</p></th>
+<th class="head"><p>onnx (s)</p></th>
+<th class="head"><p>onnx vs gators</p></th>
+<th class="head"><p>gators (rows/s)</p></th>
+<th class="head"><p>onnx (rows/s)</p></th>
+<th class="head"><p>gators Δpeak-RSS (MB)</p></th>
+<th class="head"><p>onnx Δpeak-RSS (MB)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p>0.000502</p></td>
+<td><p>0.000322</p></td>
+<td><p>1.56x</p></td>
+<td><p>1,991</p></td>
+<td><p>3,102</p></td>
+<td><p>0.5</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>10</p></td>
+<td><p>0.000573</p></td>
+<td><p>0.000317</p></td>
+<td><p>1.81x</p></td>
+<td><p>17,443</p></td>
+<td><p>31,550</p></td>
+<td><p>0.1</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-even"><td><p>100</p></td>
+<td><p>0.000589</p></td>
+<td><p>0.000397</p></td>
+<td><p>1.48x</p></td>
+<td><p>169,815</p></td>
+<td><p>251,783</p></td>
+<td><p>0.2</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>1,000</p></td>
+<td><p>0.000583</p></td>
+<td><p>0.001055</p></td>
+<td><p>0.55x</p></td>
+<td><p>1,715,142</p></td>
+<td><p>947,867</p></td>
+<td><p>0.4</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-even"><td><p>10,000</p></td>
+<td><p>0.000565</p></td>
+<td><p>0.006680</p></td>
+<td><p>0.08x</p></td>
+<td><p>17,710,870</p></td>
+<td><p>1,496,997</p></td>
+<td><p>2.8</p></td>
+<td><p>1.4</p></td>
+</tr>
+<tr class="row-odd"><td><p>100,000</p></td>
+<td><p>0.000856</p></td>
+<td><p>0.058543</p></td>
+<td><p>0.01x</p></td>
+<td><p>116,816,698</p></td>
+<td><p>1,708,153</p></td>
+<td><p>34.6</p></td>
+<td><p>51.6</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="impute-clip-discretize">
+<h3>impute_clip_discretize<a class="headerlink" href="#impute-clip-discretize" title="Link to this heading">#</a></h3>
+<p>Serialized ONNX graph size: 19,938 bytes.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 10.9%" />
+<col style="width: 12.7%" />
+<col style="width: 12.7%" />
+<col style="width: 12.7%" />
+<col style="width: 14.5%" />
+<col style="width: 14.5%" />
+<col style="width: 10.9%" />
+<col style="width: 10.9%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Batch size</p></th>
+<th class="head"><p>gators (s)</p></th>
+<th class="head"><p>onnx (s)</p></th>
+<th class="head"><p>onnx vs gators</p></th>
+<th class="head"><p>gators (rows/s)</p></th>
+<th class="head"><p>onnx (rows/s)</p></th>
+<th class="head"><p>gators Δpeak-RSS (MB)</p></th>
+<th class="head"><p>onnx Δpeak-RSS (MB)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p>0.000864</p></td>
+<td><p>0.000308</p></td>
+<td><p>2.81x</p></td>
+<td><p>1,158</p></td>
+<td><p>3,249</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>10</p></td>
+<td><p>0.000810</p></td>
+<td><p>0.000308</p></td>
+<td><p>2.63x</p></td>
+<td><p>12,349</p></td>
+<td><p>32,494</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-even"><td><p>100</p></td>
+<td><p>0.000650</p></td>
+<td><p>0.000365</p></td>
+<td><p>1.78x</p></td>
+<td><p>153,955</p></td>
+<td><p>273,941</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>1,000</p></td>
+<td><p>0.000780</p></td>
+<td><p>0.001182</p></td>
+<td><p>0.66x</p></td>
+<td><p>1,281,366</p></td>
+<td><p>846,024</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-even"><td><p>10,000</p></td>
+<td><p>0.001065</p></td>
+<td><p>0.009345</p></td>
+<td><p>0.11x</p></td>
+<td><p>9,393,711</p></td>
+<td><p>1,070,058</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>100,000</p></td>
+<td><p>0.003814</p></td>
+<td><p>0.090926</p></td>
+<td><p>0.04x</p></td>
+<td><p>26,221,193</p></td>
+<td><p>1,099,794</p></td>
+<td><p>12.3</p></td>
+<td><p>106.1</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="impute-encode-scale">
+<h3>impute_encode_scale<a class="headerlink" href="#impute-encode-scale" title="Link to this heading">#</a></h3>
+<p>Serialized ONNX graph size: 27,709 bytes.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 10.9%" />
+<col style="width: 12.7%" />
+<col style="width: 12.7%" />
+<col style="width: 12.7%" />
+<col style="width: 14.5%" />
+<col style="width: 14.5%" />
+<col style="width: 10.9%" />
+<col style="width: 10.9%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Batch size</p></th>
+<th class="head"><p>gators (s)</p></th>
+<th class="head"><p>onnx (s)</p></th>
+<th class="head"><p>onnx vs gators</p></th>
+<th class="head"><p>gators (rows/s)</p></th>
+<th class="head"><p>onnx (rows/s)</p></th>
+<th class="head"><p>gators Δpeak-RSS (MB)</p></th>
+<th class="head"><p>onnx Δpeak-RSS (MB)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p>0.002486</p></td>
+<td><p>0.000563</p></td>
+<td><p>4.41x</p></td>
+<td><p>402</p></td>
+<td><p>1,775</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>10</p></td>
+<td><p>0.002640</p></td>
+<td><p>0.000564</p></td>
+<td><p>4.68x</p></td>
+<td><p>3,788</p></td>
+<td><p>17,721</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-even"><td><p>100</p></td>
+<td><p>0.002577</p></td>
+<td><p>0.000630</p></td>
+<td><p>4.09x</p></td>
+<td><p>38,799</p></td>
+<td><p>158,636</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>1,000</p></td>
+<td><p>0.002588</p></td>
+<td><p>0.001416</p></td>
+<td><p>1.83x</p></td>
+<td><p>386,430</p></td>
+<td><p>706,318</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-even"><td><p>10,000</p></td>
+<td><p>0.002625</p></td>
+<td><p>0.009987</p></td>
+<td><p>0.26x</p></td>
+<td><p>3,809,644</p></td>
+<td><p>1,001,318</p></td>
+<td><p>0.0</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>100,000</p></td>
+<td><p>0.004792</p></td>
+<td><p>0.096898</p></td>
+<td><p>0.05x</p></td>
+<td><p>20,867,386</p></td>
+<td><p>1,032,008</p></td>
+<td><p>18.0</p></td>
+<td><p>8.2</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+<section id="headline-result">
+<h2>Headline result<a class="headerlink" href="#headline-result" title="Link to this heading">#</a></h2>
+<p>Across all three pipelines, the same qualitative crossover appears: <strong>ONNX Runtime is faster at small
+batch sizes (single-row up to ~100–1,000 rows), native Polars is faster at large batch sizes (10,000+
+rows)</strong> — e.g. for <code class="docutils literal notranslate"><span class="pre">impute_scale</span></code>, ONNX is ~1.6–1.8x faster than Polars at batch size 1–10, but ~12x
+<em>slower</em> at batch size 10,000 and ~68x slower at 100,000.</p>
+<p>This is the expected shape of the trade-off: Polars’ advantage comes from parallelizing a query plan
+across cores over a large batch, which only pays off once a batch is large enough to amortize
+scheduling overhead; ONNX Runtime’s advantage at small batches comes from a lighter-weight,
+single-graph-execution call with none of the Python-object/query-planning overhead that <code class="docutils literal notranslate"><span class="pre">transform()</span></code>
+pays per call regardless of row count. In other words: <strong>use the ONNX export path for low-latency,
+one-row-at-a-time serving; use native Polars for bulk/batch scoring</strong> — the two paths are
+complementary, not “one strictly replaces the other”.</p>
+<p>Peak-RSS overhead is negligible for both runtimes below 10,000-row batches (under 3 MB for every
+pipeline tested) and does not favor either runtime uniformly once it becomes measurable at 100,000
+rows: native gators adds 34.6 MB against 51.6 MB for ONNX Runtime on <code class="docutils literal notranslate"><span class="pre">impute_scale</span></code>, 12.3 MB against
+106.1 MB on <code class="docutils literal notranslate"><span class="pre">impute_clip_discretize</span></code>, and 18.0 MB against a leaner 8.2 MB for ONNX Runtime on
+<code class="docutils literal notranslate"><span class="pre">impute_encode_scale</span></code>. Both stay well within the memory budget of a single serving container at the
+batch sizes typical of request-time scoring.</p>
+</section>
+<section id="onnx-caveats">
+<h2>ONNX caveats<a class="headerlink" href="#onnx-caveats" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Does not measure concurrent/sustained-load throughput (many simultaneous requests) — only
+single-threaded, single-request-at-a-time latency.</p></li>
+<li><p>Does not cover non-CPU execution providers, other thread configurations, or <code class="docutils literal notranslate"><span class="pre">float32</span></code> graphs (this
+benchmark uses <code class="docutils literal notranslate"><span class="pre">pipeline_to_onnx</span></code>’s <code class="docutils literal notranslate"><span class="pre">float64</span></code> default).</p></li>
+<li><p>Pipelines containing the <code class="docutils literal notranslate"><span class="pre">feature_generation_str</span></code> transformers with no ONNX converter at all cannot
+take this path by construction — see the ONNX Export section of the root README.</p></li>
+</ul>
 </section>
 </section>
 
@@ -724,7 +1059,7 @@ absolute numbers (relative ordering tends to be more stable).</p></li>
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -736,6 +1071,7 @@ absolute numbers (relative ordering tends to be more stable).</p></li>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#">Benchmarking</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#methodology">Methodology</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#environment">Environment</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#results">Results</a><ul class="pst-show_toc_level nav section-nav flex-column">
@@ -745,6 +1081,23 @@ absolute numbers (relative ordering tends to be more stable).</p></li>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#caveats">Caveats</a></li>
 </ul>
+</li>
+<li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#onnx-serving-benchmark">ONNX Serving Benchmark</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Methodology</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reproducing">Reproducing</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Environment</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Results</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#impute-scale">impute_scale</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#impute-clip-discretize">impute_clip_discretize</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#impute-encode-scale">impute_encode_scale</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#headline-result">Headline result</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#onnx-caveats">ONNX caveats</a></li>
+</ul>
+</li>
+</ul>
+
   </nav></div>
 
   <div class="sidebar-secondary-item">
@@ -776,8 +1129,8 @@ absolute numbers (relative ordering tends to be more stable).</p></li>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -788,7 +1141,7 @@ absolute numbers (relative ordering tends to be more stable).</p></li>
 
   <p class="copyright">
     
-      © Copyright Mozilla Public License (MPL) 2.0.
+      © Copyright 2026, Charles Poli. Licensed under the Apache License 2.0.
       <br/>
     
   </p>
@@ -803,8 +1156,7 @@ absolute numbers (relative ordering tends to be more stable).</p></li>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
   </p>
 </div>
       
