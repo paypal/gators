@@ -305,7 +305,7 @@ class TestOccurrencesEdgeCases:
         transformer.fit(X)
 
         # Manually add a column that doesn't exist in substrings
-        transformer.subset = ["text1", "text2"]
+        transformer._subset = ["text1", "text2"]
 
         # Should skip text2 and only process text1
         result = transformer.transform(X)

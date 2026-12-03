@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _ALL_PATTERNS_ORDER = [
     "is_numeric",
@@ -26,7 +26,7 @@ class PatternDetector(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of string columns to extract features from. If None, all string columns
         will be used.
     patterns : list[str], default=["is_numeric", "is_email", "is_url", "is_phone"]
@@ -63,17 +63,17 @@ class PatternDetector(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> print(result)
     shape: (5, 5)
-    ┌────────────────────┬─────────┬───────────────────┬──────────────────┬───────────────────┐
-    │ contact            ┆ code    ┆ contact__is_email ┆ contact__is_url  ┆ contact__is_phone │
-    │ ---                ┆ ---     ┆ ---               ┆ ---              ┆ ---               │
-    │ str                ┆ str     ┆ bool              ┆ bool             ┆ bool              │
-    ├────────────────────┼─────────┼───────────────────┼──────────────────┼───────────────────┤
-    │ user@test.com      ┆ ABC123  ┆ true              ┆ false            ┆ false             │
-    │ https://site.com   ┆ 999     ┆ false             ┆ true             ┆ false             │
-    │ 555-1234           ┆ test@e… ┆ false             ┆ false            ┆ true              │
-    │ Hello World        ┆ XYZ     ┆ false             ┆ false            ┆ false             │
-    │ null               ┆         ┆ false             ┆ false            ┆ false             │
-    └────────────────────┴─────────┴───────────────────┴──────────────────┴───────────────────┘
+    ┌──────────────────┬────────────┬───────────────────┬─────────────────┬───────────────────┐
+    │ contact          ┆ code       ┆ contact__is_email ┆ contact__is_url ┆ contact__is_phone │
+    │ ---              ┆ ---        ┆ ---               ┆ ---             ┆ ---               │
+    │ str              ┆ str        ┆ f64               ┆ f64             ┆ f64               │
+    ╞══════════════════╪════════════╪═══════════════════╪═════════════════╪═══════════════════╡
+    │ user@test.com    ┆ ABC123     ┆ 1.0               ┆ 0.0             ┆ 0.0               │
+    │ https://site.com ┆ 999        ┆ 0.0               ┆ 1.0             ┆ 0.0               │
+    │ 555-1234         ┆ test@email ┆ 0.0               ┆ 0.0             ┆ 1.0               │
+    │ Hello World      ┆ XYZ        ┆ 0.0               ┆ 0.0             ┆ 0.0               │
+    │ null             ┆            ┆ 0.0               ┆ 0.0             ┆ 0.0               │
+    └──────────────────┴────────────┴───────────────────┴─────────────────┴───────────────────┘
 
     **Example 2: Numeric and alphanumeric detection**
 
@@ -93,7 +93,7 @@ class PatternDetector(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     patterns: list[str] = ["is_numeric", "is_email", "is_url", "is_phone"]
     drop_columns: bool = False
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -134,13 +134,13 @@ class PatternDetector(_BaseTransformer):
         PatternDetector
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.String or dtype == pl.Utf8
             ]
         ordered_patterns = [p for p in _ALL_PATTERNS_ORDER if p in self.patterns]
         self._column_mapping = {
-            col: [f"{col}__{p}" for p in ordered_patterns] for col in self.subset
+            col: [f"{col}__{p}" for p in ordered_patterns] for col in self._subset
         }
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
@@ -160,12 +160,12 @@ class PatternDetector(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with pattern detection features.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         new_columns = []
 
-        for col in self.subset:
+        for col in self._subset:
             col_expr = pl.col(col).fill_null("")
 
             if "is_numeric" in self.patterns:
@@ -239,7 +239,7 @@ class PatternDetector(_BaseTransformer):
 
         X = X.with_columns(new_columns)
 
-        if self.drop_columns and self.subset is not None:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            X = X.drop(self._subset)
 
         return X

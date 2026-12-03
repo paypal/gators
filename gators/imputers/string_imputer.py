@@ -4,7 +4,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class StringImputer(_BaseTransformer):
@@ -18,10 +18,12 @@ class StringImputer(_BaseTransformer):
 
         - "constant": Fill with a constant value specified by `value`
         - "most_frequent": Fill with the mode (most frequent value)
-    subset : list[str], default=None
-        List of string columns to impute. If None, all string columns are selected.
+    subset : list[str], polars selector or None, default=None
+        List of string columns to impute. If None, all String, Categorical and Enum
+        columns are selected. Column dtypes are preserved.
     value : str, default='__NULL__'
-        Value to use when strategy is 'constant'.
+        Value to use when strategy is 'constant'. For an Enum column the fill value
+        must be one of its categories, otherwise ``fit`` raises a ``ValueError``.
     inplace : bool, default=True
         If True, impute values in the original columns.
         If False, create new columns with suffix '__impute_{strategy}'.
@@ -40,7 +42,7 @@ class StringImputer(_BaseTransformer):
     ... })
     >>> imputer = StringImputer(strategy='most_frequent', inplace=False)
     >>> imputer.fit(X)
-    StringImputer(strategy='most_frequent', subset=['col1', 'col2', 'col3'], value='__NULL__', drop_columns=True, inplace=False)
+    StringImputer(strategy='most_frequent', subset=None, value='__NULL__', drop_columns=True, inplace=False)
     >>> X_imputed = imputer.transform(X)
     >>> print(X_imputed)
     shape: (4, 3)
@@ -59,21 +61,21 @@ class StringImputer(_BaseTransformer):
     >>> X_imputed = imputer.fit_transform(X)
     >>> print(X_imputed)
     shape: (4, 6)
-    ┌──────┬───────┬────────┬──────────────────┬─────────────────┬─────────────────┐
-    │ col1 ┆ col2  ┆ col3   ┆ col1__impute_mos ┆ col2__impute_mo ┆ col3__impute_mo │
-    │ ---  ┆ ---   ┆ ---    ┆ t_frequent       ┆ st_frequent     ┆ st_frequent     │
-    │ str  ┆ str   ┆ str    ┆ ---              ┆ ---             ┆ ---             │
-    │      ┆       ┆        ┆ str              ┆ str             ┆ str             │
-    ╞══════╪═══════╪════════╪══════════════════╪═════════════════╪═════════════════╡
-    │ a    ┆ cat   ┆ Paris  ┆ a                ┆ cat             ┆ Paris           │
-    │ null ┆ dog   ┆ London ┆ a                ┆ dog             ┆ London          │
-    │ b    ┆ mouse ┆ Berlin ┆ b                ┆ mouse           ┆ Berlin          │
-    │ null ┆ null  ┆        ┆ a                ┆ cat             ┆                 │
-    └──────┴───────┴────────┴──────────────────┴─────────────────┴─────────────────┘
+    ┌──────┬───────┬────────┬────────────────────────┬────────────────────────┬────────────────────────┐
+    │ col1 ┆ col2  ┆ col3   ┆ col1__impute_most_freq ┆ col2__impute_most_freq ┆ col3__impute_most_freq │
+    │ ---  ┆ ---   ┆ ---    ┆ uent                   ┆ uent                   ┆ uent                   │
+    │ str  ┆ str   ┆ str    ┆ ---                    ┆ ---                    ┆ ---                    │
+    │      ┆       ┆        ┆ str                    ┆ str                    ┆ str                    │
+    ╞══════╪═══════╪════════╪════════════════════════╪════════════════════════╪════════════════════════╡
+    │ a    ┆ cat   ┆ Paris  ┆ a                      ┆ cat                    ┆ Paris                  │
+    │ null ┆ dog   ┆ London ┆ a                      ┆ dog                    ┆ London                 │
+    │ b    ┆ mouse ┆ Berlin ┆ b                      ┆ mouse                  ┆ Berlin                 │
+    │ null ┆ null  ┆        ┆ a                      ┆ cat                    ┆                        │
+    └──────┴───────┴────────┴────────────────────────┴────────────────────────┴────────────────────────┘
     """
 
     strategy: Literal["constant", "most_frequent"]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     value: str = "__NULL__"
     drop_columns: bool = True
     inplace: bool = True
@@ -95,24 +97,37 @@ class StringImputer(_BaseTransformer):
         StringImputer
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype == pl.String]
+        if not self._subset:
+            self._subset = [
+                col
+                for col, dtype in X.schema.items()
+                if dtype == pl.String or isinstance(dtype, (pl.Categorical, pl.Enum))
+            ]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         if self.strategy == "constant":
-            self._statistics = dict.fromkeys(self.subset, self.value)
+            self._statistics = dict.fromkeys(self._subset, self.value)
         else:  # most_frequent
-            # Compute all modes in single pass, handle ties by taking smallest value (alphabetically)
+            # Handle ties by taking the smallest value (alphabetically); Categorical and
+            # Enum columns are compared as strings, not by their physical encoding.
             self._statistics = {
                 col: (
-                    X[col].drop_nulls().mode().sort()[0]
+                    X[col].drop_nulls().cast(pl.String).mode().sort()[0]
                     if X[col].drop_nulls().len() > 0
                     else self.value
                 )
-                for col in self.subset
+                for col in self._subset
             }
+        for col in self._subset:
+            dtype = X.schema[col]
+            if isinstance(dtype, pl.Enum) and self._statistics[col] not in dtype.categories:
+                raise ValueError(
+                    f"StringImputer: fill value {self._statistics[col]!r} is not a category "
+                    f"of the Enum column '{col}' ({dtype.categories.to_list()}). Pass a "
+                    f"`value` that is one of its categories."
+                )
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -128,7 +143,7 @@ class StringImputer(_BaseTransformer):
         pl.DataFrame
             DataFrame with imputed string columns.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         if self.inplace:
@@ -141,5 +156,5 @@ class StringImputer(_BaseTransformer):
         ]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            return X.drop(self.subset)
+            return X.drop(self._subset)
         return X

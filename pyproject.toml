@@ -1,7 +1,7 @@
 [project]
 name = "gators"
 dynamic = ["version"]
-description = "Machine learning library for streamlined model building and fast real-time preprocessing"
+description = "Lightning-fast data preprocessing and feature engineering for Python, built on Polars, with sklearn-style transformers, pipelines and ONNX export"
 authors = [
     {name = "Charles Poli", email = "cpoli@paypal.com"},
     {name = "shreekanthadatta", email = "seligar@paypal.com"}
@@ -162,7 +162,7 @@ exclude = [
 # Ruff linter (faster alternative to flake8, pylint)
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py310"  # matches requires-python
 exclude = [
     ".git",
     "__pycache__",

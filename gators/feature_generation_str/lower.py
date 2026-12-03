@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class Lower(_BaseTransformer):
@@ -13,24 +13,27 @@ class Lower(_BaseTransformer):
     --------
     Create an instance of the Lower class:
 
-    >>> from gators.feature_feneration_str import Lower
-    >>> lower = Lower(subset=["col1"], drop_columns=False)
+    >>> import polars as pl
+    >>> from gators.feature_generation_str import Lower
+    >>> lower = Lower(subset=["col1"], drop_columns=False, inplace=False)
 
     Fit the transformer:
 
-    >>> lower.fit(X)
+    >>> X = pl.DataFrame({"col1": ["Hello", "WORLD"], "col2": [True, False]})
+    >>> _ = lower.fit(X)
 
     Transform the dataframe:
 
-    >>> X = pl.DataFrame({"col1": ["Hello", "WORLD"], "col2": [True, False]})
     >>> transformed_X = lower.transform(X)
     >>> print(transformed_X)
     shape: (2, 3)
     ┌───────┬───────┬─────────────┐
-    │ col1  │ col2  │ col1__lower │
-    ├───────┼───────┼─────────────┤
-    │ HeLLo │ True  │ hello       │
-    │ WORLD │ False │ world       │
+    │ col1  ┆ col2  ┆ col1__lower │
+    │ ---   ┆ ---   ┆ ---         │
+    │ str   ┆ bool  ┆ str         │
+    ╞═══════╪═══════╪═════════════╡
+    │ Hello ┆ true  ┆ hello       │
+    │ WORLD ┆ false ┆ world       │
     └───────┴───────┴─────────────┘
 
     If drop_columns is True, the original columns are dropped:
@@ -38,17 +41,19 @@ class Lower(_BaseTransformer):
     >>> lower.drop_columns = True
     >>> transformed_X = lower.transform(X)
     >>> print(transformed_X)
-    shape: (2, 1)
-    ┌─────────────┐
-    │ col1__lower │
-    ├─────────────┤
-    │ hello       │
-    │ world       │
-    └─────────────┘
+    shape: (2, 2)
+    ┌───────┬─────────────┐
+    │ col2  ┆ col1__lower │
+    │ ---   ┆ ---         │
+    │ bool  ┆ str         │
+    ╞═══════╪═════════════╡
+    │ true  ┆ hello       │
+    │ false ┆ world       │
+    └───────┴─────────────┘
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     drop_columns: bool = True
     inplace: bool = True
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -68,12 +73,12 @@ class Lower(_BaseTransformer):
         Lower
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype in [pl.String, pl.Boolean, pl.Enum]
             ]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__lower"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__lower"] for col in self._subset}
             self._output_dtypes = {
                 new: pl.String for names in self._column_mapping.values() for new in names
             }
@@ -92,12 +97,12 @@ class Lower(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         if self.inplace:
             transformations = [
-                pl.col(col).cast(pl.String).str.to_lowercase() for col in self.subset
+                pl.col(col).cast(pl.String).str.to_lowercase() for col in self._subset
             ]
             return X.with_columns(transformations)
 
@@ -106,6 +111,6 @@ class Lower(_BaseTransformer):
             for col, [new_col] in self._column_mapping.items()
         ]
         X = X.with_columns(transformations)
-        if self.drop_columns and self.subset is not None:
-            return X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            return X.drop(self._subset)
         return X

@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class RobustScaler(_BaseTransformer):
@@ -23,7 +23,7 @@ class RobustScaler(_BaseTransformer):
         scale.  Both values must be in ``[0.0, 1.0]`` and ``q_low < q_high``.
         The default ``(0.25, 0.75)`` is equivalent to the classic IQR-based
         robust scaler.
-    subset : list[str] or None, default=None
+    subset : list[str], polars selector or None, default=None
         Numeric columns to scale.  When ``None`` all Float64, Float32, Int64,
         and Int32 columns are selected automatically.
     inplace : bool, default=True
@@ -54,12 +54,12 @@ class RobustScaler(_BaseTransformer):
     ...     "income": [1000.0, 2000.0, 3000.0, 4000.0, 5000.0],
     ... })
     >>> scaler = RobustScaler(quantile_range=(0.25, 0.75))
-    >>> scaler.fit(X)
+    >>> _ = scaler.fit(X)
     >>> X_scaled = scaler.transform(X)
     """
 
     quantile_range: tuple[float, float] = (0.25, 0.75)
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
 
@@ -90,20 +90,20 @@ class RobustScaler(_BaseTransformer):
         RobustScaler
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.is_numeric()
             ]
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__robust_quantile_scale"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__robust_quantile_scale"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         q_low, q_high = self.quantile_range
         stat_exprs = []
-        for col in self.subset:
+        for col in self._subset:
             stat_exprs.append(pl.col(col).median().alias(f"{col}__median"))
             stat_exprs.append(pl.col(col).quantile(q_low).alias(f"{col}__q_low"))
             stat_exprs.append(pl.col(col).quantile(q_high).alias(f"{col}__q_high"))
@@ -112,7 +112,7 @@ class RobustScaler(_BaseTransformer):
 
         self._median = {}
         self._scale = {}
-        for i, col in enumerate(self.subset):
+        for i, col in enumerate(self._subset):
             median_val = stats[i * 3]
             q_low_val = stats[i * 3 + 1]
             q_high_val = stats[i * 3 + 2]
@@ -136,10 +136,10 @@ class RobustScaler(_BaseTransformer):
             DataFrame with robust-scaled columns.
         """
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             transformations = [
                 (self._scale[col] * (pl.col(col) - self._median[col])).alias(col)
-                for col in self.subset
+                for col in self._subset
             ]
             return X.with_columns(transformations)
 
@@ -149,8 +149,8 @@ class RobustScaler(_BaseTransformer):
         ]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            assert self.subset is not None
-            return X.drop(self.subset)
+            assert self._subset is not None
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -174,8 +174,8 @@ class RobustScaler(_BaseTransformer):
             return (pl.col(scaled_col) / scale + median).alias(orig_col)
 
         if self.inplace:
-            assert self.subset is not None
-            exprs = [_inv_expr(col, col) for col in self.subset]
+            assert self._subset is not None
+            exprs = [_inv_expr(col, col) for col in self._subset]
             return X.with_columns(exprs)
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}
         exprs = [_inv_expr(new, orig) for new, orig in reverse_map.items() if new in X.columns]

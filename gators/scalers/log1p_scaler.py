@@ -4,7 +4,7 @@ from typing import Literal
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class Log1pScaler(_BaseTransformer):
@@ -29,7 +29,7 @@ class Log1pScaler(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric column names to transform. If None, all numeric columns
         (Float64, Int64, Float32, Int32) are automatically selected.
     base : Literal['e', '10', '2'], default='e'
@@ -59,61 +59,61 @@ class Log1pScaler(_BaseTransformer):
     ...     "sales": [1, 10, 100, 1000],
     ...     "revenue": [10, 100, 1000, 10000]
     ... })
-    >>> scaler.fit(X)
+    >>> _ = scaler.fit(X)
 
     Transform the DataFrame:
 
     >>> transformed_X = scaler.transform(X)
     >>> print(transformed_X)
     shape: (4, 2)
-    ┌─────────────────┬───────────────────┐
-    │ sales__log1p ┆ revenue__log1p │
-    │ ---             ┆ ---               │
-    │ f64             ┆ f64               │
-    ├─────────────────┼───────────────────┤
-    │ 0.693           ┆ 2.398             │
-    │ 2.398           ┆ 4.615             │
-    │ 4.615           ┆ 6.909             │
-    │ 6.909           ┆ 9.210             │
-    └─────────────────┴───────────────────┘
+    ┌──────────┬──────────┐
+    │ sales    ┆ revenue  │
+    │ ---      ┆ ---      │
+    │ f64      ┆ f64      │
+    ╞══════════╪══════════╡
+    │ 0.693147 ┆ 2.397895 │
+    │ 2.397895 ┆ 4.615121 │
+    │ 4.615121 ┆ 6.908755 │
+    │ 6.908755 ┆ 9.21044  │
+    └──────────┴──────────┘
 
     >>> # Using log10
     >>> scaler10 = Log1pScaler(subset=["count"], base="10")
     >>> X2 = pl.DataFrame({"count": [1, 10, 100, 1000]})
-    >>> scaler10.fit(X2)
+    >>> _ = scaler10.fit(X2)
     >>> scaler10.transform(X2)
     shape: (4, 1)
-    ┌─────────────────┐
-    │ count__log1p_10 │
-    │ ---             │
-    │ f64             │
-    ├─────────────────┤
-    │ 0.301           │
-    │ 1.041           │
-    │ 2.004           │
-    │ 3.000           │
-    └─────────────────┘
+    ┌──────────┐
+    │ count    │
+    │ ---      │
+    │ f64      │
+    ╞══════════╡
+    │ 0.30103  │
+    │ 1.041393 │
+    │ 2.004321 │
+    │ 3.000434 │
+    └──────────┘
 
     >>> # Using log2
     >>> scaler2 = Log1pScaler(subset=["size"], base="2")
     >>> X3 = pl.DataFrame({"size": [1, 2, 4, 8, 16]})
-    >>> scaler2.fit(X3)
+    >>> _ = scaler2.fit(X3)
     >>> scaler2.transform(X3)
     shape: (5, 1)
-    ┌───────────────┐
-    │ size__log1p_2 │
-    │ ---           │
-    │ f64           │
-    ├───────────────┤
-    │ 1.000         │
-    │ 1.585         │
-    │ 2.322         │
-    │ 3.170         │
-    │ 4.087         │
-    └───────────────┘
+    ┌──────────┐
+    │ size     │
+    │ ---      │
+    │ f64      │
+    ╞══════════╡
+    │ 1.0      │
+    │ 1.584963 │
+    │ 2.321928 │
+    │ 3.169925 │
+    │ 4.087463 │
+    └──────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     base: Literal["e", "10", "2"] = "e"
     inplace: bool = True
     drop_columns: bool = True
@@ -134,9 +134,9 @@ class Log1pScaler(_BaseTransformer):
         Log1pScaler
             The fitted transformer instance.
         """
-        if not self.subset:
+        if not self._subset:
             # Use set for O(1) dtype lookup instead of list O(n) lookup
-            self.subset = [
+            self._subset = [
                 col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype.is_numeric()
             ]
 
@@ -149,7 +149,7 @@ class Log1pScaler(_BaseTransformer):
             suffix = "log1p_2"
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__{suffix}"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__{suffix}"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
         return self
 
@@ -184,16 +184,16 @@ class Log1pScaler(_BaseTransformer):
                 return (pl.col(col) + 1).log(base=2)
 
         if self.inplace:
-            assert self.subset is not None
-            transformations = [log_func(col).alias(col) for col in self.subset]
+            assert self._subset is not None
+            transformations = [log_func(col).alias(col) for col in self._subset]
             return X.with_columns(transformations)
 
         # Build all transformations using pre-selected function
         transformations = [log_func(col).alias(new) for col, [new] in self._column_mapping.items()]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            assert self.subset is not None
-            return X.drop(self.subset)
+            assert self._subset is not None
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -210,13 +210,13 @@ class Log1pScaler(_BaseTransformer):
             DataFrame with columns restored to their original scale.
         """
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             if self.base == "e":
-                exprs = [(pl.col(col).exp() - 1).alias(col) for col in self.subset]
+                exprs = [(pl.col(col).exp() - 1).alias(col) for col in self._subset]
             elif self.base == "10":
-                exprs = [(pl.lit(10.0) ** pl.col(col) - 1).alias(col) for col in self.subset]
+                exprs = [(pl.lit(10.0) ** pl.col(col) - 1).alias(col) for col in self._subset]
             else:  # "2"
-                exprs = [(pl.lit(2.0) ** pl.col(col) - 1).alias(col) for col in self.subset]
+                exprs = [(pl.lit(2.0) ** pl.col(col) - 1).alias(col) for col in self._subset]
             return X.with_columns(exprs)
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}
         if self.base == "e":

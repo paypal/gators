@@ -137,3 +137,40 @@ def test_target_encoder_with_categorical_columns():
     result = encoder.transform(X)
     assert result.shape == (5, 2)
     assert result.dtypes == [pl.Float64, pl.Float64]
+
+
+def test_multiclass_target_needs_two_classes():
+    X = pl.DataFrame({"A": ["a", "b"]})
+    with pytest.raises(ValueError, match="at least 2 classes"):
+        TargetEncoder(target_type="multiclass").fit(X, pl.Series([1, 1]))
+
+
+def test_fit_transform_lazy_frame_stays_lazy():
+    X = pl.DataFrame({"A": ["a", "b", "a", "b"]})
+    y = pl.Series([1.0, 0.0, 1.0, 0.0])
+    out = TargetEncoder(cv=2, shuffle=False).fit_transform(X.lazy(), y)
+    assert isinstance(out, pl.LazyFrame)
+    expected = TargetEncoder(cv=2, shuffle=False).fit_transform(X, y)
+    assert_frame_equal(out.collect(), expected)
+
+
+@pytest.mark.parametrize(
+    ("params", "expected_a"),
+    [({}, 0.0), ({"smooth": 2.0}, 0.5), ({"cv": 2, "shuffle": False}, 0.0)],
+)
+def test_column_with_every_category_below_min_count_is_encoded_as_unknown(params, expected_a):
+    X = pl.DataFrame({"A": ["a", "b", "a", "b"], "B": ["c", "c", "c", "d"]})
+    y = pl.Series([1.0, 0.0, 1.0, 0.0])
+    enc = TargetEncoder(min_count=3, **params).fit(X, y)
+    out = enc.transform(X)
+    assert out["A"].dtype == pl.Float64
+    assert out["A"].to_list() == [expected_a] * 4
+    assert enc.mapping_["A"] == {}
+
+
+def test_multiclass_column_with_every_category_below_min_count():
+    X = pl.DataFrame({"A": ["a", "b", "a", "b"]})
+    y = pl.Series(["r", "g", "b", "r"])
+    out = TargetEncoder(min_count=3, target_type="multiclass").fit(X, y).transform(X)
+    assert out.columns == ["A__target_enc_b", "A__target_enc_g", "A__target_enc_r"]
+    assert all(v == 0.0 for col in out.columns for v in out[col])

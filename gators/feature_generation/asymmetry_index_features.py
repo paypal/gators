@@ -57,17 +57,18 @@ class AsymmetryIndexFeatures(_BaseTransformer):
     ...     y_columns=['clicks_b'],
     ... )
     >>> transformer.fit(X)
-    AsymmetryIndexFeatures(x_columns=['clicks_a'], y_columns=['clicks_b'], smoothing=True)
+    AsymmetryIndexFeatures(x_columns=['clicks_a'], y_columns=['clicks_b'], smoothing=True, new_column_names=['clicks_a__asym__clicks_b'], drop_columns=False)
     >>> result = transformer.transform(X)
     >>> result
     shape: (3, 3)
     ┌──────────┬──────────┬──────────────────────────┐
-    │ clicks_a │ clicks_b │ clicks_a__asym__clicks_b │
-    │ i64      │ i64      │ f64                      │
+    │ clicks_a ┆ clicks_b ┆ clicks_a__asym__clicks_b │
+    │ ---      ┆ ---      ┆ ---                      │
+    │ i64      ┆ i64      ┆ f64                      │
     ╞══════════╪══════════╪══════════════════════════╡
-    │ 10       │ 10       │ 0.5                      │
-    │ 0        │ 20       │ 0.002165                 │
-    │ 50       │ 5        │ 7.605263                 │
+    │ 10       ┆ 10       ┆ 0.5                      │
+    │ 0        ┆ 20       ┆ 0.002165                 │
+    │ 50       ┆ 5        ┆ 7.605263                 │
     └──────────┴──────────┴──────────────────────────┘
 
     **Example 2: No smoothing**

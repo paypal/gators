@@ -37,14 +37,14 @@ def compute_iv(X: pl.DataFrame, y: pl.Series, regularization: float = 0.01) -> p
     >>> iv = compute_iv(X.drop("target"), X["target"])
     >>> print(iv)
     shape: (2, 2)
-    ┌──────────┬────────────┐
-    │ feature  │ iv         │
-    │ ---      │ ---        │
-    │ str      │ f64        │
-    ╞══════════╪════════════╡
-    │ feature1 │ 0.693147   │
-    │ feature2 │ 0.287682   │
-    └──────────┴────────────┘
+    ┌──────────┬──────────┐
+    │ feature  ┆ iv       │
+    │ ---      ┆ ---      │
+    │ str      ┆ f64      │
+    ╞══════════╪══════════╡
+    │ feature1 ┆ 4.569426 │
+    │ feature2 ┆ 2.625398 │
+    └──────────┴──────────┘
     """
     string_cat_cols = [
         col
@@ -62,4 +62,8 @@ def compute_iv(X: pl.DataFrame, y: pl.Series, regularization: float = 0.01) -> p
 
     # Compute WOE/IV statistics and aggregate IV by variable
     woe_iv_stats = compute_woe_iv(X_filtered, y, regularization=regularization)
-    return woe_iv_stats.group_by("variable").agg(pl.col("iv").sum()).rename({"variable": "feature"})
+    iv = woe_iv_stats.group_by("variable").agg(pl.col("iv").sum())
+    # group_by returns groups in arbitrary order: list the features in input column order.
+    position = {col: i for i, col in enumerate(string_cat_cols)}
+    iv = iv.sort(pl.col("variable").replace_strict(position, return_dtype=pl.Int64))
+    return iv.rename({"variable": "feature"})

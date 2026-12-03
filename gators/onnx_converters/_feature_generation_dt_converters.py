@@ -16,7 +16,9 @@ BusinessTimeFeatures : is_business_hour, is_business_day,
                        time_of_business_day, hour_of_business_day
 OrdinalFeatures      : hour, minute, second, day_of_week, weekend,
                        month, day_of_month, day_of_year, year, quarter,
-                       semester, century, week, leap_year
+                       semester, century, week, leap_year, month_start,
+                       month_end, quarter_start, quarter_end, year_start,
+                       year_end, days_in_month
 CyclicFeatures       : hour, minute, second, day_of_week,
                        month, quarter, semester, week, day_of_month, day_of_year
 DiffFeatures         : all units (d, h, m, s) for column_pairs and reference_dates
@@ -25,6 +27,12 @@ TimeBinFeatures      : part_of_day, rush_hour, season, time_of_month, time_of_ye
 Not supported (require calendar arithmetic beyond 1970 boundary)
 -----------------------------------------------------------------
 TimeWindowFeatures
+
+Not supported (time zones)
+--------------------------
+Component extraction is done on the UTC epoch value. Columns zoned in another
+zone, and OrdinalFeatures with a non-UTC ``time_zone``/``source_time_zone``,
+raise OnnxNotSupportedError: ONNX has no time-zone (DST) rules.
 """
 from __future__ import annotations
 
@@ -44,12 +52,12 @@ from ..feature_generation_dt.time_bin_features import TimeBinFeatures
 from ._converters import (
     _POLARS_TO_ONNX,
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     resolve_declared_output_dtype,
     to_onnx_nodes,
 )
 from ._exceptions import OnnxNotSupportedError
+from ._output_columns import _UNIT_NAMES, _diff_cols_used, get_output_columns  # noqa: F401
 
 try:
     import numpy as np
@@ -82,6 +90,8 @@ _EASY_COMPONENTS = frozenset({
     "century", "year", "semester", "quarter", "month", "week",
     "day_of_week", "day_of_month", "day_of_year", "weekend", "leap_year",
     "hour", "minute", "second",
+    "month_start", "month_end", "quarter_start", "quarter_end",
+    "year_start", "year_end", "days_in_month",
 })
 # Cyclic components supported in ONNX
 _EASY_CYCLIC = frozenset({
@@ -92,26 +102,50 @@ _EASY_CYCLIC = frozenset({
 _CAL_COMPONENTS = frozenset({
     "century", "year", "semester", "quarter", "month", "week",
     "day_of_month", "day_of_year", "leap_year",
+    "month_start", "month_end", "quarter_start", "quarter_end",
+    "year_start", "year_end", "days_in_month",
 })
+# Components that need the number of days in the month
+_DIM_COMPONENTS = frozenset({"month_end", "quarter_end", "days_in_month"})
+
+
+def _check_utc_extraction(transformer: object, cols: list[str], name: str) -> None:
+    """Raise when datetime components would be computed in a zone other than UTC.
+
+    The graph derives every component from the int64 epoch value, which is the
+    UTC wall-clock time. Columns zoned in another zone, or a transformer that
+    converts or localises to another zone (``time_zone``/``source_time_zone``),
+    would silently give different values in ONNX than in Polars.
+    """
+    # Inside a pipeline export, _input_dtypes holds ONNX-derived types; the fitted
+    # Polars dtypes (with their zones) are kept in _onnx_orig_input_dtypes.
+    dtypes = (transformer.__dict__.get("_onnx_orig_input_dtypes")
+              or getattr(transformer, "_input_dtypes", {}))
+    time_zone = getattr(transformer, "time_zone", None)
+    source_tz = getattr(transformer, "source_time_zone", None)
+    bad = []
+    for col in cols:
+        dtype = dtypes.get(col)
+        if dtype == pl.Date:
+            continue
+        col_tz = getattr(dtype, "time_zone", None)
+        zones = {col_tz if col_tz is not None else source_tz, time_zone}
+        if zones - {None, "UTC"}:
+            bad.append(col)
+    if bad:
+        raise OnnxNotSupportedError(
+            f"{name} cannot be exported to ONNX for columns {bad}: components would be "
+            "extracted in a time zone other than UTC, which needs time-zone rules (offsets, "
+            "daylight saving time) that ONNX cannot express. Convert the columns to UTC first."
+        )
 
 
 # ── schema hooks ──────────────────────────────────────────────────────────────
 
-@get_output_columns.register(BusinessTimeFeatures)
-def _btf_output_columns(transformer: BusinessTimeFeatures, input_columns: list[str]) -> list[str]:
-    from ..feature_generation_dt.business_time_features import _ALL_FEATURES_ORDER
-
-    ordered_features = [f for f in _ALL_FEATURES_ORDER if f in transformer.features]
-    generated = [f"{col}__{feature}" for col in (transformer.subset or []) for feature in ordered_features]
-    if transformer.drop_columns:
-        dropped = set(transformer.subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
 
 @get_input_onnx_type.register(BusinessTimeFeatures)
 def _btf_input_type(transformer: BusinessTimeFeatures, col: str) -> int:
-    if col in (transformer.subset or []):
+    if col in (transformer._subset or []):
         return TensorProto.INT64  # datetime → physical int64 (μs/ms/ns since epoch)
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
     if dtype in (pl.String, pl.Utf8):
@@ -123,7 +157,7 @@ def _btf_input_type(transformer: BusinessTimeFeatures, col: str) -> int:
 def _btf_output_type(transformer: BusinessTimeFeatures, col: str) -> int:
     # Not using _output_dtypes here: numeric features are hardcoded to FLOAT regardless
     # of float_datatype, while _output_dtypes declares Float64.
-    for dt_col in (transformer.subset or []):
+    for dt_col in (transformer._subset or []):
         if col == dt_col:
             return TensorProto.INT64
         for feature in transformer.features:
@@ -149,13 +183,14 @@ def _btf_to_onnx_nodes(
     hour    = (ts // US_PER_HOUR) % 24
     weekday = (ts // US_PER_DAY + 3) % 7        # 0=Mon, epoch was Thu=3
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "BusinessTimeFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
-    subset_set = set(transformer.subset or [])
+    subset_set = set(transformer._subset or [])
     generated_set = {
         f"{col}__{feature}"
-        for col in (transformer.subset or [])
+        for col in (transformer._subset or [])
         for feature in transformer.features
     }
 
@@ -164,7 +199,7 @@ def _btf_to_onnx_nodes(
         if col not in subset_set and col not in generated_set and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         ts_in = input_names[col]
@@ -360,18 +395,10 @@ def _extract_components(ts_in: str, p: str, unit: str,
 
 # ── OrdinalFeatures ───────────────────────────────────────────────────────────
 
-@get_output_columns.register(OrdinalFeatures)
-def _of_output_columns(transformer: OrdinalFeatures, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__{comp}" for col in (transformer.subset or []) for comp in transformer.components]
-    if transformer.drop_columns:
-        dropped = set(transformer.subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
 
 @get_input_onnx_type.register(OrdinalFeatures)
 def _of_input_type(transformer: OrdinalFeatures, col: str) -> int:
-    if col in (transformer.subset or []):
+    if col in (transformer._subset or []):
         return TensorProto.INT64
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
     if dtype in (pl.String, pl.Utf8):
@@ -384,7 +411,7 @@ def _of_output_type(transformer: OrdinalFeatures, col: str) -> int:
     # Not using _output_dtypes here: numeric features are hardcoded to DOUBLE regardless
     # of float_datatype, while _output_dtypes declares Float64 (which would resolve to
     # UNDEFINED and defer to float_datatype).
-    for dt_col in (transformer.subset or []):
+    for dt_col in (transformer._subset or []):
         if col == dt_col:
             return TensorProto.INT64
         for comp in transformer.components:
@@ -404,9 +431,10 @@ def _of_to_onnx_nodes(
     errors: str = "raise",
 ) -> tuple[list, list]:
     """Extract all ordinal components via integer arithmetic and the Richards calendar algorithm."""
+    _check_utc_extraction(transformer, list(transformer._subset or []), "OrdinalFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset_set = set(transformer.subset or [])
+    subset_set = set(transformer._subset or [])
     generated_set = {f"{col}__{c}" for col in subset_set for c in transformer.components}
 
     for col, in_name in input_names.items():
@@ -415,7 +443,7 @@ def _of_to_onnx_nodes(
 
     _time_comps = frozenset({"hour", "minute", "second", "day_of_week", "weekend"})
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         ts_in = input_names[col]
@@ -436,7 +464,7 @@ def _of_to_onnx_nodes(
         # Extract calendar components (Richards algorithm) when requested
         cal_needed = any(c in _CAL_COMPONENTS for c in transformer.components)
         cal: dict = {}
-        is_leap = doy = None
+        is_leap = doy = dim = None
         if cal_needed:
             date_days = _get_date_days(ts_in, p, unit, nodes, initializers)
             cal = _extract_calendar(date_days, p, nodes, initializers)
@@ -445,11 +473,15 @@ def _of_to_onnx_nodes(
             need_leap = any(c in {"leap_year", "day_of_year"} for c in transformer.components)
             need_doy  = "day_of_year" in transformer.components
             need_week = "week" in transformer.components
-            if need_leap or need_doy or need_week:
+            need_dim  = any(c in _DIM_COMPONENTS for c in transformer.components)
+            if need_leap or need_doy or need_week or need_dim:
                 is_leap = _compute_leap_year(year, p, nodes, initializers)
             if need_doy or need_week:
                 assert is_leap is not None
                 doy = _compute_day_of_year(month, day, is_leap, p, nodes, initializers)
+            if need_dim:
+                assert is_leap is not None
+                dim = _compute_days_in_month(month, is_leap, p, nodes, initializers)
 
         for comp in transformer.components:
             out_name = output_names.get(f"{col}__{comp}", f"{col}__{comp}")
@@ -509,28 +541,69 @@ def _of_to_onnx_nodes(
                 week = _compute_week(jdn, p, nodes, initializers)
                 nodes.append(oh.make_node("Cast", inputs=[week], outputs=[out_name], to=TensorProto.DOUBLE))
 
+            # ── Period boundaries ─────────────────────────────────────────────
+            elif comp == "days_in_month":
+                assert dim is not None
+                nodes.append(oh.make_node("Cast", inputs=[dim], outputs=[out_name], to=TensorProto.DOUBLE))
+            elif comp in _BOUNDARY_COMPONENTS:
+                flag = _period_boundary(comp, month, day, dim, p, nodes, initializers)
+                nodes.append(oh.make_node("Cast", inputs=[flag], outputs=[out_name], to=TensorProto.DOUBLE))
+
     return nodes, initializers
+
+
+_BOUNDARY_COMPONENTS = frozenset({
+    "month_start", "month_end", "quarter_start", "quarter_end", "year_start", "year_end",
+})
+
+
+def _period_boundary(comp: str, month: str, day: str, dim: str | None,
+                     p: str, nodes: list, initializers: list) -> str:
+    """Return a BOOL tensor: is the date the first/last day of its month/quarter/year."""
+    def c(name: str, val: int) -> str:
+        initializers.append(onnx.numpy_helper.from_array(np.array([val], dtype=np.int64), name=name))
+        return name
+
+    def eq(a: str, b: str, out: str) -> str:
+        nodes.append(oh.make_node("Equal", [a, b], [out]))
+        return out
+
+    def both(a: str, b: str, out: str) -> str:
+        nodes.append(oh.make_node("And", [a, b], [out]))
+        return out
+
+    q = f"{p}__{comp}"
+    if comp in ("month_start", "quarter_start", "year_start"):
+        first = eq(day, c(f"{q}_c1", 1), f"{q}_first")
+        if comp == "month_start":
+            return first
+        if comp == "year_start":
+            return both(first, eq(month, c(f"{q}_c1m", 1), f"{q}_jan"), f"{q}_flag")
+        # quarter_start: (month - 1) % 3 == 0
+        m1 = f"{q}_m1"
+        mod = f"{q}_mod"
+        nodes.append(oh.make_node("Sub", [month, c(f"{q}_c1s", 1)], [m1]))
+        nodes.append(oh.make_node("Mod", [m1, c(f"{q}_c3", 3)], [mod]))
+        return both(first, eq(mod, c(f"{q}_c0", 0), f"{q}_qmon"), f"{q}_flag")
+    if comp == "year_end":
+        dec = eq(month, c(f"{q}_c12", 12), f"{q}_dec")
+        return both(dec, eq(day, c(f"{q}_c31", 31), f"{q}_d31"), f"{q}_flag")
+    assert dim is not None
+    last = eq(day, dim, f"{q}_last")
+    if comp == "month_end":
+        return last
+    # quarter_end: month % 3 == 0
+    mod = f"{q}_mod"
+    nodes.append(oh.make_node("Mod", [month, c(f"{q}_c3", 3)], [mod]))
+    return both(last, eq(mod, c(f"{q}_c0", 0), f"{q}_qmon"), f"{q}_flag")
 
 
 # ── CyclicFeatures ────────────────────────────────────────────────────────────
 
-@get_output_columns.register(CyclicFeatures)
-def _cf_output_columns(transformer: CyclicFeatures, input_columns: list[str]) -> list[str]:
-    generated = [
-        f"{col}__{comp}__sin{int(a) if a == int(a) else round(a, 2)}"
-        for col in (transformer.subset or [])
-        for comp in transformer.components
-        for a in transformer.angles
-    ]
-    if transformer.drop_columns:
-        dropped = set(transformer.subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
 
 @get_input_onnx_type.register(CyclicFeatures)
 def _cf_input_type(transformer: CyclicFeatures, col: str) -> int:
-    if col in (transformer.subset or []):
+    if col in (transformer._subset or []):
         return TensorProto.INT64
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
     if dtype in (pl.String, pl.Utf8):
@@ -542,7 +615,7 @@ def _cf_input_type(transformer: CyclicFeatures, col: str) -> int:
 def _cf_output_type(transformer: CyclicFeatures, col: str) -> int:
     # Not using _output_dtypes here: sine features are hardcoded to FLOAT regardless
     # of float_datatype, while _output_dtypes declares Float64.
-    for dt_col in (transformer.subset or []):
+    for dt_col in (transformer._subset or []):
         if col == dt_col:
             return TensorProto.INT64
         for comp in transformer.components:
@@ -568,9 +641,10 @@ def _cf_to_onnx_nodes(
     For day_of_month the factor is 2π / days_in_month (row-level), computed
     from the Richards algorithm + leap year correction.
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "CyclicFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset_set = set(transformer.subset or [])
+    subset_set = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in subset_set and col in output_names:
@@ -578,7 +652,7 @@ def _cf_to_onnx_nodes(
 
     angles_rad = [a * pi / 180.0 for a in transformer.angles]
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         ts_in = input_names[col]
@@ -701,35 +775,6 @@ def _cf_to_onnx_nodes(
 
 
 # ── DiffFeatures ──────────────────────────────────────────────────────────────
-
-_UNIT_NAMES = {"d": "days", "h": "hours", "m": "minutes", "s": "seconds"}
-
-
-def _diff_cols_used(transformer: DiffFeatures) -> set[str]:
-    cols: set[str] = set()
-    if transformer.column_pairs:
-        for a, b in transformer.column_pairs:
-            cols.update([a, b])
-    if transformer.reference_dates:
-        cols.update(transformer.reference_dates.keys())
-    return cols
-
-
-@get_output_columns.register(DiffFeatures)
-def _df_output_columns(transformer: DiffFeatures, input_columns: list[str]) -> list[str]:
-    generated: list[str] = []
-    if transformer.column_pairs:
-        for a, b in transformer.column_pairs:
-            for u in transformer.units:
-                generated.append(f"{a}_minus_{b}__{_UNIT_NAMES[u]}")
-    if transformer.reference_dates:
-        for col in transformer.reference_dates:
-            for u in transformer.units:
-                generated.append(f"{col}_since_ref__{_UNIT_NAMES[u]}")
-    dt_cols = _diff_cols_used(transformer)
-    if transformer.drop_columns:
-        return [c for c in input_columns if c not in dt_cols] + generated
-    return list(input_columns) + generated
 
 
 @get_input_onnx_type.register(DiffFeatures)
@@ -1025,18 +1070,9 @@ def _compute_days_in_month(month: str, is_leap: str,
     return dim
 
 
-@get_output_columns.register(TimeBinFeatures)
-def _tbf_output_columns(transformer: TimeBinFeatures, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__{b}" for col in (transformer.subset or []) for b in transformer.bin_types]
-    if transformer.drop_columns:
-        dropped = set(transformer.subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
-
 @get_input_onnx_type.register(TimeBinFeatures)
 def _tbf_input_type(transformer: TimeBinFeatures, col: str) -> int:
-    if col in (transformer.subset or []):
+    if col in (transformer._subset or []):
         return TensorProto.INT64
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
     if dtype in (pl.String, pl.Utf8):
@@ -1049,7 +1085,7 @@ def _tbf_output_type(transformer: TimeBinFeatures, col: str) -> int:
     declared = resolve_declared_output_dtype(transformer, col)
     if declared is not None:
         return declared
-    for dt_col in (transformer.subset or []):
+    for dt_col in (transformer._subset or []):
         if col == dt_col:
             return TensorProto.INT64
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
@@ -1071,9 +1107,10 @@ def _tbf_to_onnx_nodes(
     season / time_of_month / time_of_year: month + day via Richards algorithm
       (Unix days → Gregorian calendar using only Add / Mul / Div / Sub).
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "TimeBinFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    subset_set = set(transformer.subset or [])
+    subset_set = set(transformer._subset or [])
     all_bins = list(transformer.bin_types)
     generated_set = {f"{col}__{b}" for col in subset_set for b in all_bins}
 
@@ -1087,7 +1124,7 @@ def _tbf_to_onnx_nodes(
     need_cal  = any(b in _cal_bins  for b in all_bins)
     need_day  = "day" in all_bins
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         ts_in = input_names[col]
@@ -1279,19 +1316,10 @@ def _ref_dt_to_ticks(ref_dt: _datetime, time_unit: str) -> int:
     return int(total_seconds * scale)
 
 
-@get_output_columns.register(DurationToDatetime)
-def _dtd_output_columns(transformer: DurationToDatetime, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__datetime" for col in transformer.subset]
-    if transformer.drop_columns:
-        dropped = set(transformer.subset)
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
-
 @get_input_onnx_type.register(DurationToDatetime)
 def _dtd_input_type(transformer: DurationToDatetime, col: str) -> int:
     # Numeric offset columns are int64
-    if col in transformer.subset:
+    if col in transformer._subset:
         return TensorProto.INT64
     # Column-based reference date is a datetime → physical int64
     if transformer._is_column_reference and col == transformer.reference_date:
@@ -1308,7 +1336,7 @@ def _dtd_output_type(transformer: DurationToDatetime, col: str) -> int:
     if declared is not None:
         return declared
     # Offset columns passed through (drop_columns=False)
-    if col in transformer.subset:
+    if col in transformer._subset:
         return TensorProto.INT64
     # Column-based reference date passed through
     if transformer._is_column_reference and col == transformer.reference_date:
@@ -1339,8 +1367,8 @@ def _dtd_to_onnx_nodes(
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
-    subset_set = set(transformer.subset)
-    generated_set = {f"{col}__datetime" for col in transformer.subset}
+    subset_set = set(transformer._subset)
+    generated_set = {f"{col}__datetime" for col in transformer._subset}
 
     # Pass through non-subset, non-generated columns
     for col, in_name in input_names.items():
@@ -1349,7 +1377,7 @@ def _dtd_to_onnx_nodes(
 
     # Pass through offset columns when drop_columns=False
     if not transformer.drop_columns:
-        for col in transformer.subset:
+        for col in transformer._subset:
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
@@ -1384,7 +1412,7 @@ def _dtd_to_onnx_nodes(
         if errors == "raise":
             raise OnnxNotSupportedError(msg)
         # Emit each offset column as a stand-in for its datetime output so the graph stays valid.
-        for col in transformer.subset:
+        for col in transformer._subset:
             if col in input_names:
                 dt_out = output_names.get(f"{col}__datetime", f"{col}__datetime")
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[dt_out]))
@@ -1395,7 +1423,7 @@ def _dtd_to_onnx_nodes(
         onnx.numpy_helper.from_array(np.array([factor], dtype=np.int64), name=factor_name)
     )
 
-    for col in transformer.subset:
+    for col in transformer._subset:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -1436,25 +1464,9 @@ def _holiday_days_array(transformer: HolidayFeatures) -> np.ndarray:
     ).reshape(1, -1)
 
 
-@get_output_columns.register(HolidayFeatures)
-def _hf_output_columns(transformer: HolidayFeatures, input_columns: list[str]) -> list[str]:
-    dist_feats = {"nearest_holiday_distance", "days_to_holiday", "days_from_holiday"}
-    generated = [
-        f"{col}__{feat}"
-        for col in (transformer.subset or [])
-        for feat in transformer.features
-        # distance features are only generated when holidays were fitted (mirrors Polars)
-        if feat not in dist_feats or transformer._holidays
-    ]
-    if transformer.drop_columns:
-        dropped = set(transformer.subset or [])
-        return [c for c in input_columns if c not in dropped] + generated
-    return list(input_columns) + generated
-
-
 @get_input_onnx_type.register(HolidayFeatures)
 def _hf_input_type(transformer: HolidayFeatures, col: str) -> int:
-    if col in (transformer.subset or []):
+    if col in (transformer._subset or []):
         return TensorProto.INT64  # datetime/date → physical int64
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
     if dtype in (pl.String, pl.Utf8):
@@ -1466,7 +1478,7 @@ def _hf_input_type(transformer: HolidayFeatures, col: str) -> int:
 def _hf_output_type(transformer: HolidayFeatures, col: str) -> int:
     # Not using _output_dtypes here: features are hardcoded to DOUBLE regardless of
     # float_datatype, while _output_dtypes declares Float64.
-    subset = set(transformer.subset or [])
+    subset = set(transformer._subset or [])
     for dt_col in subset:
         if col == dt_col:
             return TensorProto.INT64
@@ -1501,10 +1513,11 @@ def _hf_to_onnx_nodes(
         days_to_holiday          = ReduceMin(Where(neg_diff < 0, BIG, neg_diff), axis=1);  -1 if BIG
         days_from_holiday        = ReduceMin(Where(diff < 0, BIG, diff), axis=1);           -1 if BIG
     """
+    _check_utc_extraction(transformer, list(transformer._subset or []), "HolidayFeatures")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
 
-    subset_set = set(transformer.subset or [])
+    subset_set = set(transformer._subset or [])
     all_feats = set(transformer.features)
     generated_set = {f"{col}__{feat}" for col in subset_set for feat in all_feats}
 
@@ -1515,7 +1528,7 @@ def _hf_to_onnx_nodes(
 
     if not transformer._holidays:
         # No holidays fitted: is_holiday → all False; distance features not generated (mirrors Polars)
-        for col in (transformer.subset or []):
+        for col in (transformer._subset or []):
             if col not in input_names:  # pragma: no cover
                 continue
             if not transformer.drop_columns and col in output_names:
@@ -1544,7 +1557,7 @@ def _hf_to_onnx_nodes(
 
     holiday_arr = _holiday_days_array(transformer)  # [1, M]
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]

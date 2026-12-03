@@ -211,3 +211,25 @@ def test_transform_null_maps_to_missing_category():
         }
     )
     assert_frame_equal(transformed_X, expected_X, check_column_order=False)
+
+
+def test_refit_learns_new_categories():
+    """fit must not store learned categories in the column_categories parameter."""
+    encoder = OneHotEncoder().fit(pl.DataFrame({"c": ["a", "b"]}))
+    assert encoder.column_categories is None
+    assert encoder.column_categories_ == {"c": ["a", "b"]}
+    encoder.fit(pl.DataFrame({"c": ["x", "y"]}))
+    assert encoder.column_categories_ == {"c": ["x", "y"]}
+    assert encoder._column_mapping == {"c": ["c__x", "c__y"]}
+
+
+def test_given_column_categories_are_kept():
+    encoder = OneHotEncoder(column_categories={"c": ["a"]}).fit(pl.DataFrame({"c": ["a", "b"]}))
+    assert encoder.column_categories == {"c": ["a"]}
+    assert encoder.subset_ == ["c"]
+
+
+def test_inverse_transform_without_categorical_column_is_identity():
+    X = pl.DataFrame({"A": [1.0, 2.0]})
+    enc = OneHotEncoder().fit(X)
+    assert_frame_equal(enc.inverse_transform(X), X)

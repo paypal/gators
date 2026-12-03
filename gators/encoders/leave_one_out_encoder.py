@@ -47,19 +47,19 @@ class LeaveOneOutEncoder(_BaseEncoder):
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
     shape: (7, 3)
-    ┌───────┬──────────────────────────┬───────┐
-    │ target┆ category__encode_loo     ┆ value │
-    │ ---   ┆ ---                      ┆ ---   │
-    │ i64   ┆ f64                      ┆ i64   │
-    ╞═══════╪══════════════════════════╪═══════╡
-    │ 1     ┆ 0.571429                 ┆ 1     │
-    │ 0     ┆ 0.571429                 ┆ 2     │
-    │ 1     ┆ 0.571429                 ┆ 3     │
-    │ 0     ┆ 0.571429                 ┆ 4     │
-    │ 0     ┆ 0.666667                 ┆ 5     │
-    │ 1     ┆ 0.571429                 ┆ 6     │
-    │ 1     ┆ 0.571429                 ┆ 7     │
-    └───────┴──────────────────────────┴───────┘
+    ┌────────┬───────┬───────────────────┐
+    │ target ┆ value ┆ category__loo_enc │
+    │ ---    ┆ ---   ┆ ---               │
+    │ i64    ┆ i64   ┆ f64               │
+    ╞════════╪═══════╪═══════════════════╡
+    │ 1      ┆ 1     ┆ 0.634921          │
+    │ 0      ┆ 2     ┆ 0.535714          │
+    │ 1      ┆ 3     ┆ 0.634921          │
+    │ 0      ┆ 4     ┆ 0.535714          │
+    │ 0      ┆ 5     ┆ 0.634921          │
+    │ 1      ┆ 6     ┆ 0.535714          │
+    │ 1      ┆ 7     ┆ 0.535714          │
+    └────────┴───────┴───────────────────┘
 
     Example with no smoothing:
 
@@ -69,25 +69,29 @@ class LeaveOneOutEncoder(_BaseEncoder):
     ...     "value": [1, 2, 3, 4, 5]
     ... })
     >>> encoder = LeaveOneOutEncoder(subset=["category"], smoothing=0.0)
-    >>> _ = encoder.fit(X, y="target")
+    >>> _ = encoder.fit(X, y=X["target"])
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 3)
-    ┌───────┬─────────────────────────┬───────┐
-    │ target┆ category__encode_loo    ┆ value │
-    │ ---   ┆ ---                     ┆ ---   │
-    │ i64   ┆ f64                     ┆ i64   │
-    ╞═══════╪═════════════════════════╪═══════╡
-    │ 1     ┆ 0.666667                ┆ 1     │
-    │ 0     ┆ 0.666667                ┆ 2     │
-    │ 1     ┆ 0.500000                ┆ 3     │
-    │ 0     ┆ 0.500000                ┆ 4     │
-    │ 1     ┆ 0.500000                ┆ 5     │
-    └───────┴─────────────────────────┴───────┘
+    ┌────────┬───────┬───────────────────┐
+    │ target ┆ value ┆ category__loo_enc │
+    │ ---    ┆ ---   ┆ ---               │
+    │ i64    ┆ i64   ┆ f64               │
+    ╞════════╪═══════╪═══════════════════╡
+    │ 1      ┆ 1     ┆ 0.666667          │
+    │ 0      ┆ 2     ┆ 0.666667          │
+    │ 1      ┆ 3     ┆ 0.666667          │
+    │ 0      ┆ 4     ┆ 0.5               │
+    │ 1      ┆ 5     ┆ 0.5               │
+    └────────┴───────┴───────────────────┘
     """
 
     smoothing: float = Field(default=0.0, ge=0.0)
     global_mean_: float = 0.0
+
+    def _default_fill_value(self) -> float:
+        """Encode unknown categories as the target mean unless ``unknown_value`` is set."""
+        return self.global_mean_
 
     def fit(self, X: pl.DataFrame, y: pl.Series) -> "LeaveOneOutEncoder":
         """Fit the transformer by computing leave-one-out target statistics.
@@ -112,8 +116,8 @@ class LeaveOneOutEncoder(_BaseEncoder):
         if y is None:
             raise ValueError("LeaveOneOutEncoder requires a target variable (y) for fitting.")
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
@@ -129,7 +133,7 @@ class LeaveOneOutEncoder(_BaseEncoder):
         # Add target as temporary column for grouping
         X_with_target = X.with_columns(y.alias("__target__"))
 
-        for col in self.subset:
+        for col in self._subset:
             # Calculate sum and count for each category
             category_stats = X_with_target.group_by(col).agg(
                 [
@@ -189,7 +193,8 @@ class LeaveOneOutEncoder(_BaseEncoder):
                 cat: mean_val
                 for cat, mean_val in zip(
                     category_means[col].to_list(),
-                    category_means[f"{col}__loo_enc"].to_list(), strict=False,
+                    category_means[f"{col}__loo_enc"].to_list(),
+                    strict=False,
                 )
                 if mean_val is not None  # Extra safety check
             }
@@ -203,7 +208,7 @@ class LeaveOneOutEncoder(_BaseEncoder):
             if self.inplace
             else [name for names in self._column_mapping.values() for name in names]
         )
-        self._output_dtypes = dict.fromkeys(targeted, pl.Float64)
+        self._declare_output_dtypes(targeted)
 
         return self
 
@@ -220,19 +225,28 @@ class LeaveOneOutEncoder(_BaseEncoder):
         pl.DataFrame
             Transformed DataFrame with leave-one-out encoded columns.
         """
-        # Use global mean as default for unseen categories
-        default_value = self.global_mean_
-
+        self._validate(X, self.mapping_)
         expressions = [
-            pl.col(col)
-            .replace_strict(mapping, default=default_value, return_dtype=pl.Float64)
-            .alias(self._column_mapping[col][0])
+            self._encode_expr(col, mapping).alias(self._column_mapping[col][0])
             for col, mapping in self.mapping_.items()
         ]
 
         X = X.with_columns(expressions)
 
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
 
         return X
+
+    def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Not supported: leave-one-out encodings of the training rows are row-dependent.
+
+        Raises
+        ------
+        NotImplementedError
+            Always.
+        """
+        raise NotImplementedError(
+            "LeaveOneOutEncoder does not support inverse_transform: its training "
+            "encodings depend on the row's own target, not only on the category."
+        )

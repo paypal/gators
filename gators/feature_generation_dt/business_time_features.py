@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _ALL_FEATURES_ORDER = [
     "is_business_hour",
@@ -21,7 +21,7 @@ class BusinessTimeFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of datetime columns to extract features from. If None, all datetime columns
         will be used.
     business_hours_start : int, default=9
@@ -65,17 +65,16 @@ class BusinessTimeFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> print(result)
     shape: (4, 3)
-    ┌─────────────────────┬───────────────────┬─────────────────┐
-    │ timestamp           ┆ timestamp__is_bus ┆ timestamp__is_b │
-    │ ---                 ┆ iness_hour        ┆ usiness_day     │
-    │ datetime[μs]        ┆ ---               ┆ ---             │
-    │                     ┆ bool              ┆ bool            │
-    ├─────────────────────┼───────────────────┼─────────────────┤
-    │ 2024-01-15 08:00:00 ┆ false             ┆ true            │
-    │ 2024-01-15 10:30:00 ┆ true              ┆ true            │
-    │ 2024-01-15 18:00:00 ┆ false             ┆ true            │
-    │ 2024-01-20 10:00:00 ┆ true              ┆ false           │
-    └─────────────────────┴───────────────────┴─────────────────┘
+    ┌─────────────────────┬─────────────────────────────┬────────────────────────────┐
+    │ timestamp           ┆ timestamp__is_business_hour ┆ timestamp__is_business_day │
+    │ ---                 ┆ ---                         ┆ ---                        │
+    │ datetime[μs]        ┆ f64                         ┆ f64                        │
+    ╞═════════════════════╪═════════════════════════════╪════════════════════════════╡
+    │ 2024-01-15 08:00:00 ┆ 0.0                         ┆ 1.0                        │
+    │ 2024-01-15 10:30:00 ┆ 1.0                         ┆ 1.0                        │
+    │ 2024-01-15 18:00:00 ┆ 0.0                         ┆ 1.0                        │
+    │ 2024-01-20 10:00:00 ┆ 1.0                         ┆ 0.0                        │
+    └─────────────────────┴─────────────────────────────┴────────────────────────────┘
 
     **Example 2: Time of business day classification**
 
@@ -88,17 +87,16 @@ class BusinessTimeFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> print(result)
     shape: (4, 2)
-    ┌─────────────────────┬─────────────────────────────┐
-    │ timestamp           ┆ timestamp__time_of_business │
-    │ ---                 ┆ _day                        │
-    │ datetime[μs]        ┆ ---                         │
-    │                     ┆ str                         │
-    ├─────────────────────┼─────────────────────────────┤
-    │ 2024-01-15 08:00:00 ┆ before_hours                │
-    │ 2024-01-15 10:30:00 ┆ during_hours                │
-    │ 2024-01-15 18:00:00 ┆ after_hours                 │
-    │ 2024-01-20 10:00:00 ┆ weekend                     │
-    └─────────────────────┴─────────────────────────────┘
+    ┌─────────────────────┬─────────────────────────────────┐
+    │ timestamp           ┆ timestamp__time_of_business_da… │
+    │ ---                 ┆ ---                             │
+    │ datetime[μs]        ┆ str                             │
+    ╞═════════════════════╪═════════════════════════════════╡
+    │ 2024-01-15 08:00:00 ┆ before_hours                    │
+    │ 2024-01-15 10:30:00 ┆ during_hours                    │
+    │ 2024-01-15 18:00:00 ┆ after_hours                     │
+    │ 2024-01-20 10:00:00 ┆ weekend                         │
+    └─────────────────────┴─────────────────────────────────┘
 
     **Example 3: All features with custom hours**
 
@@ -111,7 +109,7 @@ class BusinessTimeFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     business_hours_start: int = 9
     business_hours_end: int = 17
     weekend_days: list[int] = [5, 6]
@@ -169,12 +167,12 @@ class BusinessTimeFeatures(_BaseTransformer):
         BusinessTimeFeatures
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.Datetime or dtype == pl.Date
             ]
 
-        for col in self.subset:
+        for col in self._subset:
             dtype = X.schema[col]
             if hasattr(dtype, 'time_unit'):
                 self._dt_units[col] = dtype.time_unit  # 'us', 'ms', or 'ns'
@@ -186,7 +184,7 @@ class BusinessTimeFeatures(_BaseTransformer):
         # No renaming option for this transformer: default name is also the final name.
         ordered_features = [f for f in _ALL_FEATURES_ORDER if f in self.features]
         self._column_mapping = {
-            col: [f"{col}__{feature}" for feature in ordered_features] for col in self.subset
+            col: [f"{col}__{feature}" for feature in ordered_features] for col in self._subset
         }
         self._output_dtypes = {
             new: (pl.String if new.endswith("__time_of_business_day") else pl.Float64)
@@ -209,12 +207,12 @@ class BusinessTimeFeatures(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with business time features.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         new_columns = []
 
-        for col in self.subset:
+        for col in self._subset:
             hour = pl.col(col).dt.hour()
             weekday = pl.col(col).dt.weekday()
 
@@ -253,7 +251,7 @@ class BusinessTimeFeatures(_BaseTransformer):
 
         X = X.with_columns(new_columns)
 
-        if self.drop_columns and self.subset is not None:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            X = X.drop(self._subset)
 
         return X

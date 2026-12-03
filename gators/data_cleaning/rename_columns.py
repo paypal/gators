@@ -26,20 +26,21 @@ class RenameColumns(_BaseTransformer):
     ...     "col3": [1, 2, 3, 4]
     ... })
     >>> transformer = RenameColumns(column_mapping={"col1": "column1", "col2": "column2", "col3": "column3"})
-    >>> transformer.fit(X)
+    >>> _ = transformer.fit(X)
     ...
     >>> transformed_X = transformer.transform(X)
     >>> print(transformed_X)
     shape: (4, 3)
-    ┌────────┬────────┬────────┐
-    │ column1│ column2│ column3│
-    │ str    │ str    │ i64    │
-    ├────────┼────────┼────────┤
-    │ a      │  x     │  1     │
-    │ a      │  x     │  2     │
-    │ b      │  x     │  3     │
-    │ c      │  y     │  4     │
-    └────────┴────────┴────────┘
+    ┌─────────┬─────────┬─────────┐
+    │ column1 ┆ column2 ┆ column3 │
+    │ ---     ┆ ---     ┆ ---     │
+    │ str     ┆ str     ┆ i64     │
+    ╞═════════╪═════════╪═════════╡
+    │ a       ┆ x       ┆ 1       │
+    │ a       ┆ x       ┆ 2       │
+    │ b       ┆ x       ┆ 3       │
+    │ c       ┆ y       ┆ 4       │
+    └─────────┴─────────┴─────────┘
     """
 
     column_mapping: dict[str, str]

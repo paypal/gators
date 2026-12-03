@@ -4,7 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class DropHighNaNRatio(_BaseTransformer):
@@ -15,15 +15,11 @@ class DropHighNaNRatio(_BaseTransformer):
     ----------
     max_ratio : float
         Maximum allowed ratio of NaN values (0.0-1.0). Columns with NaN ratio >= max_ratio will be dropped.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to check for high NaN ratio. If None, all columns are checked.
 
     Examples
     --------
-    Initializing and using `DropHighNaNRatio` transformer.
-
-    Example when `drop_columns` is True and `columns` is None:
-
     >>> import polars as pl
     >>> from gators.data_cleaning import DropHighNaNRatio
     >>> X = pl.DataFrame({
@@ -31,79 +27,44 @@ class DropHighNaNRatio(_BaseTransformer):
     ...     "col2": ["x", "x", "x", None],
     ...     "col3": [1, 2, None, None]
     ... })
+
+    With ``subset=None`` every column is checked; ``col3`` is half null:
+
     >>> transformer = DropHighNaNRatio(max_ratio=0.5)
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 1)
-    ┌─────┐
-    │ col1│
-    │ str │
-    ├─────┤
-    │  a  │
-    │ None│
-    │  b  │
-    │  c  │
-    └─────┘
-
-    Example when `drop_columns` is True and `columns` is a subset:
-
-    >>> transformer = DropHighNaNRatio(max_ratio=0.5, subset=['col2', 'col3'])
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
+    >>> _ = transformer.fit(X)
+    >>> print(transformer.transform(X))
     shape: (4, 2)
-    ┌─────┬─────┐
-    │ col1│ col2│
-    │ str │ str │
-    ├─────┼─────┤
-    │  a  │  x  │
-    │ None│  x  │
-    │  b  │  x  │
-    │  c  │ None│
-    └─────┴─────┘
+    ┌──────┬──────┐
+    │ col1 ┆ col2 │
+    │ ---  ┆ ---  │
+    │ str  ┆ str  │
+    ╞══════╪══════╡
+    │ a    ┆ x    │
+    │ null ┆ x    │
+    │ b    ┆ x    │
+    │ c    ┆ null │
+    └──────┴──────┘
 
-    Example when `drop_columns` is False and `columns` is None:
+    With a subset, only those columns can be dropped:
 
-    >>> transformer = DropHighNaNRatio(max_ratio=0.5)
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 3)
-    ┌─────┬─────┬──────┐
-    │ col1│ col2│ col3 │
-    │ str │ str │ i64  │
-    ├─────┼─────┼──────┤
-    │  a  │  x  │   1  │
-    │ None│  x  │   2  │
-    │  b  │  x  │ None │
-    │  c  │ None│ None │
-    └─────┴─────┴──────┘
-
-    Example when `drop_columns` is False and `columns` is a subset:
-
-    >>> transformer = DropHighNaNRatio(max_ratio=0.5, subset=['col2', 'col3'])
-    >>> transformer.fit(X)
-    ...
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 3)
-    ┌─────┬─────┬──────┐
-    │ col1│ col2│ col3 │
-    │ str │ str │ i64  │
-    ├─────┼─────┼──────┤
-    │  a  │  x  │   1  │
-    │ None│  x  │   2  │
-    │  b  │  x  │ None │
-    │  c  │ None│ None │
-    └─────┴─────┴──────┘
+    >>> transformer = DropHighNaNRatio(max_ratio=0.25, subset=["col2"])
+    >>> _ = transformer.fit(X)
+    >>> print(transformer.transform(X))
+    shape: (4, 2)
+    ┌──────┬──────┐
+    │ col1 ┆ col3 │
+    │ ---  ┆ ---  │
+    │ str  ┆ i64  │
+    ╞══════╪══════╡
+    │ a    ┆ 1    │
+    │ null ┆ 2    │
+    │ b    ┆ null │
+    │ c    ┆ null │
+    └──────┴──────┘
     """
 
     max_ratio: Annotated[float, Field(ge=0.0, le=1.0)]
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     _to_drop: list[str] = PrivateAttr(default_factory=list)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "DropHighNaNRatio":
@@ -121,9 +82,9 @@ class DropHighNaNRatio(_BaseTransformer):
         DropHighNaNRatio
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = list(X.columns)
-        ratios = X[self.subset].with_columns(pl.all().is_null()).mean().row(0, named=True)
+        if not self._subset:
+            self._subset = list(X.columns)
+        ratios = X[self._subset].with_columns(pl.all().is_null()).mean().row(0, named=True)
         self._to_drop = [col for col, ratio in ratios.items() if ratio >= self.max_ratio]
         return self
 

@@ -49,17 +49,17 @@ class CombineFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result
     shape: (5, 5)
-    ┌───────┬───────┬───────┬────────┬──────────────┐
+    ┌──────┬──────┬───────┬────────┬────────────┐
     │ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ cat1__cat2 │
-    │ ---   ┆ ---   ┆ ---   ┆ ---    ┆ ---          │
-    │ str   ┆ str   ┆ str   ┆ i64    ┆ str          │
-    ╞═══════╪═══════╪═══════╪════════╪══════════════╡
-    │ A     ┆ X     ┆ US    ┆ 100    ┆ A_X          │
-    │ A     ┆ Y     ┆ US    ┆ 200    ┆ A_Y          │
-    │ B     ┆ X     ┆ UK    ┆ 150    ┆ B_X          │
-    │ B     ┆ Y     ┆ UK    ┆ 300    ┆ B_Y          │
-    │ A     ┆ X     ┆ CA    ┆ 250    ┆ A_X          │
-    └───────┴───────┴───────┴────────┴──────────────┘
+    │ ---  ┆ ---  ┆ ---   ┆ ---    ┆ ---        │
+    │ str  ┆ str  ┆ str   ┆ i64    ┆ str        │
+    ╞══════╪══════╪═══════╪════════╪════════════╡
+    │ A    ┆ X    ┆ US    ┆ 100    ┆ A_X        │
+    │ A    ┆ Y    ┆ US    ┆ 200    ┆ A_Y        │
+    │ B    ┆ X    ┆ UK    ┆ 150    ┆ B_X        │
+    │ B    ┆ Y    ┆ UK    ┆ 300    ┆ B_Y        │
+    │ A    ┆ X    ┆ CA    ┆ 250    ┆ A_X        │
+    └──────┴──────┴───────┴────────┴────────────┘
 
     **Example 2: Multiple combinations**
 
@@ -69,17 +69,17 @@ class CombineFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result
     shape: (5, 6)
-    ┌───────┬───────┬───────┬────────┬──────────────┬───────────────┐
-    │ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ cat1__cat2 ┆ cat1__addr1  │
-    │ ---   ┆ ---   ┆ ---   ┆ ---    ┆ ---          ┆ ---           │
-    │ str   ┆ str   ┆ str   ┆ i64    ┆ str          ┆ str           │
-    ╞═══════╪═══════╪═══════╪════════╪══════════════╪═══════════════╡
-    │ A     ┆ X     ┆ US    ┆ 100    ┆ A_X          ┆ A_US          │
-    │ A     ┆ Y     ┆ US    ┆ 200    ┆ A_Y          ┆ A_US          │
-    │ B     ┆ X     ┆ UK    ┆ 150    ┆ B_X          ┆ B_UK          │
-    │ B     ┆ Y     ┆ UK    ┆ 300    ┆ B_Y          ┆ B_UK          │
-    │ A     ┆ X     ┆ CA    ┆ 250    ┆ A_X          ┆ A_CA          │
-    └───────┴───────┴───────┴────────┴──────────────┴───────────────┘
+    ┌──────┬──────┬───────┬────────┬────────────┬─────────────┐
+    │ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ cat1__cat2 ┆ cat1__addr1 │
+    │ ---  ┆ ---  ┆ ---   ┆ ---    ┆ ---        ┆ ---         │
+    │ str  ┆ str  ┆ str   ┆ i64    ┆ str        ┆ str         │
+    ╞══════╪══════╪═══════╪════════╪════════════╪═════════════╡
+    │ A    ┆ X    ┆ US    ┆ 100    ┆ A_X        ┆ A_US        │
+    │ A    ┆ Y    ┆ US    ┆ 200    ┆ A_Y        ┆ A_US        │
+    │ B    ┆ X    ┆ UK    ┆ 150    ┆ B_X        ┆ B_UK        │
+    │ B    ┆ Y    ┆ UK    ┆ 300    ┆ B_Y        ┆ B_UK        │
+    │ A    ┆ X    ┆ CA    ┆ 250    ┆ A_X        ┆ A_CA        │
+    └──────┴──────┴───────┴────────┴────────────┴─────────────┘
 
     **Example 3: Custom separator and column names**
 
@@ -91,17 +91,17 @@ class CombineFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result
     shape: (5, 5)
-    ┌───────┬───────┬───────┬────────┬──────────┐
-    │ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ uid      │
-    │ ---   ┆ ---   ┆ ---   ┆ ---    ┆ ---      │
-    │ str   ┆ str   ┆ str   ┆ i64    ┆ str      │
-    ╞═══════╪═══════╪═══════╪════════╪══════════╡
-    │ A     ┆ X     ┆ US    ┆ 100    ┆ A|X|US   │
-    │ A     ┆ Y     ┆ US    ┆ 200    ┆ A|Y|US   │
-    │ B     ┆ X     ┆ UK    ┆ 150    ┆ B|X|UK   │
-    │ B     ┆ Y     ┆ UK    ┆ 300    ┆ B|Y|UK   │
-    │ A     ┆ X     ┆ CA    ┆ 250    ┆ A|X|CA   │
-    └───────┴───────┴───────┴────────┴──────────┘
+    ┌──────┬──────┬───────┬────────┬────────┐
+    │ cat1 ┆ cat2 ┆ addr1 ┆ amount ┆ uid    │
+    │ ---  ┆ ---  ┆ ---   ┆ ---    ┆ ---    │
+    │ str  ┆ str  ┆ str   ┆ i64    ┆ str    │
+    ╞══════╪══════╪═══════╪════════╪════════╡
+    │ A    ┆ X    ┆ US    ┆ 100    ┆ A|X|US │
+    │ A    ┆ Y    ┆ US    ┆ 200    ┆ A|Y|US │
+    │ B    ┆ X    ┆ UK    ┆ 150    ┆ B|X|UK │
+    │ B    ┆ Y    ┆ UK    ┆ 300    ┆ B|Y|UK │
+    │ A    ┆ X    ┆ CA    ┆ 250    ┆ A|X|CA │
+    └──────┴──────┴───────┴────────┴────────┘
 
     **Example 4: Creating UIDs for fraud detection**
 

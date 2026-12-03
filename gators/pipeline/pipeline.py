@@ -13,50 +13,49 @@ from typing import Any
 import polars as pl
 
 from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import _source_columns as _transformer_source_columns
 
 
-def _step_stats(X: pl.DataFrame) -> str:
-    """Return a compact stats string for a DataFrame (used by verbose mode)."""
+def _step_stats(X: pl.DataFrame | pl.LazyFrame) -> str:
+    """Return a compact stats string for a frame (used by verbose mode).
+
+    A LazyFrame is not collected: only its column count is reported.
+    """
+    if isinstance(X, pl.LazyFrame):
+        return f"lazy  cols={len(X.collect_schema())}"
     n_nulls = sum(X.null_count().row(0))
     return f"rows={len(X)}  cols={len(X.columns)}  nulls={n_nulls}"
 
 
-def _transformer_source_columns(transformer: Any) -> list[str]:
-    """Return every column name a transformer reads from.
+def _check_y_aligned(name: str, transformer: Any, X: Any, y: Any) -> None:
+    """Raise if a step changed the number of rows of ``X`` without realigning ``y``."""
+    if y is None or not isinstance(X, pl.DataFrame) or not hasattr(y, "__len__"):
+        return
+    if len(y) != X.height:
+        raise ValueError(
+            f"Pipeline step {name!r} ({type(transformer).__name__}) returned {X.height} rows "
+            f"but y has {len(y)} values. A step that removes rows must implement "
+            "`transform_x_y(X, y)` so the pipeline can realign y."
+        )
 
-    Most transformers expose their inputs via ``subset``, but feature generators
-    such as ``GeneralizedRatioFeatures``, ``HHIFeatures`` and
-    ``RowStatisticsFeatures`` key their source columns under different attribute
-    names (``column_groups``, ``numerator_columns``/``denominator_columns``)
-    instead. Both lineage tracing (``get_initial_features``) and step pruning
-    (``trim_to``) need this full set to avoid dropping/ignoring columns those
-    generators still depend on.
-    """
-    cols: list[str] = list(getattr(transformer, "subset", None) or [])
-    for op in getattr(transformer, "operations", None) or []:
-        if isinstance(op, dict) and "column" in op:
-            cols.append(op["column"])
-    for pair in getattr(transformer, "column_pairs", None) or []:
-        cols.extend(pair)
-    for col in getattr(transformer, "by", None) or []:
-        cols.append(col)
-    group_by = getattr(transformer, "group_by_column", None)
-    if group_by:
-        cols.append(group_by)
 
-    column_groups = getattr(transformer, "column_groups", None)
-    if isinstance(column_groups, dict):
-        for group in column_groups.values():
-            cols.extend(group)
-    elif column_groups:
-        for group in column_groups:
-            cols.extend(group)
+def _step_transform_x_y(name: str, transformer: Any, X: Any, y: Any) -> tuple[Any, Any]:
+    """Apply a fitted step to ``(X, y)``; steps without ``transform_x_y`` keep ``y``."""
+    method = getattr(transformer, "transform_x_y", None)
+    X_out, y_out = method(X, y) if method is not None else (transformer.transform(X), y)
+    _check_y_aligned(name, transformer, X_out, y_out)
+    return X_out, y_out
 
-    for attr in ("numerator_columns", "denominator_columns"):
-        for group in getattr(transformer, attr, None) or []:
-            cols.extend(group)
 
-    return cols
+def _step_fit_transform_x_y(name: str, transformer: Any, X: Any, y: Any) -> tuple[Any, Any]:
+    """Fit and apply a step to ``(X, y)``, honouring any custom ``fit_transform``."""
+    method = getattr(transformer, "_fit_transform_x_y", None)
+    if method is not None:
+        X_out, y_out = method(X, y)
+    else:
+        X_out, y_out = transformer.fit_transform(X, y=y), y
+    _check_y_aligned(name, transformer, X_out, y_out)
+    return X_out, y_out
 
 
 class Pipeline(_BaseTransformer):
@@ -77,20 +76,54 @@ class Pipeline(_BaseTransformer):
         name, row count, column count, total null count, and wall-clock time.
         When ``False`` there is zero measurement overhead.
 
+    Notes
+    -----
+    **Steps that remove rows, and the target.** Row-removing steps
+    (``DropDuplicateRows``, ``DropMissingRows``, ``OutlierTrimmer``) implement
+    ``transform_x_y(X, y)``, which returns ``(X, y)`` with the same rows kept. The
+    pipeline uses it to keep ``y`` aligned:
+
+    - ``fit(X, y)`` and ``fit_transform(X, y)`` fit each step on the ``y`` realigned by
+      the steps before it, so a supervised step placed after a row filter sees the
+      matching target.
+    - ``transform_x_y(X, y)`` applies the fitted steps and returns the transformed
+      frame with the realigned target. Use it to get the training target that matches
+      the transformed training frame.
+    - ``transform(X)`` returns ``X`` only. Row-removing steps still remove rows, with
+      the rule fitted at training time, as ``DropDuplicateRows`` always has. When every
+      inference row needs a prediction, leave row-removing steps out of the inference
+      pipeline.
+
+    Steps without ``transform_x_y`` (for example sklearn transformers) leave ``y``
+    unchanged. If such a step changes the number of rows while ``y`` is given, ``fit``,
+    ``fit_transform`` and ``transform_x_y`` raise ``ValueError`` instead of silently
+    misaligning ``y``.
+
+    The target itself is encoded outside the pipeline with
+    ``gators.encoders.LabelEncoder`` (see its notes).
+
     Examples
     --------
+    >>> import polars as pl
     >>> from gators.pipeline import Pipeline
     >>> from gators.imputers import NumericImputer, StringImputer
     >>> from gators.encoders import WOEEncoder
     >>>
+    >>> X_train = pl.DataFrame({
+    ...     "num_col": [1.0, None, 3.0, 4.0, 5.0, 6.0],
+    ...     "cat_col": ["a", "b", None, "a", "b", "a"],
+    ... })
+    >>> y_train = pl.Series("y", [1, 0, 0, 1, 0, 1])
     >>> steps = [
     ...     ('numeric_imputer', NumericImputer(strategy='median')),
     ...     ('string_imputer', StringImputer(strategy='constant', value='MISSING')),
     ...     ('woe_encoder', WOEEncoder(subset=['cat_col']))
     ... ]
     >>> pipe = Pipeline(steps=steps)
-    >>> pipe.fit(X_train, y=y_train)
+    >>> _ = pipe.fit(X_train, y=y_train)
     >>> X_transformed = pipe.transform(X_train)
+    >>> X_transformed.columns
+    ['num_col', 'cat_col']
     """
 
     steps: list[tuple[str, Any]]
@@ -110,6 +143,12 @@ class Pipeline(_BaseTransformer):
             If any transformer is missing fit or transform methods.
         """
         for name, transformer in self.steps:
+            if getattr(transformer, "_transforms_target", False):
+                raise TypeError(
+                    f"Step '{name}' ({type(transformer).__name__}) transforms the target y, "
+                    "not X, and cannot be a Pipeline step. Encode y before fitting the "
+                    "pipeline, e.g. `y_encoded = LabelEncoder().fit_transform(y)`."
+                )
             if not hasattr(transformer, "fit"):
                 raise TypeError(
                     f"All steps must have a 'fit' method. "
@@ -161,17 +200,23 @@ class Pipeline(_BaseTransformer):
         name, transformer = self.steps[ind]
         return transformer
 
+    def _required_columns(self) -> list[str] | None:
+        """Return no columns: each step checks the columns it reads at transform."""
+        return []
+
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "Pipeline":
         """Fit all transformers in the pipeline.
 
         Fits each transformer sequentially, transforming the data before
         fitting the next transformer. This ensures each transformer sees
-        the output of the previous transformer.
+        the output of the previous transformer. When a step removes rows,
+        the next steps are fitted on ``y`` with the same rows removed.
 
         Parameters
         ----------
-        X : pl.DataFrame
-            Input DataFrame to fit.
+        X : pl.DataFrame or pl.LazyFrame
+            Input DataFrame to fit. A LazyFrame is collected once, because fitting
+            needs the data.
         y : pl.Series, default=None
             Target series for supervised transformers (e.g., WOEEncoder).
 
@@ -187,12 +232,12 @@ class Pipeline(_BaseTransformer):
                 t0 = time.perf_counter()
                 in_stats = _step_stats(X_transformed)
 
-            # Fit the transformer
+            # Fit the transformer on the target realigned by the previous steps
             transformer.fit(X_transformed, y=y)
 
             # Transform for the next step (except for the last step in fit)
             if step_idx < len(self.steps) - 1:
-                X_transformed = transformer.transform(X_transformed)
+                X_transformed, y = _step_transform_x_y(name, transformer, X_transformed, y)
 
             if self.verbose:
                 elapsed = time.perf_counter() - t0
@@ -203,18 +248,35 @@ class Pipeline(_BaseTransformer):
 
         return self
 
-    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
+    def transform(self, X: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         """Transform data by applying all transformers in sequence.
 
         Parameters
         ----------
-        X : pl.DataFrame
-            Input DataFrame to transform.
+        X : pl.DataFrame or pl.LazyFrame
+            Input frame to transform. A LazyFrame is passed lazily through every step,
+            so the whole pipeline becomes one Polars query that runs on ``collect()``.
+            Steps that need the data in memory (``KNNImputer``, ``IterativeImputer``)
+            collect it at their position in the pipeline.
 
         Returns
         -------
-        pl.DataFrame
-            Transformed DataFrame.
+        pl.DataFrame or pl.LazyFrame
+            Transformed frame, of the same type as ``X``.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.pipeline import Pipeline
+        >>> from gators.imputers import NumericImputer
+        >>> from gators.scalers import MinmaxScaler
+        >>> X = pl.DataFrame({"a": [0.0, None, 4.0]})
+        >>> pipe = Pipeline(
+        ...     steps=[("impute", NumericImputer(strategy="mean")), ("scale", MinmaxScaler())]
+        ... ).fit(X)
+        >>> out = pipe.transform(X.lazy())
+        >>> type(out).__name__, out.collect()["a"].to_list()
+        ('LazyFrame', [0.0, 0.5, 1.0])
         """
         X_transformed = X
 
@@ -235,7 +297,114 @@ class Pipeline(_BaseTransformer):
 
         return X_transformed
 
-    def fit_transform(self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None) -> pl.DataFrame:
+    def transform_x_y(
+        self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
+    ) -> tuple[pl.DataFrame | pl.LazyFrame, Any]:
+        """Transform ``X`` through every step and return it with ``y`` realigned.
+
+        Row-removing steps drop the same rows from ``y``; the other steps leave it
+        unchanged.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Input DataFrame. A LazyFrame stays lazy through the steps that keep every
+            row; a row-removing step collects it when ``y`` is given, because ``y`` is
+            aligned by row position.
+        y : pl.Series, array-like or None, default=None
+            Target aligned with the rows of ``X``.
+
+        Returns
+        -------
+        tuple[pl.DataFrame or pl.LazyFrame, Any]
+            The transformed frame and the target for its rows.
+
+        Raises
+        ------
+        NotFittedError
+            If the pipeline has not been fitted yet.
+        ValueError
+            If a step without ``transform_x_y`` changes the number of rows.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.pipeline import Pipeline
+        >>> from gators.data_cleaning import DropDuplicateRows
+        >>> X = pl.DataFrame({"a": [1, 1, 2]})
+        >>> y = pl.Series("y", [0, 0, 1])
+        >>> pipe = Pipeline(steps=[("dedup", DropDuplicateRows())]).fit(X, y)
+        >>> Xt, yt = pipe.transform_x_y(X, y)
+        >>> Xt["a"].to_list(), yt.to_list()
+        ([1, 2], [0, 1])
+        """
+        self.check_is_fitted()
+        X_transformed = X
+        for step_idx, (name, transformer) in enumerate(self.steps):
+            if self.verbose:
+                t0 = time.perf_counter()
+                in_stats = _step_stats(X_transformed)
+
+            X_transformed, y = _step_transform_x_y(name, transformer, X_transformed, y)
+
+            if self.verbose:
+                elapsed = time.perf_counter() - t0
+                out_stats = _step_stats(X_transformed)
+                print(
+                    f"[Pipeline] transform_x_y   {step_idx + 1}/{len(self.steps)} · {name}"
+                    f"  |  in: {in_stats}  →  out: {out_stats}  ({elapsed:.3f}s)"
+                )
+        return X_transformed, y
+
+    def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Apply each step's ``inverse_transform`` in reverse order.
+
+        Parameters
+        ----------
+        X : pl.DataFrame
+            Output of ``transform``.
+
+        Returns
+        -------
+        pl.DataFrame
+            Frame mapped back through every step.
+
+        Raises
+        ------
+        NotImplementedError
+            If a step does not support ``inverse_transform``; the message names it.
+
+        Examples
+        --------
+        >>> import polars as pl
+        >>> from gators.pipeline import Pipeline
+        >>> from gators.scalers import MinmaxScaler, StandardScaler
+        >>> X = pl.DataFrame({"A": [1.0, 2.0, 3.0]})
+        >>> pipe = Pipeline(steps=[("mm", MinmaxScaler()), ("std", StandardScaler())]).fit(X)
+        >>> pipe.inverse_transform(pipe.transform(X))["A"].round(6).to_list()
+        [1.0, 2.0, 3.0]
+        """
+        if isinstance(X, pl.LazyFrame):
+            X = X.collect()
+        for name, transformer in reversed(self.steps):
+            inverse = getattr(transformer, "inverse_transform", None)
+            if inverse is None:
+                raise NotImplementedError(
+                    f"Pipeline step {name!r} ({type(transformer).__name__}) does not "
+                    "support inverse_transform."
+                )
+            try:
+                X = inverse(X)
+            except NotImplementedError as exc:
+                raise NotImplementedError(
+                    f"Pipeline step {name!r} ({type(transformer).__name__}) does not "
+                    f"support inverse_transform: {exc}"
+                ) from exc
+        return X
+
+    def fit_transform(
+        self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None
+    ) -> pl.DataFrame | pl.LazyFrame:
         """Fit all transformers and transform the data.
 
         Fits and transforms each transformer sequentially. This is more
@@ -245,15 +414,23 @@ class Pipeline(_BaseTransformer):
         ----------
         X : pl.DataFrame or pl.LazyFrame
             Input DataFrame to fit and transform. A LazyFrame is collected once
-            before fitting.
+            before fitting, and the result is returned as a LazyFrame.
         y : pl.Series, default=None
             Target series for supervised transformers.
 
         Returns
         -------
-        pl.DataFrame
-            Transformed DataFrame.
+        pl.DataFrame or pl.LazyFrame
+            Transformed frame, of the same type as ``X``. Steps after a row-removing
+            step are fitted on the realigned ``y``; call ``transform_x_y(X, y)`` to get
+            that target as well.
         """
+        return self._fit_transform_x_y(X, y)[0]
+
+    def _fit_transform_x_y(
+        self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
+    ) -> tuple[pl.DataFrame, Any]:
+        """Fit and transform every step, threading the realigned ``y`` through them."""
         if isinstance(X, pl.LazyFrame):
             X = X.collect()
         X_transformed = X
@@ -264,7 +441,7 @@ class Pipeline(_BaseTransformer):
                 in_stats = _step_stats(X_transformed)
 
             # Fit and transform the data, honouring any custom fit_transform
-            X_transformed = transformer.fit_transform(X_transformed, y=y)
+            X_transformed, y = _step_fit_transform_x_y(name, transformer, X_transformed, y)
 
             if self.verbose:
                 elapsed = time.perf_counter() - t0
@@ -278,7 +455,7 @@ class Pipeline(_BaseTransformer):
         if hasattr(X, "columns"):
             self._input_columns = list(X.columns)
             self._input_dtypes = dict(zip(X.columns, X.dtypes, strict=False))
-        return X_transformed
+        return X_transformed, y
 
     def get_params(self, deep: bool = True) -> dict:
         """Get parameters for this estimator.
@@ -461,17 +638,13 @@ class Pipeline(_BaseTransformer):
         ...     ("select", SelectColumns(subset=["A", "B"])),
         ...     ("scale",  StandardScaler()),
         ... ])
-        >>> pipe.fit(X)
+        >>> _ = pipe.fit(X)
         >>> pipe.get_initial_features()
         ['A', 'B']
         """
         self.check_is_fitted()
 
-        try:
-            from ..onnx_converters import get_output_columns as _get_output_columns
-        except ImportError:  # pragma: no cover
-            # Fallback when onnx is not installed: return all initial columns
-            return list(self._input_columns)
+        from ..onnx_converters import get_output_columns as _get_output_columns
 
         # ── Phase 1: forward simulation ──────────────────────────────────────
         # Compute the column list at each step boundary [0=initial, 1=after step 0, …]
@@ -563,17 +736,14 @@ class Pipeline(_BaseTransformer):
         ...     ("poly",  PolynomialFeatures(subset=["A", "B", "C"], degree=2)),
         ...     ("scale", StandardScaler()),
         ... ])
-        >>> pipe.fit(X)
+        >>> _ = pipe.fit(X)
         >>> trimmed = pipe.trim_to(["A", "B", "C"])
         >>> [name for name, _ in trimmed.steps]
         ['imp', 'scale']
         """
         self.check_is_fitted()
 
-        try:
-            from ..onnx_converters import get_output_columns as _goc
-        except ImportError:  # pragma: no cover
-            return Pipeline(steps=list(self.steps), verbose=self.verbose)
+        from ..onnx_converters import get_output_columns as _goc
 
         # Forward simulation: column set at each boundary
         col_at: list[list[str]] = [list(self._input_columns)]
@@ -624,12 +794,19 @@ class Pipeline(_BaseTransformer):
         for j, i in enumerate(sorted_keep):
             name, transformer = self.steps[i]
             available = set(trimmed_cols[j])  # cols before step i in trimmed pipeline
-            orig_subset = set(getattr(transformer, "subset", None) or [])
+            orig_subset = set(getattr(transformer, "_subset", None) or [])
             t = copy.deepcopy(transformer)
 
-            if hasattr(t, "subset") and t.subset:
-                t.subset = [c for c in t.subset if c in available]
-            new_subset = set(getattr(t, "subset", None) or [])
+            if getattr(t, "_subset", None):
+                t._subset = [c for c in t._subset if c in available]
+            # The step now receives only the trimmed pipeline's columns at this point,
+            # so its fitted schema (checked at transform) is narrowed to match.
+            if isinstance(t, _BaseTransformer):
+                t._input_columns = [c for c in t._input_columns if c in available]
+                t._input_dtypes = {
+                    c: d for c, d in t._input_dtypes.items() if c in available
+                }
+            new_subset = set(getattr(t, "_subset", None) or [])
 
             # Restrict column-keyed fitted dicts to available columns — but only when
             # a dict is actually keyed by subset column names (e.g. WOEEncoder's

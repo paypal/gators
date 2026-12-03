@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 def find_connected_components(adj_list: dict[int, set[int]]) -> list[set[int]]:
@@ -73,7 +73,7 @@ class CorrelationFilter(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric columns to consider for correlation filtering. If None, all numeric columns are used.
     max_corr : float
         Maximum allowed absolute correlation between columns. Must be > 0 and <= 1.
@@ -81,7 +81,7 @@ class CorrelationFilter(_BaseTransformer):
 
     Examples
     --------
-    >>> from correlation_filter import CorrelationFilter
+    >>> from gators.data_cleaning import CorrelationFilter
     >>> import polars as pl
 
     >>> X ={'A': [1, 2, 3, 4],
@@ -91,38 +91,40 @@ class CorrelationFilter(_BaseTransformer):
     >>> X = pl.DataFrame(X)
     >>> # Example 1
     >>> corr_filter = CorrelationFilter(max_corr=0.9)
-    >>> _ = corr_filter.fit(X, y)
+    >>> _ = corr_filter.fit(X)
     >>> result = corr_filter.transform(X)
     >>> result
-    shape: (4, 2)
-    ┌─────┬─────┐
-    │  C  │  y  │
-    │ i64 │ i64 │
-    ├─────┼─────┤
-    │  1  │  1  │
-    │  2  │  1  │
-    │  1  │  0  │
-    │  2  │  0  │
-    └─────┴─────┘
+    shape: (4, 3)
+    ┌─────┬─────┬─────┐
+    │ A   ┆ C   ┆ y   │
+    │ --- ┆ --- ┆ --- │
+    │ i64 ┆ i64 ┆ i64 │
+    ╞═════╪═════╪═════╡
+    │ 1   ┆ 1   ┆ 1   │
+    │ 2   ┆ 2   ┆ 1   │
+    │ 3   ┆ 1   ┆ 0   │
+    │ 4   ┆ 2   ┆ 0   │
+    └─────┴─────┴─────┘
 
     >>> # Example 2
     >>> corr_filter = CorrelationFilter(subset=['A', 'B'], max_corr=1)
     >>> _ = corr_filter.fit(X)
     >>> result = corr_filter.transform(X)
     >>> result
-    shape: (4, 4)
-    ┌─────┬─────┬─────┬─────┐
-    │  A  │  B  │  C  │  y  │
-    │ i64 │ i64 │ i64 │ i64 │
-    ├─────┼─────┼─────┼─────┤
-    │  1  │  4  │  1  │  1  │
-    │  2  │  3  │  2  │  1  │
-    │  3  │  2  │  1  │  0  │
-    │  4  │  1  │  2  │  0  │
-    └─────┴─────┴─────┴─────┘
+    shape: (4, 3)
+    ┌─────┬─────┬─────┐
+    │ A   ┆ C   ┆ y   │
+    │ --- ┆ --- ┆ --- │
+    │ i64 ┆ i64 ┆ i64 │
+    ╞═════╪═════╪═════╡
+    │ 1   ┆ 1   ┆ 1   │
+    │ 2   ┆ 2   ┆ 1   │
+    │ 3   ┆ 1   ┆ 0   │
+    │ 4   ┆ 2   ┆ 0   │
+    └─────┴─────┴─────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     max_corr: Annotated[float, Field(gt=0.0, le=1.0)]
     _to_drop: list[str] = PrivateAttr(default_factory=list)
 
@@ -141,11 +143,11 @@ class CorrelationFilter(_BaseTransformer):
         CorrelationFilter
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [col for col in X.columns if X[col].dtype.is_numeric()]
+        if not self._subset:
+            self._subset = [col for col in X.columns if X[col].dtype.is_numeric()]
 
         # Filter out constant columns (zero variance) to avoid division by zero warning
-        non_constant_cols = [col for col in self.subset if X[col].std() != 0]
+        non_constant_cols = [col for col in self._subset if X[col].std() != 0]
 
         # If no non-constant columns or only one, nothing to filter
         if len(non_constant_cols) <= 1:

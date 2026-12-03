@@ -4,7 +4,8 @@ from collections.abc import Callable
 import polars as pl
 from pydantic import PrivateAttr, ValidationInfo, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..data_cleaning.cast_columns import _convert_time_zone, _output_is_tz_aware
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 
 COMPONENT_FUNCTIONS: dict[str, Callable] = {
     "century": lambda x: x.dt.century(),
@@ -21,6 +22,16 @@ COMPONENT_FUNCTIONS: dict[str, Callable] = {
     "hour": lambda x: x.dt.hour(),
     "minute": lambda x: x.dt.minute(),
     "second": lambda x: x.dt.second(),
+    # Period boundaries (dt.month_end exists in every polars>=1.0; dt.days_in_month does not)
+    "month_start": lambda x: x.dt.day() == 1,
+    "month_end": lambda x: x.dt.day() == x.dt.month_end().dt.day(),
+    "quarter_start": lambda x: (x.dt.day() == 1) & x.dt.month().is_in([1, 4, 7, 10]),
+    "quarter_end": lambda x: (
+        (x.dt.day() == x.dt.month_end().dt.day()) & x.dt.month().is_in([3, 6, 9, 12])
+    ),
+    "year_start": lambda x: (x.dt.month() == 1) & (x.dt.day() == 1),
+    "year_end": lambda x: (x.dt.month() == 12) & (x.dt.day() == 31),
+    "days_in_month": lambda x: x.dt.month_end().dt.day(),
 }
 
 
@@ -33,20 +44,35 @@ class OrdinalFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]], optional
+    subset : list[str], polars selector or None, optional
         List of datetime columns to extract features from. If None, all datetime columns
         in the dataframe will be used, by default None.
     components : list[str]
         List of date and time components to extract.
         Valid values: 'century', 'year', 'semester', 'quarter', 'month', 'week',
         'day_of_week', 'day_of_month', 'day_of_year', 'weekend', 'leap_year',
-        'hour', 'minute', 'second'.
+        'hour', 'minute', 'second', and the period boundaries 'month_start',
+        'month_end', 'quarter_start', 'quarter_end', 'year_start', 'year_end'
+        (1.0 when the date is the first or last day of the period, else 0.0) and
+        'days_in_month' (28 to 31).
     drop_columns : bool, optional
         Whether to drop the original datetime columns after feature extraction, by default False.
+    format : str or None, default=None
+        ``strftime`` format used to parse String columns in ``subset``
+        (e.g. ``"%d/%m/%Y %H:%M"``). If None, Polars infers the format.
+    time_zone : str or None, default=None
+        IANA time zone (e.g. ``"America/New_York"``) to convert Datetime columns to
+        before extracting components, so hour-of-day and calendar components are
+        local. The converted column replaces the original in the output.
+        Date columns are not affected.
+    source_time_zone : str or None, default=None
+        Time zone in which naive (zone-less) Datetime values are expressed. Naive
+        values are assumed to be UTC when ``time_zone`` is set and this is None.
+        Zoned columns keep their own zone.
 
     Examples
     --------
-    >>> from datetime_ordinal_features import OrdinalFeatures
+    >>> from gators.feature_generation_dt import OrdinalFeatures
     >>> import polars as pl
 
     >>> X ={'date': ['2023-01-01', '2023-02-01', '2023-03-01'],
@@ -58,42 +84,45 @@ class OrdinalFeatures(_BaseTransformer):
 
     **Example 1: Extract year and month from all datetime columns**
 
-    >>> transformer = DatetimeOrdinalFeatures(components=['year', 'month'], drop_columns=True)
-    >>> transformer.fit(X)
-    DatetimeOrdinalFeatures(components=['year', 'month'], drop_columns=True)
+    >>> transformer = OrdinalFeatures(components=['year', 'month'], drop_columns=True)
+    >>> _ = transformer.fit(X)
     >>> result = transformer.transform(X)
     >>> result
     shape: (3, 4)
-    ┌────────────┬──────────────┬────────────────┬─────────────────┐
-    │ date__year │ date__month  │ datetime__year │ datetime__month │
-    │    i64     │     i64      │      i64       │      i64        │
-    ├────────────┼──────────────┼────────────────┼─────────────────┤
-    │   2023     │      1       │      2023      │       1         │
-    │   2023     │      2       │      2023      │       2         │
-    │   2023     │      3       │      2023      │       3         │
-    └────────────┴──────────────┴────────────────┴─────────────────┘
+    ┌────────────┬─────────────┬────────────────┬─────────────────┐
+    │ date__year ┆ date__month ┆ datetime__year ┆ datetime__month │
+    │ ---        ┆ ---         ┆ ---            ┆ ---             │
+    │ f64        ┆ f64         ┆ f64            ┆ f64             │
+    ╞════════════╪═════════════╪════════════════╪═════════════════╡
+    │ 2023.0     ┆ 1.0         ┆ 2023.0         ┆ 1.0             │
+    │ 2023.0     ┆ 2.0         ┆ 2023.0         ┆ 2.0             │
+    │ 2023.0     ┆ 3.0         ┆ 2023.0         ┆ 3.0             │
+    └────────────┴─────────────┴────────────────┴─────────────────┘
 
     **Example 2: Extract from specific column, keep original**
 
-    >>> transformer = DatetimeOrdinalFeatures(subset=['date'], components=['month', 'weekend'], drop_columns=False)
-    >>> transformer.fit(X)
-    DatetimeOrdinalFeatures(subset=['date'], components=['month', 'weekend'], drop_columns=False)
+    >>> transformer = OrdinalFeatures(subset=['date'], components=['month', 'weekend'], drop_columns=False)
+    >>> _ = transformer.fit(X)
     >>> result = transformer.transform(X)
     >>> result
-    shape: (3, 5)
-    ┌────────────┬─────────────────────┬──────────────┬───────────────┐
-    │    date    │       datetime      │ date__month  │ date__weekend │
-    │    date    │      datetime       │     i64      │      bool     │
-    ├────────────┼─────────────────────┼──────────────┼───────────────┤
-    │ 2023-01-01 │ 2023-01-01T00:00:00 │      1       │     true      │
-    │ 2023-02-01 │ 2023-02-01T12:00:00 │      2       │     false     │
-    │ 2023-03-01 │ 2023-03-01T23:59:59 │      3       │     false     │
-    └────────────┴─────────────────────┴──────────────┴───────────────┘
+    shape: (3, 4)
+    ┌────────────┬─────────────────────┬─────────────┬───────────────┐
+    │ date       ┆ datetime            ┆ date__month ┆ date__weekend │
+    │ ---        ┆ ---                 ┆ ---         ┆ ---           │
+    │ date       ┆ datetime[μs]        ┆ f64         ┆ f64           │
+    ╞════════════╪═════════════════════╪═════════════╪═══════════════╡
+    │ 2023-01-01 ┆ 2023-01-01 00:00:00 ┆ 1.0         ┆ 1.0           │
+    │ 2023-02-01 ┆ 2023-02-01 12:00:00 ┆ 2.0         ┆ 0.0           │
+    │ 2023-03-01 ┆ 2023-03-01 23:59:59 ┆ 3.0         ┆ 0.0           │
+    └────────────┴─────────────────────┴─────────────┴───────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     components: list[str]
     drop_columns: bool = False
+    format: str | None = None
+    time_zone: str | None = None
+    source_time_zone: str | None = None
     _dt_units: dict[str, str] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
@@ -122,17 +151,17 @@ class OrdinalFeatures(_BaseTransformer):
         OrdinalFeatures
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.Datetime or dtype == pl.Date
             ]
 
-        for col in self.subset:
+        for col in self._subset:
             dtype = X.schema[col]
             self._dt_units[col] = dtype.time_unit if hasattr(dtype, 'time_unit') else 'date'
 
         self._column_mapping = {
-            col: [f"{col}__{comp}" for comp in self.components] for col in self.subset
+            col: [f"{col}__{comp}" for comp in self.components] for col in self._subset
         }
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
@@ -145,14 +174,26 @@ class OrdinalFeatures(_BaseTransformer):
 
         Parameters
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
-        # Parse datetime columns only if needed
+        # Parse String columns and convert time zones only if needed
+        schema = _schema(X)
+        convert_tz = bool(self.time_zone or self.source_time_zone)
         datetime_conversions = []
-        for col in self.subset:
-            if X.schema[col] != pl.Datetime:
-                datetime_conversions.append(pl.col(col).str.to_datetime().alias(col))
+        for col in self._subset:
+            dtype = schema[col]
+            expr: pl.Expr | None = None
+            if dtype == pl.String:
+                expr = pl.col(col).str.to_datetime(format=self.format)
+            if convert_tz and dtype in (pl.String, pl.Datetime):
+                base = expr if expr is not None else pl.col(col)
+                expr = _convert_time_zone(
+                    base, _output_is_tz_aware(base, col, dtype),
+                    self.time_zone, self.source_time_zone,
+                )
+            if expr is not None:
+                datetime_conversions.append(expr.alias(col))
 
         if datetime_conversions:
             X = X.with_columns(datetime_conversions)
@@ -160,10 +201,10 @@ class OrdinalFeatures(_BaseTransformer):
         # Build all features in one list to minimize with_columns calls
         all_features = [
             COMPONENT_FUNCTIONS[comp](pl.col(col)).cast(pl.Float64).alias(f"{col}__{comp}")
-            for col in self.subset
+            for col in self._subset
             for comp in self.components
         ]
 
         X = X.with_columns(all_features)
 
-        return X.drop(self.subset) if (self.drop_columns and self.subset is not None) else X
+        return X.drop(self._subset) if (self.drop_columns and self._subset is not None) else X

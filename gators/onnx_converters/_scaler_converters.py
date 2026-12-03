@@ -6,14 +6,17 @@ Importing this module registers all supported converters.
 Supported
 ---------
 StandardScaler         : (X - mean) / std
-MinmaxScaler           : (X - min) * (1 / (max - min))
+MinmaxScaler           : (X - min) * ((b - a) / (max - min)) + a, feature_range=(a, b)
+MaxAbsScaler           : X * (1 / max|X|)
 RobustScaler           : (X - median) * scale
 Log1pScaler            : log1p(X)  —  base e, 2, or 10
 ArcSinhScaler          : Asinh(X)
 ArcSinSquareRootScaler : Asin(Sqrt(X))
+Normalizer             : X / row norm (l1, l2 or max)
 PowerScaler            : Pow(X, power)
 BoxCox                 : (X^λ - 1) / λ  (or Log(X) when λ=0)
-YeoJohnson             : two-branch power transform; lambda fixed at fit time
+QuantileTransformer    : interpolation over the stored quantiles (+ normal ppf, Acklam approximation)
+YeoJohnson             : two-branch power transform; lambda given or estimated at fit time
 """
 from __future__ import annotations
 
@@ -24,8 +27,11 @@ from ..scalers.arcsin_squareroot_scaler import ArcSinSquareRootScaler
 from ..scalers.arcsinh_scaler import ArcSinhScaler
 from ..scalers.box_cox import BoxCox
 from ..scalers.log1p_scaler import Log1pScaler
+from ..scalers.max_abs_scaler import MaxAbsScaler
 from ..scalers.minmax_scaler import MinmaxScaler
+from ..scalers.normalizer import Normalizer
 from ..scalers.power_scaler import PowerScaler
+from ..scalers.quantile_transformer import BOUNDS_THRESHOLD, QuantileTransformer
 from ..scalers.robust_scaler import RobustScaler
 from ..scalers.standard_scaler import StandardScaler
 from ..scalers.yeo_johnson import YeoJohnson
@@ -57,13 +63,13 @@ def _standard_scaler_to_onnx_nodes(
     """
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
-    targeted = set(transformer.subset or [])
+    targeted = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
         if col not in targeted:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -103,7 +109,7 @@ def _col_passthrough_and_targeted(
 ) -> tuple[list[onnx.NodeProto], set[str]]:
     """Emit Identity nodes for non-targeted columns; return set of targeted column names."""
     if targeted is None:
-        targeted = set(transformer.subset or [])
+        targeted = set(transformer._subset or [])
     nodes = [
         oh.make_node("Identity", inputs=[v], outputs=[output_names[k]])
         for k, v in input_names.items()
@@ -121,10 +127,14 @@ def _minmax_scaler_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "coerce",
 ) -> tuple[list, list]:
-    """(X - min) * (1/(max-min))  as  Mul(Sub(X, offset), scale)."""
+    """(X - min) * ((b-a)/(max-min)) + a  as  Add(Mul(Sub(X, offset), scale), a).
+
+    The Add node is only emitted when ``feature_range`` does not start at 0.
+    """
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer.subset or []):
+    out_min = transformer.feature_range[0]
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -135,7 +145,42 @@ def _minmax_scaler_to_onnx_nodes(
         initializers.append(_make_init(offset_init, transformer._offset[col], onnx_type))
         initializers.append(_make_init(scale_init, transformer._scale[col], onnx_type))
         nodes.append(oh.make_node("Sub", inputs=[in_name, offset_init], outputs=[sub_out]))
-        nodes.append(oh.make_node("Mul", inputs=[sub_out, scale_init], outputs=[out_name]))
+        if not out_min:
+            nodes.append(oh.make_node("Mul", inputs=[sub_out, scale_init], outputs=[out_name]))
+            continue
+        mul_out, min_init = f"{p}__mul", f"{p}__range_min"
+        initializers.append(_make_init(min_init, out_min, onnx_type))
+        nodes.append(oh.make_node("Mul", inputs=[sub_out, scale_init], outputs=[mul_out]))
+        nodes.append(oh.make_node("Add", inputs=[mul_out, min_init], outputs=[out_name]))
+    return nodes, initializers
+
+
+# ── MaxAbsScaler ──────────────────────────────────────────────────────────────
+
+@to_onnx_nodes.register(MaxAbsScaler)
+def _max_abs_scaler_to_onnx_nodes(
+    transformer: MaxAbsScaler,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "coerce",
+) -> tuple[list, list]:
+    """X * (1 / max|X|)  as  Mul(X, scale)."""
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
+    initializers: list = []
+    for col in (transformer._subset or []):
+        if col not in input_names:  # pragma: no cover
+            continue
+        in_name = input_names[col]
+        scale_init = f"{in_name}__MaxAbsScaler__scale"
+        onnx_type = get_input_onnx_type(transformer, col)
+        initializers.append(_make_init(scale_init, transformer._scale[col], onnx_type))
+        nodes.append(
+            oh.make_node(
+                "Mul",
+                inputs=[in_name, scale_init],
+                outputs=[col_out_name(transformer, col, output_names)],
+            )
+        )
     return nodes, initializers
 
 
@@ -151,7 +196,7 @@ def _robust_scaler_to_onnx_nodes(
     """scale * (X - median)."""
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -179,7 +224,7 @@ def _log1p_scaler_to_onnx_nodes(
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
     base = transformer.base
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -212,7 +257,7 @@ def _arcsinh_scaler_to_onnx_nodes(
 ) -> tuple[list, list]:
     """Asinh(X).  onnxruntime only supports Asinh for float32; Cast-bridges when input is float64."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -240,7 +285,7 @@ def _arcsin_sqrt_scaler_to_onnx_nodes(
     """Asin(Sqrt(X)).  onnxruntime only supports Asin for float32; Cast-bridges when input is float64."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -270,7 +315,7 @@ def _power_scaler_to_onnx_nodes(
     """Pow(X, power)."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer.subset or []):
+    for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -292,12 +337,12 @@ def _boxcox_to_onnx_nodes(
     errors: str = "coerce",
 ) -> tuple[list, list]:
     """(X^λ - 1) / λ  (or Log(X) when λ≈0).  λ is fixed at fit time."""
-    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer.lambdas))
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer._lambdas))
     initializers: list = []
-    for col in transformer.lambdas:
+    for col in transformer._lambdas:
         if col not in input_names:  # pragma: no cover
             continue
-        lam = transformer.lambdas[col]
+        lam = transformer._lambdas[col]
         in_name = input_names[col]
         out_name = col_out_name(transformer, col, output_names)
         p = f"{in_name}__BoxCox"
@@ -336,12 +381,12 @@ def _yeo_johnson_to_onnx_nodes(
         λ≠2: -((-X+1)^(2-λ) - 1) / (2-λ)
         λ=2: -log(-X+1)
     """
-    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer.lambdas))
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer._lambdas))
     initializers: list = []
-    for col in transformer.lambdas:
+    for col in transformer._lambdas:
         if col not in input_names:  # pragma: no cover
             continue
-        lam = transformer.lambdas[col]
+        lam = transformer._lambdas[col]
         in_name = input_names[col]
         out_name = col_out_name(transformer, col, output_names)
         p = f"{in_name}__YeoJohnson"
@@ -399,3 +444,206 @@ def _yeo_johnson_to_onnx_nodes(
         nodes.append(oh.make_node("Where", inputs=[ge0_out, pos_out, neg_out], outputs=[out_name]))
 
     return nodes, initializers
+
+
+# ── QuantileTransformer ───────────────────────────────────────────────────────
+
+# Acklam's rational approximation of the inverse normal CDF (relative error < 1.2e-9).
+_ACKLAM_A = (-3.969683028665376e01, 2.209460984245205e02, -2.759285104469687e02,
+             1.383577518672690e02, -3.066479806614716e01, 2.506628277459239e00)
+_ACKLAM_B = (-5.447609879822406e01, 1.615858368580409e02, -1.556989798598866e02,
+             6.680131188771972e01, -1.328068155288572e01, 1.0)
+_ACKLAM_C = (-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e00,
+             -2.549732539343734e00, 4.374664141464968e00, 2.938163982698783e00)
+_ACKLAM_D = (7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e00,
+             3.754408661907416e00, 1.0)
+_ACKLAM_P_LOW = 0.02425
+
+
+class _GraphBuilder:
+    """Collect nodes and initializers under one name prefix (unique tensor names)."""
+
+    def __init__(self, prefix: str, onnx_type: int) -> None:
+        self.prefix = prefix
+        self.onnx_type = onnx_type
+        self.np_dtype = _onnx_type_to_numpy(onnx_type)
+        self.nodes: list[onnx.NodeProto] = []
+        self.initializers: list[onnx.TensorProto] = []
+        self._n = 0
+
+    def name(self, tag: str) -> str:
+        self._n += 1
+        return f"{self.prefix}__{tag}{self._n}"
+
+    def const(self, value: Any, tag: str = "c", dtype: Any = None) -> str:
+        name = self.name(tag)
+        arr = np.asarray(value, dtype=dtype or self.np_dtype)
+        self.initializers.append(onnx.numpy_helper.from_array(arr, name=name))
+        return name
+
+    def op(self, op_type: str, *inputs: str, out: str | None = None, **attrs: Any) -> str:
+        out = out or self.name(op_type.lower())
+        self.nodes.append(oh.make_node(op_type, inputs=list(inputs), outputs=[out], **attrs))
+        return out
+
+    def poly(self, z: str, coeffs: tuple[float, ...]) -> str:
+        """Horner evaluation of coeffs[0] * z^k + ... + coeffs[-1]."""
+        acc = self.op("Mul", z, self.const([coeffs[0]]))
+        for i, c in enumerate(coeffs[1:], start=1):
+            acc = self.op("Add", acc, self.const([c]))
+            if i < len(coeffs) - 1:
+                acc = self.op("Mul", acc, z)
+        return acc
+
+
+def _quantile_uniform_nodes(g: _GraphBuilder, x: str, transformer: QuantileTransformer, col: str) -> str:
+    """Map ``x`` to [0, 1] by interpolating over the fitted quantiles.
+
+    Mirrors sklearn: mean of the ascending and descending ``np.interp`` (so repeated
+    quantiles map to the middle of their range), then the bound rules.
+    """
+
+    q = np.asarray(transformer._quantiles[col], dtype=np.float64)
+    r = np.asarray(transformer._references, dtype=np.float64)
+    n = len(q)
+    zero, one = g.const([0.0]), g.const([1.0])
+    if n >= 2:
+        dq = np.diff(q)
+        slope = np.divide(np.diff(r), dq, out=np.zeros(n - 1), where=dq > 0)
+        q_init, q_lo, r_lo, slope_init = g.const(q), g.const(q[:-1]), g.const(r[:-1]), g.const(slope)
+        x2d = g.op("Unsqueeze", x, g.const([1], dtype=np.int64))
+        axis1 = g.const([1], dtype=np.int64)
+        minus1 = g.const([-1], dtype=np.int64)
+        lo_idx, hi_idx = g.const([0], dtype=np.int64), g.const([n - 2], dtype=np.int64)
+
+        def _interp(cmp: str) -> str:
+            # segment index = (number of quantiles q with cmp(q, x)) - 1, clamped
+            hits = g.op("Cast", g.op(cmp, q_init, x2d), to=TensorProto.INT64)
+            count = g.op("ReduceSum", hits, axis1, keepdims=0)
+            idx = g.op("Max", g.op("Min", g.op("Add", count, minus1), hi_idx), lo_idx)
+            q_k = g.op("Gather", q_lo, idx, axis=0)
+            r_k = g.op("Gather", r_lo, idx, axis=0)
+            s_k = g.op("Gather", slope_init, idx, axis=0)
+            return g.op("Add", r_k, g.op("Mul", g.op("Sub", x, q_k), s_k))
+
+        forward = _interp("LessOrEqual")   # last q <= x, as np.interp ascending
+        backward = _interp("Less")         # first q >= x, as np.interp descending
+        mid = g.op("Mul", g.op("Add", forward, backward), g.const([0.5]))
+    else:
+        mid = g.const([r[0]])
+    q_first, q_last = g.const([q[0]]), g.const([q[-1]])
+    # np.interp returns the end references outside the quantile range
+    mid = g.op(
+        "Where", g.op("Greater", x, q_last), g.const([r[-1]]),
+        g.op("Where", g.op("Less", x, q_first), g.const([r[0]]), mid),
+    )
+    if transformer.output_distribution == "normal":
+        t = g.const([BOUNDS_THRESHOLD])
+        is_lo = g.op("Less", g.op("Sub", x, t), q_first)
+        is_hi = g.op("Greater", g.op("Add", x, t), q_last)
+    else:
+        is_lo = g.op("Equal", x, q_first)
+        is_hi = g.op("Equal", x, q_last)
+    # sklearn assigns the upper bound first, so the lower bound wins when both apply
+    return g.op("Where", is_lo, zero, g.op("Where", is_hi, one, mid))
+
+
+def _norm_ppf_nodes(g: _GraphBuilder, p: str, out: str) -> str:
+    """Inverse normal CDF of ``p``, clipped as sklearn's QuantileTransformer does."""
+    from scipy import stats
+
+
+    eps = BOUNDS_THRESHOLD - np.spacing(1)
+    p = g.op("Clip", p, g.const(eps), g.const(1 - eps))
+    one, minus2 = g.const([1.0]), g.const([-2.0])
+    # central region
+    qc = g.op("Sub", p, g.const([0.5]))
+    rc = g.op("Mul", qc, qc)
+    central = g.op("Div", g.op("Mul", g.poly(rc, _ACKLAM_A), qc), g.poly(rc, _ACKLAM_B))
+    # lower tail, and upper tail by symmetry
+    ql = g.op("Sqrt", g.op("Mul", g.op("Log", p), minus2))
+    lower = g.op("Div", g.poly(ql, _ACKLAM_C), g.poly(ql, _ACKLAM_D))
+    qu = g.op("Sqrt", g.op("Mul", g.op("Log", g.op("Sub", one, p)), minus2))
+    upper = g.op("Neg", g.op("Div", g.poly(qu, _ACKLAM_C), g.poly(qu, _ACKLAM_D)))
+    is_low = g.op("Less", p, g.const([_ACKLAM_P_LOW]))
+    is_high = g.op("Greater", p, g.const([1 - _ACKLAM_P_LOW]))
+    z = g.op("Where", is_low, lower, g.op("Where", is_high, upper, central))
+    clip_min, clip_max = stats.norm.ppf(eps), stats.norm.ppf(1 - eps)
+    return g.op("Clip", z, g.const(clip_min), g.const(clip_max), out=out)
+
+
+@to_onnx_nodes.register(QuantileTransformer)
+def _quantile_transformer_to_onnx_nodes(
+    transformer: QuantileTransformer,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "coerce",
+) -> tuple[list, list]:
+    """Piecewise-linear interpolation over the stored quantiles, then optionally the normal ppf.
+
+    The segment of each value is found by counting quantiles below it (a broadcast
+    comparison with all ``n_quantiles`` quantiles, so memory grows with rows times
+    ``n_quantiles``). The normal ppf uses Acklam's approximation (relative error
+    below 1.2e-9). Integer inputs are cast to double.
+    """
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
+    initializers: list = []
+    for col in (transformer._subset or []):
+        if col not in input_names:  # pragma: no cover
+            continue
+        in_name = input_names[col]
+        out_name = col_out_name(transformer, col, output_names)
+        onnx_type = get_input_onnx_type(transformer, col)
+        float_type = onnx_type if onnx_type in (TensorProto.FLOAT, TensorProto.DOUBLE) else TensorProto.DOUBLE
+        g = _GraphBuilder(f"{in_name}__QuantileTransformer", float_type)
+        x = in_name if float_type == onnx_type else g.op("Cast", in_name, to=float_type)
+        uniform = _quantile_uniform_nodes(g, x, transformer, col)
+        if transformer.output_distribution == "normal":
+            _norm_ppf_nodes(g, uniform, out_name)
+        else:
+            g.op("Identity", uniform, out=out_name)
+        nodes += g.nodes
+        initializers += g.initializers
+    return nodes, initializers
+
+
+# ── Normalizer ────────────────────────────────────────────────────────────────
+
+@to_onnx_nodes.register(Normalizer)
+def _normalizer_to_onnx_nodes(
+    transformer: Normalizer,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "coerce",
+) -> tuple[list, list]:
+    """X / norm(row) with norm = Sum(|x|), Sqrt(Sum(x*x)) or Max(|x|); zero norm -> 1.
+
+    NaN (how nulls reach ONNX) counts as 0 in the norm and stays NaN in the output.
+    Integer inputs are cast to double.
+    """
+    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
+    cols = [c for c in (transformer._subset or []) if c in input_names]
+    if not cols:
+        return nodes, []
+    types = {get_input_onnx_type(transformer, c) for c in cols}
+    float_type = types.pop() if len(types) == 1 and types <= {TensorProto.FLOAT, TensorProto.DOUBLE} else TensorProto.DOUBLE
+    g = _GraphBuilder(f"{input_names[cols[0]]}__Normalizer", float_type)
+    zero, one = g.const([0.0]), g.const([1.0])
+    xs, terms = {}, []
+    for col in cols:
+        x = input_names[col]
+        if get_input_onnx_type(transformer, col) != float_type:
+            x = g.op("Cast", x, to=float_type)
+        xs[col] = x
+        clean = g.op("Where", g.op("IsNaN", x), zero, x)
+        terms.append(g.op("Mul", clean, clean) if transformer.norm == "l2" else g.op("Abs", clean))
+    if transformer.norm == "max":
+        norm = g.op("Max", *terms)
+    else:
+        norm = g.op("Sum", *terms)
+        if transformer.norm == "l2":
+            norm = g.op("Sqrt", norm)
+    norm = g.op("Where", g.op("Equal", norm, zero), one, norm)
+    for col in cols:
+        g.op("Div", xs[col], norm, out=col_out_name(transformer, col, output_names))
+    return nodes + g.nodes, g.initializers

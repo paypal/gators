@@ -115,3 +115,109 @@ def test_scaler_passthrough_float_int_bool():
     np.testing.assert_array_equal(onnx_out["float64_pass"], X["float64_pass"].to_numpy(allow_copy=True))
     np.testing.assert_array_equal(onnx_out["int_pass"].astype(np.int64),  X["int_pass"].to_numpy(allow_copy=True))
     np.testing.assert_array_equal(onnx_out["bool_pass"].astype(bool),     X["bool_pass"].to_numpy(allow_copy=True))
+
+
+def test_boxcox_estimated_lambdas(df):
+    _compare(BoxCox(), df)
+
+
+def test_yeo_johnson_estimated_lambdas():
+    X = pl.DataFrame({"A": [-2.0, -0.5, 0.3, 1.0, 4.0], "B": [0.1, 0.2, 0.4, 1.5, 9.0]})
+    _compare(YeoJohnson(), X)
+
+
+@pytest.mark.parametrize("feature_range", [(-1.0, 1.0), (2.0, 5.0)])
+def test_minmax_scaler_feature_range(df, feature_range):
+    _compare(MinmaxScaler(feature_range=feature_range), df)
+
+
+def test_max_abs_scaler():
+    from gators.scalers import MaxAbsScaler
+
+    X = pl.DataFrame({"A": [-4.0, 0.0, 2.0], "B": [1.0, 5.0, 10.0], "C": [0.0, 0.0, 0.0]})
+    _compare(MaxAbsScaler(), X)
+    _compare(MaxAbsScaler(subset=["A"], inplace=False), X)
+
+
+# ── QuantileTransformer ───────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def quantile_data():
+    rng = np.random.default_rng(3)
+    fit = pl.DataFrame(
+        {"A": rng.lognormal(size=300), "B": rng.integers(0, 6, 300).astype(float), "C": rng.normal(size=300)}
+    )
+    new = pl.DataFrame(
+        {
+            "A": np.r_[rng.lognormal(size=40) * 2, [fit["A"].min(), fit["A"].max(), -1.0, 1e6]],
+            "B": np.r_[rng.integers(-1, 8, 40).astype(float), [0.0, 5.0, 2.0, 3.0]],
+            "C": np.r_[rng.normal(size=40) * 3, [fit["C"].min(), fit["C"].max(), 0.0, -50.0]],
+        }
+    )
+    return fit, new
+
+
+@pytest.mark.parametrize("output_distribution", ["uniform", "normal"])
+@pytest.mark.parametrize("n_quantiles", [2, 10, 1000])
+def test_quantile_transformer(quantile_data, output_distribution, n_quantiles):
+    from gators.scalers import QuantileTransformer
+
+    fit, new = quantile_data
+    t = QuantileTransformer(n_quantiles=n_quantiles, output_distribution=output_distribution).fit(fit)
+    onnx_out = run_onnx(to_onnx_graph(t), new)
+    assert_onnx_close(onnx_out, t.transform(new), atol=1e-6)
+
+
+def test_quantile_transformer_float32_and_not_inplace(quantile_data):
+    from gators.scalers import QuantileTransformer
+
+    fit, new = quantile_data
+    fit32 = fit.cast(pl.Float32)
+    t = QuantileTransformer(n_quantiles=50, subset=["A"], inplace=False).fit(fit32)
+    onnx_out = run_onnx(to_onnx_graph(t, float_datatype="float32"), new.cast(pl.Float32))
+    assert_onnx_close(onnx_out, t.transform(new.cast(pl.Float32)), atol=1e-5)
+
+
+def test_quantile_transformer_int_input():
+    from gators.scalers import QuantileTransformer
+
+    X = pl.DataFrame({"A": [1, 5, 2, 8, 3, 3, 9]})
+    t = QuantileTransformer(n_quantiles=4).fit(X)
+    assert_onnx_close(run_onnx(to_onnx_graph(t), X), t.transform(X), atol=1e-9)
+
+
+def test_quantile_transformer_single_row():
+    from gators.scalers import QuantileTransformer
+
+    t = QuantileTransformer().fit(pl.DataFrame({"A": [2.0]}))
+    X = pl.DataFrame({"A": [1.0, 2.0, 3.0]})
+    assert_onnx_close(run_onnx(to_onnx_graph(t), X), t.transform(X), atol=1e-9)
+
+
+# ── Normalizer ────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("norm", ["l1", "l2", "max"])
+def test_normalizer(norm):
+    from gators.scalers import Normalizer
+
+    X = pl.DataFrame({"A": [3.0, -1.0, 0.0, 2.0], "B": [4.0, 1.0, 0.0, -7.0], "C": [1.0, 2.0, 3.0, 4.0]})
+    _compare(Normalizer(norm=norm, subset=["A", "B"]), X)
+    _compare(Normalizer(norm=norm, inplace=False), X)
+
+
+def test_normalizer_float32_and_int():
+    from gators.scalers import Normalizer
+
+    X32 = pl.DataFrame({"A": [3.0, 1.0], "B": [4.0, 2.0]}).cast(pl.Float32)
+    _compare(Normalizer(), X32, float_datatype="float32")
+    _compare(Normalizer(norm="l1"), pl.DataFrame({"A": [3, 1], "B": [4, 2]}), atol=1e-9)
+
+
+def test_normalizer_without_numeric_column_passes_through():
+    from gators.scalers import Normalizer
+
+    X = pl.DataFrame({"A": ["a", "b"]})
+    out = run_onnx(to_onnx_graph(Normalizer().fit(X)), X)
+    assert out["A"].tolist() == ["a", "b"]

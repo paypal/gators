@@ -114,8 +114,8 @@ def test_round_auto_detects_numeric_only():
     t = RoundSignificantDigits(n_digits=3)
     t.fit(X)
 
-    assert "num" in t.subset
-    assert "text" not in t.subset
+    assert "num" in t.subset_
+    assert "text" not in t.subset_
 
     result = t.transform(X)
     assert result["text"].to_list() == ["hello", "world"]

@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import cast
+
 import polars as pl
 from pydantic import PrivateAttr
 
@@ -51,7 +53,7 @@ class InformationValueSelector(_BaseSelector):
     ... })
     >>> y = pl.Series("target", [1, 0, 1, 0, 1, 0])
     >>> selector = InformationValueSelector(threshold=0.02)
-    >>> selector.fit(X, y)
+    >>> _ = selector.fit(X, y)
     >>> X_transformed = selector.transform(X)
 
     With a discretizer to score numeric columns:
@@ -61,7 +63,7 @@ class InformationValueSelector(_BaseSelector):
     ...     threshold=0.02,
     ...     discretizer=EqualSizeDiscretizer(num_bins=7),
     ... )
-    >>> selector.fit(X, y)
+    >>> _ = selector.fit(X, y)
     >>> X_transformed = selector.transform(X)  # numeric columns remain numeric
     """
 
@@ -93,7 +95,11 @@ class InformationValueSelector(_BaseSelector):
         if y is None:
             raise ValueError("y must be provided for InformationValueSelector.fit()")
 
-        X_for_iv = self.discretizer.fit_transform(X) if self.discretizer is not None else X
+        X_for_iv = (
+            cast(pl.DataFrame, self.discretizer.fit_transform(X))
+            if self.discretizer is not None
+            else X
+        )
 
         iv_df = compute_iv(X_for_iv, y, regularization=self.regularization)
 

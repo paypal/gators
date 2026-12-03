@@ -56,30 +56,40 @@ class QuantileDiscretizer(_BaseDiscretizer):
     >>> discretizer = QuantileDiscretizer(
     ...     subset=['age', 'income'],
     ...     num_bins=4,
-    ...     drop_columns=True
+    ...     drop_columns=True,
+    ...     inplace=False
     ... )
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (12, 2)
-    ┌─────────────────┬──────────────────┐
-    │ age__dic_quant… ┆ income__dic_qua… │
-    │ ---             ┆ ---              │
-    │ str             ┆ str              │
-    ├─────────────────┼──────────────────┤
-    │ (-inf,33.75]    ┆ (-inf,33750.0]   │
-    │ (-inf,33.75]    ┆ (-inf,33750.0]   │
-    │ ...             ┆ ...              │
-    └─────────────────┴──────────────────┘
+    ┌───────────────────────┬──────────────────────────┐
+    │ age__discretize_quant ┆ income__discretize_quant │
+    │ ---                   ┆ ---                      │
+    │ str                   ┆ str                      │
+    ╞═══════════════════════╪══════════════════════════╡
+    │ (-inf,35.0]           ┆ (-inf,35000.0]           │
+    │ (-inf,35.0]           ┆ (-inf,35000.0]           │
+    │ (-inf,35.0]           ┆ (-inf,35000.0]           │
+    │ (-inf,35.0]           ┆ (-inf,35000.0]           │
+    │ (35.0,50.0]           ┆ (35000.0,60000.0]        │
+    │ …                     ┆ …                        │
+    │ (50.0,60.0]           ┆ (60000.0,80000.0]        │
+    │ (50.0,60.0]           ┆ (60000.0,80000.0]        │
+    │ (60.0,inf)            ┆ (80000.0,inf)            │
+    │ (60.0,inf)            ┆ (80000.0,inf)            │
+    │ (60.0,inf)            ┆ (80000.0,inf)            │
+    └───────────────────────┴──────────────────────────┘
 
     **Example 2: Custom quantiles (deciles)**
 
     >>> discretizer = QuantileDiscretizer(
     ...     subset=['income'],
     ...     quantiles=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
-    ...     drop_columns=False
+    ...     drop_columns=False,
+    ...     inplace=False
     ... )
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
 
     **Example 3: Asymmetric quantiles for skewed data**
@@ -87,9 +97,10 @@ class QuantileDiscretizer(_BaseDiscretizer):
     >>> discretizer_skewed = QuantileDiscretizer(
     ...     subset=['income'],
     ...     quantiles=[0.5, 0.75, 0.9, 0.95, 0.99],
-    ...     drop_columns=True
+    ...     drop_columns=True,
+    ...     inplace=False
     ... )
-    >>> discretizer_skewed.fit(X)
+    >>> _ = discretizer_skewed.fit(X)
     >>> transformed = discretizer_skewed.transform(X)
 
     **Example 4: Tertiles (3 bins)**
@@ -97,9 +108,10 @@ class QuantileDiscretizer(_BaseDiscretizer):
     >>> discretizer_tertile = QuantileDiscretizer(
     ...     subset=['age'],
     ...     quantiles=[0.333, 0.667],
-    ...     drop_columns=True
+    ...     drop_columns=True,
+    ...     inplace=False
     ... )
-    >>> discretizer_tertile.fit(X)
+    >>> _ = discretizer_tertile.fit(X)
     >>> transformed = discretizer_tertile.transform(X)
     """
 
@@ -139,8 +151,8 @@ class QuantileDiscretizer(_BaseDiscretizer):
             The fitted discretizer instance.
         """
         # Identify numeric columns if not specified
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in X.schema.items()
                 if dtype in [pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64]
@@ -158,7 +170,7 @@ class QuantileDiscretizer(_BaseDiscretizer):
 
         # Build expressions to compute all quantiles for all columns in a single pass
         quantile_expressions = []
-        for col in self.subset:
+        for col in self._subset:
             for i, q in enumerate(quantiles_to_use):
                 quantile_expressions.append(pl.col(col).quantile(q).alias(f"{col}__q{i}"))
 
@@ -167,7 +179,7 @@ class QuantileDiscretizer(_BaseDiscretizer):
             quantile_dict = X.select(quantile_expressions).to_dict()
 
             # Parse results back into bins structure
-            for col in self.subset:
+            for col in self._subset:
                 quantile_values = []
                 for i in range(len(quantiles_to_use)):
                     alias = f"{col}__q{i}"
@@ -200,7 +212,7 @@ class QuantileDiscretizer(_BaseDiscretizer):
 
         # Set column mapping for non-inplace mode
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__discretize_quant"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__discretize_quant"] for col in self._subset}
 
-        self._set_output_dtypes()
+        self._finalize_fit(X)
         return self

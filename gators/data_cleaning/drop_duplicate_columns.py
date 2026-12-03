@@ -34,20 +34,20 @@ class DropDuplicateColumns(_BaseTransformer):
     ...     'E': [5, 6, 7, 8]   # Duplicate of B
     ... })
     >>> remover = DropDuplicateColumns(keep='first')
-    >>> remover.fit(X)
+    >>> _ = remover.fit(X)
     >>> result = remover.transform(X)
     >>> print(result)
     shape: (4, 3)
-    ┌─────┬─────┬──────┐
-    │ A   ┆ B   ┆ D    │
-    │ --- ┆ --- ┆ ---  │
-    │ i64 ┆ i64 ┆ i64  │
-    ├─────┼─────┼──────┤
-    │ 1   ┆ 5   ┆ 9    │
-    │ 2   ┆ 6   ┆ 10   │
-    │ 3   ┆ 7   ┆ 11   │
-    │ 4   ┆ 8   ┆ 12   │
-    └─────┴─────┴──────┘
+    ┌─────┬─────┬─────┐
+    │ A   ┆ B   ┆ D   │
+    │ --- ┆ --- ┆ --- │
+    │ i64 ┆ i64 ┆ i64 │
+    ╞═════╪═════╪═════╡
+    │ 1   ┆ 5   ┆ 9   │
+    │ 2   ┆ 6   ┆ 10  │
+    │ 3   ┆ 7   ┆ 11  │
+    │ 4   ┆ 8   ┆ 12  │
+    └─────┴─────┴─────┘
 
     **Example 2: Remove duplicate columns (keep last)**
 
@@ -58,7 +58,7 @@ class DropDuplicateColumns(_BaseTransformer):
     ...     'target': [0, 1, 0]
     ... })
     >>> remover = DropDuplicateColumns(keep='last')
-    >>> remover.fit(X)
+    >>> _ = remover.fit(X)
     >>> print(f"Columns to drop: {remover.columns_to_drop_}")
     Columns to drop: ['feature_1']
     >>> print(f"Column groups: {remover.column_groups_}")
@@ -67,13 +67,13 @@ class DropDuplicateColumns(_BaseTransformer):
     >>> print(result)
     shape: (3, 3)
     ┌───────────┬───────────┬────────┐
-    │ feature_2 | feature_3 ┆ target │
-    │ ---       | ---       ┆ ---    │
-    │ f64       | f64       ┆ i64    │
-    ├───────────┼───────────┼────────┤
-    │ 4.0       | 1.0       ┆ 0      │
-    │ 5.0       | 2.0       ┆ 1      │
-    │ 6.0       | 3.0       ┆ 0      │
+    │ feature_2 ┆ feature_3 ┆ target │
+    │ ---       ┆ ---       ┆ ---    │
+    │ f64       ┆ f64       ┆ i64    │
+    ╞═══════════╪═══════════╪════════╡
+    │ 4.0       ┆ 1.0       ┆ 0      │
+    │ 5.0       ┆ 2.0       ┆ 1      │
+    │ 6.0       ┆ 3.0       ┆ 0      │
     └───────────┴───────────┴────────┘
 
     **Example 3: Check duplicate groups**
@@ -85,7 +85,7 @@ class DropDuplicateColumns(_BaseTransformer):
     ...     'd': [4, 5, 6]
     ... })
     >>> remover = DropDuplicateColumns()
-    >>> remover.fit(X)
+    >>> _ = remover.fit(X)
     >>> print(f"Kept column groups: {remover.column_groups_}")
     Kept column groups: {'a': ['b', 'c']}
     >>> result = remover.transform(X)
@@ -100,7 +100,7 @@ class DropDuplicateColumns(_BaseTransformer):
     ...     'z': [7, 8, 9]
     ... })
     >>> remover = DropDuplicateColumns()
-    >>> remover.fit(X)
+    >>> _ = remover.fit(X)
     >>> print(f"Columns to drop: {remover.columns_to_drop_}")
     Columns to drop: []
     >>> result = remover.transform(X)

@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class RareCategoryEncoder(_BaseTransformer):
@@ -11,7 +11,7 @@ class RareCategoryEncoder(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of categorical columns to encode. If None, all string, boolean, and categorical columns are selected.
     default : str, default="__RARE__"
         Value to replace rare categories with.
@@ -37,58 +37,58 @@ class RareCategoryEncoder(_BaseTransformer):
     ... })
 
     >>> encoder = RareCategoryEncoder(inplace=False)
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 2)
-    ┌───────────────────┬───────────────────┐
-    │ A__encode_rare    │ B__encode_rare    │
-    │ ---               │ ---               │
-    │ str               │ str               │
-    ├───────────────────┼───────────────────┤
-    │ cat               │ x                 │
-    │ dog               │ x                 │
-    │ cat               │ RARE              │
-    │ dog               │ RARE              │
-    │ cat               │ x                 │
-    └───────────────────┴───────────────────┘
+    shape: (5, 3)
+    ┌────────┬────────────────┬────────────────┐
+    │ target ┆ A__encode_rare ┆ B__encode_rare │
+    │ ---    ┆ ---            ┆ ---            │
+    │ i64    ┆ str            ┆ str            │
+    ╞════════╪════════════════╪════════════════╡
+    │ 1      ┆ cat            ┆ x              │
+    │ 0      ┆ dog            ┆ x              │
+    │ 1      ┆ cat            ┆ y              │
+    │ 1      ┆ dog            ┆ y              │
+    │ 0      ┆ cat            ┆ x              │
+    └────────┴────────────────┴────────────────┘
 
     >>> encoder = RareCategoryEncoder(drop_columns=False, inplace=False)
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 5)
-    ┌─────┬─────┬────────┬───────────────────┬───────────────────┐
-    │ A   │ B   │ target │ A__encode_rare    │ B__encode_rare    │
-    │ --- │ --- │ ---    │ ---               │ ---               │
-    │ str │ str │ i64    │ str               │ str               │
-    ├─────┼─────┼────────┼───────────────────┼───────────────────┤
-    │ cat │ x   │ 1      │ cat               │ x                 │
-    │ dog │ x   │ 0      │ dog               │ x                 │
-    │ cat │ y   │ 1      │ cat               │ RARE              │
-    │ dog │ y   │ 1      │ dog               │ RARE              │
-    │ cat │ x   │ 0      │ cat               │ x                 │
-    └─────┴─────┴────────┴───────────────────┴───────────────────┘
+    ┌─────┬─────┬────────┬────────────────┬────────────────┐
+    │ A   ┆ B   ┆ target ┆ A__encode_rare ┆ B__encode_rare │
+    │ --- ┆ --- ┆ ---    ┆ ---            ┆ ---            │
+    │ str ┆ str ┆ i64    ┆ str            ┆ str            │
+    ╞═════╪═════╪════════╪════════════════╪════════════════╡
+    │ cat ┆ x   ┆ 1      ┆ cat            ┆ x              │
+    │ dog ┆ x   ┆ 0      ┆ dog            ┆ x              │
+    │ cat ┆ y   ┆ 1      ┆ cat            ┆ y              │
+    │ dog ┆ y   ┆ 1      ┆ dog            ┆ y              │
+    │ cat ┆ x   ┆ 0      ┆ cat            ┆ x              │
+    └─────┴─────┴────────┴────────────────┴────────────────┘
 
     >>> encoder = RareCategoryEncoder(subset=['A'], inplace=False)
-    >>> encoder.fit(X)
+    >>> _ = encoder.fit(X)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
-    shape: (5, 4)
-    ┌─────┬─────┬────────┬───────────────────┐
-    │ A   │ B   │ target │ A__encode_rare    │
-    │ --- │ --- │ ---    │ ---               │
-    │ str │ str │ i64    │ str               │
-    ├─────┼─────┼────────┼───────────────────┤
-    │ cat │ x   │ 1      │ cat               │
-    │ dog │ x   │ 0      │ dog               │
-    │ cat │ y   │ 1      │ cat               │
-    │ dog │ y   │ 1      │ dog               │
-    │ cat │ x   │ 0      │ cat               │
-    └─────┴─────┴────────┴───────────────────┘
+    shape: (5, 3)
+    ┌─────┬────────┬────────────────┐
+    │ B   ┆ target ┆ A__encode_rare │
+    │ --- ┆ ---    ┆ ---            │
+    │ str ┆ i64    ┆ str            │
+    ╞═════╪════════╪════════════════╡
+    │ x   ┆ 1      ┆ cat            │
+    │ x   ┆ 0      ┆ dog            │
+    │ y   ┆ 1      ┆ cat            │
+    │ y   ┆ 1      ┆ dog            │
+    │ x   ┆ 0      ┆ cat            │
+    └─────┴────────┴────────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     mapping_: dict[str, dict[str, str]] = Field(default_factory=dict)
     default: str = "__RARE__"
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
@@ -112,8 +112,8 @@ class RareCategoryEncoder(_BaseTransformer):
         RareCategoryEncoder
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
@@ -121,7 +121,7 @@ class RareCategoryEncoder(_BaseTransformer):
 
         self.mapping_ = {
             col: dict(zip(d[col].to_list(), d["count"].to_list(), strict=False))
-            for col in self.subset
+            for col in self._subset
             if not (d := X[col].value_counts()).is_empty()
         }
 
@@ -133,7 +133,7 @@ class RareCategoryEncoder(_BaseTransformer):
         }
 
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__encode_rare"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__encode_rare"] for col in self._subset}
             self._output_dtypes = {
                 new: pl.String for names in self._column_mapping.values() for new in names
             }
@@ -164,6 +164,6 @@ class RareCategoryEncoder(_BaseTransformer):
             for col, mapping in self.mapping_.items()
         ]
         X = X.with_columns(transformations)
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
         return X

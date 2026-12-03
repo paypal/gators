@@ -157,7 +157,7 @@ def test_groupby_imputer_auto_detect_numeric():
     imputer.fit(X)
 
     # Should auto-detect num1 and num2
-    assert set(imputer.subset) == {"num1", "num2"}
+    assert set(imputer.subset_) == {"num1", "num2"}
 
 
 def test_groupby_imputer_single_value_per_group():
@@ -235,3 +235,19 @@ def test_groupby_imputer_new_groups_in_transform():
     )
 
     assert_frame_equal(transformed, expected)
+
+
+def test_auto_detect_skips_categorical_and_temporal_columns():
+    import datetime as dt
+
+    X = pl.DataFrame({
+        "g": ["a", "a", "b", "b"],
+        "num": [1.0, None, 3.0, None],
+        "cat": pl.Series(["x", None, "y", "y"], dtype=pl.Categorical),
+        "date": [dt.date(2020, 1, 1), None, dt.date(2020, 1, 2), None],
+    })
+    imputer = GroupByImputer(group_by_column="g", strategy="mean").fit(X)
+    assert imputer.subset_ == ["num"]
+    result = imputer.transform(X)
+    assert result["num"].to_list() == [1.0, 1.0, 3.0, 3.0]
+    assert_frame_equal(result.drop("num"), X.drop("num"))

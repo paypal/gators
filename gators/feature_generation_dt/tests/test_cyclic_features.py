@@ -297,3 +297,16 @@ def test_transform_without_fit_returns_x_unchanged():
     transformer = CyclicFeatures(components=["month"], angles=[0.0])
     with pytest.raises(NotFittedError):
         transformer.transform(X)
+
+
+def test_date_column_is_not_parsed_as_string():
+    """A Date column (auto-detected by fit) is used as is, not parsed with str.to_datetime."""
+    from datetime import date
+
+    X = pl.DataFrame({"d": [date(2024, 1, 1), date(2024, 7, 1)], "s": ["2024-01-01", "2024-07-01"]})
+    out = CyclicFeatures(components=["month"], angles=[0.0]).fit(X).transform(X)
+    X_dt = X.with_columns(pl.col("d").cast(pl.Datetime))
+    ref = CyclicFeatures(subset=["d"], components=["month"], angles=[0.0]).fit(X_dt).transform(X_dt)
+    assert out.schema["d"] == pl.Date
+    assert_frame_equal(out.select("^d__.*$"), ref.select("^d__.*$"))
+    assert out.columns[:2] == ["d", "s"]

@@ -57,7 +57,7 @@ class PermutationImportanceSelector(_BaseSelector):
     >>> selector = PermutationImportanceSelector(
     ...     estimator=estimator, n_repeats=5, threshold=0.0
     ... )
-    >>> selector.fit(X, y)
+    >>> _ = selector.fit(X, y)
     >>> X_transformed = selector.transform(X)
     """
 

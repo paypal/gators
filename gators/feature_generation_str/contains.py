@@ -14,30 +14,31 @@ class Contains(_BaseTransformer):
     --------
     Create an instance of the Contains class:
 
+    >>> import polars as pl
     >>> from gators.feature_generation_str import Contains
     >>> contains_dict = {'col1': ['sub1', 'sub2'], 'col2': ['sub3']}
     >>> transformer = Contains(contains_dict=contains_dict)
 
     Fit the transformer:
 
-    >>> transformer.fit(X)
+    >>> X = pl.DataFrame({"col1": ["sub1 here", None, "sub2 here"],
+    ...                    "col2": [None, "sub3 inside", "no match"]})
+    >>> _ = transformer.fit(X)
 
     Transform the dataframe:
 
-    >>> X = pl.DataFrame({"col1": ["sub1 here", None, "sub2 here"],
-    ...                    "col2": [None, "sub3 inside", "no match"]})
     >>> transformed_X = transformer.transform(X)
     >>> print(transformed_X)
     shape: (3, 5)
-    ╭─────────────┬───────────────┬──────────────┬──────────────┬──────────────╮
-    │ col1        │ col2          │ col1__sub1   │ col1__sub2   │ col2__sub3   │
-    ├─────────────┼───────────────┼──────────────┼──────────────┼──────────────┤
-    │ sub1 here   │ None          │ True         │ False        │ None         │
-    ├─────────────┼───────────────┼──────────────┼──────────────┼──────────────┤
-    │ None        │ sub3 inside   │ None         │ None         │ False        │
-    ├─────────────┼───────────────┼──────────────┼──────────────┼──────────────┤
-    │ sub2 here   │ no match      │ False        │ True         │ False        │
-    ╰─────────────┴───────────────┴──────────────┴──────────────┴──────────────╯
+    ┌───────────┬─────────────┬─────────────────────┬─────────────────────┬─────────────────────┐
+    │ col1      ┆ col2        ┆ col1__contains_sub1 ┆ col1__contains_sub2 ┆ col2__contains_sub3 │
+    │ ---       ┆ ---         ┆ ---                 ┆ ---                 ┆ ---                 │
+    │ str       ┆ str         ┆ f64                 ┆ f64                 ┆ f64                 │
+    ╞═══════════╪═════════════╪═════════════════════╪═════════════════════╪═════════════════════╡
+    │ sub1 here ┆ null        ┆ 1.0                 ┆ 0.0                 ┆ null                │
+    │ null      ┆ sub3 inside ┆ null                ┆ null                ┆ 1.0                 │
+    │ sub2 here ┆ no match    ┆ 0.0                 ┆ 1.0                 ┆ 0.0                 │
+    └───────────┴─────────────┴─────────────────────┴─────────────────────┴─────────────────────┘
     """
 
     contains_dict: dict[str, list[str]]

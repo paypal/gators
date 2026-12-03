@@ -11,10 +11,10 @@ from ._converters import (
     _FLOAT_DATATYPE_TO_PL,
     apply_float_dtype,
     get_input_onnx_type,
-    get_output_columns,
     get_output_onnx_type,
     to_onnx_nodes,
 )
+from ._output_columns import _flatten_steps, get_output_columns
 
 try:
     import onnx
@@ -50,6 +50,38 @@ def _opsets(nodes: list[onnx.NodeProto]) -> list[onnx.OperatorSetIdProto]:
     return base
 
 
+@to_onnx_nodes.register(Pipeline)
+def _pipeline_to_onnx_nodes(
+    pipeline: Pipeline,
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    errors: str = "raise",
+) -> tuple[list[onnx.NodeProto], list[onnx.TensorProto]]:
+    """Chain the converters of a pipeline used as a step (or exported with ``to_onnx_graph``).
+
+    ``pipeline_to_onnx`` flattens nested pipelines itself so that it can track
+    the ONNX type of every column between steps; this converter covers the other
+    entry points. Intermediate tensors are named after the step's output names.
+    """
+    tag = next(iter(output_names.values()), "out")
+    columns = list(input_names)
+    current = dict(input_names)
+    nodes: list[onnx.NodeProto] = []
+    initializers: list[onnx.TensorProto] = []
+    steps = _flatten_steps(pipeline)
+    for idx, (_, step) in enumerate(steps):
+        out_cols = get_output_columns(step, columns)
+        if idx == len(steps) - 1:
+            step_out = {col: output_names.get(col, col) for col in out_cols}
+        else:
+            step_out = {col: f"{col}__{tag}__nested{idx}" for col in out_cols}
+        step_nodes, step_inits = to_onnx_nodes(step, current, step_out, errors=errors)
+        nodes += step_nodes
+        initializers += step_inits
+        current, columns = step_out, out_cols
+    return nodes, initializers
+
+
 def to_onnx_graph(
     transformer: _BaseTransformer,
     errors: str = "raise",
@@ -83,11 +115,11 @@ def to_onnx_graph(
     >>> import polars as pl
     >>> import numpy as np
     >>> from gators.imputers import NumericImputer
-    >>> from gators.onnx import to_onnx_graph
+    >>> from gators.onnx_converters import to_onnx_graph
     >>>
     >>> X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     >>> imputer = NumericImputer(strategy="median")
-    >>> imputer.fit(X)
+    >>> _ = imputer.fit(X)
     >>> model = to_onnx_graph(imputer)
     """
     transformer.check_is_fitted()
@@ -140,6 +172,7 @@ def pipeline_to_onnx(
     Each pipeline step contributes its nodes to the same graph, chained via
     intermediate tensor names.  Column additions (IsNull, MathFeatures, …),
     column drops (DropColumns, …), and renames (RenameColumns) are all supported.
+    A ``Pipeline`` used as a step is expanded into its own steps.
 
     Steps with ``inplace=False`` **and** ``drop_columns=True`` are rejected
     (``errors='raise'``) or skipped with Identity pass-throughs
@@ -167,19 +200,22 @@ def pipeline_to_onnx(
     >>> from gators.pipeline import Pipeline
     >>> from gators.imputers import NumericImputer
     >>> from gators.scalers import StandardScaler
-    >>> from gators.onnx import pipeline_to_onnx
+    >>> from gators.onnx_converters import pipeline_to_onnx
     >>>
     >>> X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     >>> pipe = Pipeline(steps=[
     ...     ("imputer", NumericImputer(strategy="median")),
     ...     ("scaler", StandardScaler()),
     ... ])
-    >>> pipe.fit(X)
+    >>> _ = pipe.fit(X)
     >>> model = pipeline_to_onnx(pipe)
     """
     pipeline.check_is_fitted()
     columns = pipeline._input_columns
-    n_steps = len(pipeline.steps)
+    # A Pipeline nested as a step is expanded in place, so each inner step gets the
+    # same per-step type tracking as a top-level step.
+    steps = _flatten_steps(pipeline)
+    n_steps = len(steps)
 
     # Apply float_datatype to initial types BEFORE the promotion loop so that BOOL columns
     # stay BOOL (unaffected by apply_float_dtype) and are promoted to FLOAT later, not DOUBLE.
@@ -187,7 +223,7 @@ def pipeline_to_onnx(
         col: apply_float_dtype(get_input_onnx_type(pipeline, col), float_datatype)
         for col in columns
     }
-    for _, transformer in pipeline.steps:
+    for _, transformer in steps:
         for col in columns:
             step_type = get_input_onnx_type(transformer, col)
             # Only promote to STRING if not already a known concrete type (BOOL, INT64, etc.);
@@ -223,7 +259,7 @@ def pipeline_to_onnx(
     all_nodes: list = []
     all_initializers: list = []
 
-    for step_idx, (_, transformer) in enumerate(pipeline.steps):
+    for step_idx, (_, transformer) in enumerate(steps):
         is_last = step_idx == n_steps - 1
         output_cols = get_output_columns(transformer, current_columns)
         if is_last:
@@ -326,17 +362,19 @@ def pipeline_to_scoring_onnx(
 
     Examples
     --------
-    >>> import lightgbm as lgb
-    >>> from onnxmltools import convert_lightgbm
-    >>> from onnxmltools.utils import float_array_type
+    This example needs a trained LightGBM model and ``onnxmltools``, so it is not run:
+
+    >>> import lightgbm as lgb  # doctest: +SKIP
+    >>> from onnxmltools import convert_lightgbm  # doctest: +SKIP
+    >>> from onnxmltools.utils import float_array_type  # doctest: +SKIP
     >>> from gators.onnx_converters import pipeline_to_scoring_onnx
     >>>
-    >>> lgb_model = lgb.train(...)
-    >>> n_features = len(feature_columns)
-    >>> model_onnx = convert_lightgbm(lgb_model, initial_types=[
+    >>> lgb_model = lgb.train(params, train_set)  # doctest: +SKIP
+    >>> n_features = len(feature_columns)  # doctest: +SKIP
+    >>> model_onnx = convert_lightgbm(lgb_model, initial_types=[  # doctest: +SKIP
     ...     ("input", float_array_type([None, n_features]))
     ... ])
-    >>> scoring_model = pipeline_to_scoring_onnx(pipe, model_onnx, feature_columns)
+    >>> scoring_model = pipeline_to_scoring_onnx(pipe, model_onnx, feature_columns)  # doctest: +SKIP
     """
 
     # 1. Export preprocessing graph
@@ -489,10 +527,17 @@ def create_session(
 
     Examples
     --------
+    >>> import polars as pl
     >>> from gators.onnx_converters import pipeline_to_onnx, create_session, run_session
-    >>> model = pipeline_to_onnx(fitted_pipeline)
-    >>> sess = create_session(model, optimized_model_path="pipeline_opt.onnx")
-    >>> result = run_session(sess, X_test, batch_size=10_000)
+    >>> from gators.pipeline import Pipeline
+    >>> from gators.scalers import MinmaxScaler
+    >>> X = pl.DataFrame({"A": [0.0, 5.0, 10.0]})
+    >>> pipe = Pipeline(steps=[("scaler", MinmaxScaler())]).fit(X)
+    >>> sess = create_session(pipeline_to_onnx(pipe))
+    >>> run_session(sess, X, batch_size=10_000)["A"].to_list()
+    [0.0, 0.5, 1.0]
+
+    Pass ``optimized_model_path="pipeline_opt.onnx"`` to also save the optimised graph.
     """
     try:
         import onnxruntime as ort
@@ -560,9 +605,16 @@ def run_session(
 
     Examples
     --------
-    >>> sess  = create_session(pipeline_to_onnx(pipe))
-    >>> result = run_session(sess, X_test)                    # single pass
-    >>> result = run_session(sess, X_test, batch_size=50_000) # batched
+    >>> import polars as pl
+    >>> from gators.onnx_converters import pipeline_to_onnx, create_session, run_session
+    >>> from gators.pipeline import Pipeline
+    >>> from gators.scalers import MinmaxScaler
+    >>> X = pl.DataFrame({"A": [0.0, 5.0, 10.0]})
+    >>> sess = create_session(pipeline_to_onnx(Pipeline(steps=[("scaler", MinmaxScaler())]).fit(X)))
+    >>> result = run_session(sess, X)                  # single pass
+    >>> result = run_session(sess, X, batch_size=2)    # batched
+    >>> result["A"].to_list()
+    [0.0, 0.5, 1.0]
     """
     import numpy as np
 

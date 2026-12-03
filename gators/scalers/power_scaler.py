@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class PowerScaler(_BaseTransformer):
@@ -17,7 +17,7 @@ class PowerScaler(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric column names to transform. If None, all numeric columns
         (Float64, Int64, Float32, Int32) are automatically selected.
     power : float, default=0.5
@@ -41,43 +41,43 @@ class PowerScaler(_BaseTransformer):
 
     >>> X = pl.DataFrame({"sales": [100, 400, 900, 1600],
     ...                    "revenue": [1000, 4000, 9000, 16000]})
-    >>> scaler.fit(X)
+    >>> _ = scaler.fit(X)
 
     Transform the DataFrame:
 
     >>> transformed_X = scaler.transform(X)
     >>> print(transformed_X)
     shape: (4, 2)
-    ┌──────────────────┬─────────────────────┐
-    │ sales__power_0.5 ┆ revenue__power_0.5  │
-    │ ---              ┆ ---                 │
-    │ f64              ┆ f64                 │
-    ├──────────────────┼─────────────────────┤
-    │ 10.0             ┆ 31.62               │
-    │ 20.0             ┆ 63.25               │
-    │ 30.0             ┆ 94.87               │
-    │ 40.0             ┆ 126.49              │
-    └──────────────────┴─────────────────────┘
+    ┌───────┬────────────┐
+    │ sales ┆ revenue    │
+    │ ---   ┆ ---        │
+    │ f64   ┆ f64        │
+    ╞═══════╪════════════╡
+    │ 10.0  ┆ 31.622777  │
+    │ 20.0  ┆ 63.245553  │
+    │ 30.0  ┆ 94.86833   │
+    │ 40.0  ┆ 126.491106 │
+    └───────┴────────────┘
 
     >>> # Square transformation
     >>> scaler2 = PowerScaler(subset=["count"], power=2.0)
     >>> X2 = pl.DataFrame({"count": [1, 2, 3, 4]})
-    >>> scaler2.fit(X2)
+    >>> _ = scaler2.fit(X2)
     >>> scaler2.transform(X2)
     shape: (4, 1)
-    ┌────────────────┐
-    │ count__power_2 │
-    │ ---            │
-    │ f64            │
-    ├────────────────┤
-    │ 1.0            │
-    │ 4.0            │
-    │ 9.0            │
-    │ 16.0           │
-    └────────────────┘
+    ┌───────┐
+    │ count │
+    │ ---   │
+    │ f64   │
+    ╞═══════╡
+    │ 1.0   │
+    │ 4.0   │
+    │ 9.0   │
+    │ 16.0  │
+    └───────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     power: float = 0.5
     inplace: bool = True
     drop_columns: bool = True
@@ -98,16 +98,16 @@ class PowerScaler(_BaseTransformer):
         PowerScaler
             The fitted transformer instance.
         """
-        if not self.subset:
+        if not self._subset:
             # Use set for O(1) dtype lookup instead of list O(n) lookup
-            self.subset = [
+            self._subset = [
                 col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype.is_numeric()
             ]
 
         # Format power value for column naming
         power_str = str(self.power).replace(".", "_")
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__power_{power_str}"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__power_{power_str}"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
         return self
 
@@ -125,9 +125,9 @@ class PowerScaler(_BaseTransformer):
             Transformed DataFrame with power-transformed columns.
         """
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             transformations = [
-                (pl.col(col) ** self.power).alias(col) for col in self.subset
+                (pl.col(col) ** self.power).alias(col) for col in self._subset
             ]
             return X.with_columns(transformations)
 
@@ -136,8 +136,8 @@ class PowerScaler(_BaseTransformer):
         ]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            assert self.subset is not None
-            return X.drop(self.subset)
+            assert self._subset is not None
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -161,9 +161,9 @@ class PowerScaler(_BaseTransformer):
         if self.power == 0:
             raise ValueError("Cannot invert PowerScaler with power=0.")
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             exprs = [
-                (pl.col(col) ** (1.0 / self.power)).alias(col) for col in self.subset
+                (pl.col(col) ** (1.0 / self.power)).alias(col) for col in self._subset
             ]
             return X.with_columns(exprs)
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}

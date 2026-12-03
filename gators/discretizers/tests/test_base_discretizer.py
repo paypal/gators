@@ -92,7 +92,7 @@ def expected_data_drop_columns_false():
 def test_default_parameters(sample_data):
     discretizer = ExampleDiscretizer(subset=["A", "B"], inplace=False)
     discretizer.fit(sample_data)
-    assert set(discretizer.subset) == {"A", "B"}
+    assert set(discretizer.subset_) == {"A", "B"}
     assert len(discretizer._bins) == 2
     assert len(discretizer._labels) == 2
     transformed_X = discretizer.transform(sample_data)
@@ -109,7 +109,7 @@ def test_default_parameters(sample_data):
 def test_subset_columns(sample_data):
     discretizer = ExampleDiscretizer(subset=["A", "B"], drop_columns=False, inplace=False)
     discretizer.fit(sample_data)
-    assert set(discretizer.subset) == {"A", "B"}
+    assert set(discretizer.subset_) == {"A", "B"}
     assert len(discretizer._bins) == 2
     assert len(discretizer._labels) == 2
     transformed_X = discretizer.transform(sample_data)
@@ -131,6 +131,7 @@ def test_inplace_true():
     discretizer._bins = {"A": [0.5], "B": [20]}
     discretizer._labels = {"A": ["low", "high"], "B": ["small", "large"]}
     discretizer._is_fitted = True
+    discretizer._subset = discretizer.subset
 
     result = discretizer.transform(X)
 
@@ -155,6 +156,7 @@ def test_as_numerics_true():
     discretizer._bins = {"A": [0.5], "B": [20]}
     discretizer._labels = {"A": ["low", "high"], "B": ["small", "large"]}
     discretizer._is_fitted = True
+    discretizer._subset = discretizer.subset
 
     result = discretizer.transform(X)
 
@@ -176,6 +178,7 @@ def test_inplace_with_as_numerics():
     discretizer._bins = {"A": [0.5]}
     discretizer._labels = {"A": ["low", "high"]}
     discretizer._is_fitted = True
+    discretizer._subset = discretizer.subset
 
     result = discretizer.transform(X)
 
@@ -224,3 +227,18 @@ def test_transform_without_fit_returns_x_unchanged():
 
 if __name__ == "__main__":
     pytest.main()
+
+
+def test_bin_values_bin_outside_fitted_range_uses_midpoint():
+    from gators.discretizers._base_discretizer import _bin_values
+
+    # The bin (2, 6] lies below the fitted range [7, 9]: its edge midpoint is used.
+    assert _bin_values([2.0, 6.0, 8.0], 7.0, 9.0) == [2.0, 4.0, 7.5, 8.5]
+
+
+def test_inverse_transform_with_empty_subset_is_identity():
+    from gators.discretizers import CustomDiscretizer
+
+    X = pl.DataFrame({"A": ["x", "y"]})
+    disc = CustomDiscretizer(bins={}).fit(X)
+    assert_frame_equal(disc.inverse_transform(X), X)

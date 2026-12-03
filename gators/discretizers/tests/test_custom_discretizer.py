@@ -88,7 +88,7 @@ def test_transform_columns_none(sample_dataframe: pl.DataFrame):
     )
     _ = custom_discretizer.fit(sample_dataframe)
     # Columns should be derived from bins
-    assert custom_discretizer.subset == ["feature1"]
+    assert custom_discretizer.subset_ == ["feature1"]
 
     transformed_X = custom_discretizer.transform(sample_dataframe)
     expected_X = pl.DataFrame(
@@ -139,3 +139,11 @@ def test_transform_as_numerics(sample_dataframe: pl.DataFrame):
 
 if __name__ == "__main__":
     pytest.main()
+
+
+def test_infinite_edges_are_accepted(sample_dataframe: pl.DataFrame):
+    """-inf/inf edges, as the bins docs allow, give the same bins as the inner edges alone."""
+    inf = float("inf")
+    with_inf = CustomDiscretizer(bins={"feature1": [-inf, 2, 3, inf]}).fit(sample_dataframe)
+    inner = CustomDiscretizer(bins={"feature1": [2, 3]}).fit(sample_dataframe)
+    assert_frame_equal(with_inf.transform(sample_dataframe), inner.transform(sample_dataframe))

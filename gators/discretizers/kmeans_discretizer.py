@@ -52,21 +52,29 @@ class KMeansDiscretizer(_BaseDiscretizer):
     ...     subset=['price', 'quantity'],
     ...     num_bins=3,
     ...     drop_columns=True,
+    ...     inplace=False,
     ...     random_state=42
     ... )
-    >>> discretizer.fit(X)
+    >>> _ = discretizer.fit(X)
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (10, 2)
-    ┌─────────────────┬──────────────────┐
-    │ price__dic_kme… ┆ quantity__dic_k… │
-    │ ---             ┆ ---              │
-    │ str             ┆ str              │
-    ├─────────────────┼──────────────────┤
-    │ (-inf,56.25]    ┆ (-inf,4.5]       │
-    │ (-inf,56.25]    ┆ (-inf,4.5]       │
-    │ ...             ┆ ...              │
-    └─────────────────┴──────────────────┘
+    ┌───────────────────┬──────────────────────┐
+    │ price__dic_kmeans ┆ quantity__dic_kmeans │
+    │ ---               ┆ ---                  │
+    │ str               ┆ str                  │
+    ╞═══════════════════╪══════════════════════╡
+    │ (-inf,59.375]     ┆ (-inf,7.667]         │
+    │ (-inf,59.375]     ┆ (-inf,7.667]         │
+    │ (-inf,59.375]     ┆ (-inf,7.667]         │
+    │ (-inf,59.375]     ┆ (-inf,7.667]         │
+    │ (59.375,314.167]  ┆ (-inf,7.667]         │
+    │ (59.375,314.167]  ┆ (7.667,17.417]       │
+    │ (59.375,314.167]  ┆ (7.667,17.417]       │
+    │ (314.167,inf)     ┆ (7.667,17.417]       │
+    │ (314.167,inf)     ┆ (17.417,inf)         │
+    │ (314.167,inf)     ┆ (17.417,inf)         │
+    └───────────────────┴──────────────────────┘
 
     K-means groups similar values: [10-18], [100-110], [500-550].
     This is more meaningful than equal-length bins like [10-190], [190-370], [370-550].
@@ -75,15 +83,22 @@ class KMeansDiscretizer(_BaseDiscretizer):
     >>> transformed = discretizer.transform(X)
     >>> print(transformed)
     shape: (10, 4)
-    ┌───────┬──────────┬─────────────────┬──────────────────┐
-    │ price ┆ quantity ┆ price__dic_kme… ┆ quantity__dic_k… │
-    │ ---   ┆ ---      ┆ ---             ┆ ---              │
-    │ i64   ┆ i64      ┆ str             ┆ str              │
-    ├───────┼──────────┼─────────────────┼──────────────────┤
-    │ 10    ┆ 1        ┆ (-inf,56.25]    ┆ (-inf,4.5]       │
-    │ 12    ┆ 2        ┆ (-inf,56.25]    ┆ (-inf,4.5]       │
-    │ ...   ┆ ...      ┆ ...             ┆ ...              │
-    └───────┴──────────┴─────────────────┴──────────────────┘
+    ┌───────┬──────────┬───────────────────┬──────────────────────┐
+    │ price ┆ quantity ┆ price__dic_kmeans ┆ quantity__dic_kmeans │
+    │ ---   ┆ ---      ┆ ---               ┆ ---                  │
+    │ i64   ┆ i64      ┆ str               ┆ str                  │
+    ╞═══════╪══════════╪═══════════════════╪══════════════════════╡
+    │ 10    ┆ 1        ┆ (-inf,59.375]     ┆ (-inf,7.667]         │
+    │ 12    ┆ 2        ┆ (-inf,59.375]     ┆ (-inf,7.667]         │
+    │ 15    ┆ 3        ┆ (-inf,59.375]     ┆ (-inf,7.667]         │
+    │ 18    ┆ 4        ┆ (-inf,59.375]     ┆ (-inf,7.667]         │
+    │ 100   ┆ 5        ┆ (59.375,314.167]  ┆ (-inf,7.667]         │
+    │ 105   ┆ 10       ┆ (59.375,314.167]  ┆ (7.667,17.417]       │
+    │ 110   ┆ 12       ┆ (59.375,314.167]  ┆ (7.667,17.417]       │
+    │ 500   ┆ 15       ┆ (314.167,inf)     ┆ (7.667,17.417]       │
+    │ 520   ┆ 20       ┆ (314.167,inf)     ┆ (17.417,inf)         │
+    │ 550   ┆ 25       ┆ (314.167,inf)     ┆ (17.417,inf)         │
+    └───────┴──────────┴───────────────────┴──────────────────────┘
     """
 
     random_state: int | None = None
@@ -119,8 +134,8 @@ class KMeansDiscretizer(_BaseDiscretizer):
             The fitted discretizer instance.
         """
         # Auto-detect numeric columns if not specified
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in X.schema.items()
                 if dtype in [pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64]
@@ -131,7 +146,7 @@ class KMeansDiscretizer(_BaseDiscretizer):
         self._bins = {}
         self._centroids = {}
 
-        for col in self.subset:
+        for col in self._subset:
             # Extract column data and impute nulls with median
             X_col = X.select(pl.col(col).fill_null(pl.col(col).median())).to_numpy().reshape(-1, 1)
 
@@ -178,7 +193,7 @@ class KMeansDiscretizer(_BaseDiscretizer):
 
         # Set column mapping for non-inplace mode
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__dic_kmeans"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__dic_kmeans"] for col in self._subset}
 
-        self._set_output_dtypes()
+        self._finalize_fit(X)
         return self

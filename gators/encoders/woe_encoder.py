@@ -4,6 +4,7 @@ from typing import Annotated
 import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt
 
+from ..transformer._base_transformer import ColumnSelection
 from ._base_encoder import _BaseEncoder
 
 
@@ -56,7 +57,7 @@ class WOEEncoder(_BaseEncoder):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of categorical columns to encode. If None, all string, categorical, and enum
         columns are selected. Boolean columns are not auto-detected - cast them to String
         first if you want them encoded.
@@ -90,60 +91,64 @@ class WOEEncoder(_BaseEncoder):
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 2)
-    ┌────────────────┬────────────────┐
-    │ A__encode_woe  │ B__encode_woe  │
-    │ ---            │ ---            │
-    │ f64            │ f64            │
-    ├────────────────┼────────────────┤
-    │ 0.287682       │ -1.090344      │
-    │ -0.402159      │ -1.090344      │
-    │ 0.287682       │ 4.901146       │
-    │ -0.402159      │ 4.901146       │
-    │ 0.287682       │  -1.090344     │
-    └────────────────┴────────────────┘
+    ┌───────────────┬───────────────┐
+    │ A__encode_woe ┆ B__encode_woe │
+    │ ---           ┆ ---           │
+    │ f64           ┆ f64           │
+    ╞═══════════════╪═══════════════╡
+    │ 0.286025      ┆ -1.090344     │
+    │ -0.402159     ┆ -1.090344     │
+    │ 0.286025      ┆ 4.901146      │
+    │ -0.402159     ┆ 4.901146      │
+    │ 0.286025      ┆ -1.090344     │
+    └───────────────┴───────────────┘
 
     >>> # Encoding with drop_columns=False
     >>> encoder = WOEEncoder(inplace=False, drop_columns=False)
-    >>> encoder.fit(X, y)
+    >>> _ = encoder.fit(X, y)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 4)
-    ┌─────┬─────┬────────────────┬────────────────┐
-    │ A   │ B   │ A__encode_woe  │ B__encode_woe  │
-    │ --- │ --- │ ---            │ ---            │
-    │ str │ str │ f64            │ f64            │
-    ├─────┼─────┼────────────────┼────────────────┤
-    │ cat │ x   │ 0.287682       │ 0.287682       │
-    │ dog │ x   │ -1.203973      │ 0.287682       │
-    │ cat │ y   │ 0.287682       │ -1.203973      │
-    │ dog │ y   │ -1.203973      │ -1.203973      │
-    │ cat │ x   │ 0.287682       │ 0.287682       │
-    └─────┴─────┼────────────────┼────────────────┘
+    ┌─────┬─────┬───────────────┬───────────────┐
+    │ A   ┆ B   ┆ A__encode_woe ┆ B__encode_woe │
+    │ --- ┆ --- ┆ ---           ┆ ---           │
+    │ str ┆ str ┆ f64           ┆ f64           │
+    ╞═════╪═════╪═══════════════╪═══════════════╡
+    │ cat ┆ x   ┆ 0.286025      ┆ -1.090344     │
+    │ dog ┆ x   ┆ -0.402159     ┆ -1.090344     │
+    │ cat ┆ y   ┆ 0.286025      ┆ 4.901146      │
+    │ dog ┆ y   ┆ -0.402159     ┆ 4.901146      │
+    │ cat ┆ x   ┆ 0.286025      ┆ -1.090344     │
+    └─────┴─────┴───────────────┴───────────────┘
 
     >>> # Encoding with columns as a subset
     >>> encoder = WOEEncoder(subset=['A'], inplace=False, drop_columns=False)
-    >>> encoder.fit(X, y)
+    >>> _ = encoder.fit(X, y)
     >>> transformed_X =encoder.transform(X)
     >>> print(transformed_X)
     shape: (5, 3)
-    ┌─────┬───────┬───────────────┬───────────────┐
-    │ A   ┆ B     ┆ B__target_enc ┆ A__target_enc │
-    │ --- ┆ ---   ┆ ---           ┆ ---           │
-    │ str ┆ bool  ┆ f64           ┆ f64           │
-    ╞═════╪═══════╪═══════════════╪═══════════════╡
-    │ foo ┆ true  ┆ 1.0           ┆ 1.0           │
-    │ bar ┆ false ┆ 0.0           ┆ 0.5           │
-    │ foo ┆ true  ┆ 1.0           ┆ 1.0           │
-    │ bar ┆ true  ┆ 1.0           ┆ 0.5           │
-    │ baz ┆ false ┆ 0.0           ┆ 0.0           │
-    └─────┴───────┴───────────────┴───────────────┘
+    ┌─────┬─────┬───────────────┐
+    │ A   ┆ B   ┆ A__encode_woe │
+    │ --- ┆ --- ┆ ---           │
+    │ str ┆ str ┆ f64           │
+    ╞═════╪═════╪═══════════════╡
+    │ cat ┆ x   ┆ 0.286025      │
+    │ dog ┆ x   ┆ -0.402159     │
+    │ cat ┆ y   ┆ 0.286025      │
+    │ dog ┆ y   ┆ -0.402159     │
+    │ cat ┆ x   ┆ 0.286025      │
+    └─────┴─────┴───────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     regularization: Annotated[float, Field(ge=0.0, le=1.0)] = 0.01
     default: float = 0.0
     min_count: PositiveInt | PositiveFloat = 1
     drop_columns: bool = True
+
+    def _default_fill_value(self) -> float:
+        """Encode unknown categories as ``default`` unless ``unknown_value`` is set."""
+        return self.default
 
     def fit(self, X: pl.DataFrame, y: pl.Series) -> "WOEEncoder":
         """Fit the transformer by computing Weight of Evidence values for each category.
@@ -168,14 +173,14 @@ class WOEEncoder(_BaseEncoder):
                 "encoder.fit(X, y=y_train) or pipeline.fit_transform(X, y=y_train)"
             )
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
             ]
         stats = compute_woe_iv(
-            X=X.select(self.subset),
+            X=X.select(self._subset),
             y=y,
             regularization=self.regularization,
         )
@@ -194,12 +199,12 @@ class WOEEncoder(_BaseEncoder):
                 if count >= min_count_threshold
             }
         # Preserve subset order so transform() adds columns in a deterministic sequence
-        self.mapping_ = {col: raw_mapping.get(col, {}) for col in self.subset}
-        self._column_mapping = {col: [f"{col}__encode_woe"] for col in self.subset}
+        self.mapping_ = {col: raw_mapping.get(col, {}) for col in self._subset}
+        self._column_mapping = {col: [f"{col}__encode_woe"] for col in self._subset}
         targeted = (
             self._column_mapping.keys()
             if self.inplace
             else [name for names in self._column_mapping.values() for name in names]
         )
-        self._output_dtypes = dict.fromkeys(targeted, pl.Float64)
+        self._declare_output_dtypes(targeted)
         return self

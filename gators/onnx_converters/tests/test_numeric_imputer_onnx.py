@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 from gators.imputers import NumericImputer
+from gators.transformer._base_transformer import _BaseTransformer
 from gators.onnx_converters import OnnxNotSupportedError, to_onnx_graph
 from .conftest import assert_onnx_close, run_onnx
 
@@ -146,11 +147,20 @@ def test_numeric_imputer_unfixed_strategy_raise(df, strategy):
 
 # ── unregistered transformer ──────────────────────────────────────────────────
 
+class _UnregisteredTransformer(_BaseTransformer):
+    """A transformer with no ONNX converter registered."""
+
+    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "_UnregisteredTransformer":
+        return self
+
+    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        return X
+
+
 def test_unregistered_transformer_raise():
-    from gators.imputers import KNNImputer
     from gators.onnx_converters._converters import to_onnx_nodes
 
-    imputer = KNNImputer()
+    imputer = _UnregisteredTransformer()
     X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     imputer.fit(X)
 
@@ -159,10 +169,9 @@ def test_unregistered_transformer_raise():
 
 
 def test_unregistered_transformer_coerce():
-    from gators.imputers import KNNImputer
     from gators.onnx_converters._converters import to_onnx_nodes
 
-    imputer = KNNImputer()
+    imputer = _UnregisteredTransformer()
     X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     imputer.fit(X)
 
@@ -174,10 +183,9 @@ def test_unregistered_transformer_coerce():
 
 
 def test_unregistered_transformer_coerce():
-    from gators.imputers import KNNImputer
     from gators.onnx_converters._converters import to_onnx_nodes
 
-    imputer = KNNImputer()
+    imputer = _UnregisteredTransformer()
     X = pl.DataFrame({"A": [1.0, None, 3.0], "B": [4.0, 5.0, None]})
     imputer.fit(X)
 
@@ -231,3 +239,27 @@ def test_numeric_imputer_int_column_in_subset_is_noop():
     onnx_out = run_onnx(model, X)
     np.testing.assert_array_equal(onnx_out["A"].astype(np.int64), X["A"].to_numpy(allow_copy=True))
 
+
+
+# ── strategy: gaussian_tail / iqr_tail (F3) ───────────────────────────────────
+
+@pytest.mark.parametrize("strategy", ["gaussian_tail", "iqr_tail"])
+@pytest.mark.parametrize("tail", ["right", "left"])
+@pytest.mark.parametrize("inplace", [True, False])
+def test_numeric_imputer_tail(df, strategy, tail, inplace):
+    imputer = NumericImputer(strategy=strategy, tail=tail, inplace=inplace)
+    imputer.fit(df)
+    model = to_onnx_graph(imputer)
+
+    onnx_out = run_onnx(model, df)
+    expected = imputer.transform(df)
+
+    assert_onnx_close(onnx_out, expected)
+
+
+# ── strategy: interpolate (F6) — depends on other rows, not exportable ────────
+
+def test_numeric_imputer_interpolate_raises(df):
+    imputer = NumericImputer(strategy="interpolate").fit(df)
+    with pytest.raises(OnnxNotSupportedError):
+        to_onnx_graph(imputer)

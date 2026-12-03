@@ -5,7 +5,7 @@ import holidays
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _ALL_FEATURES_ORDER = [
     "is_holiday",
@@ -25,7 +25,7 @@ class HolidayFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of datetime columns to extract features from. If None, all datetime columns
         will be used.
     country : str, default="US"
@@ -77,13 +77,13 @@ class HolidayFeatures(_BaseTransformer):
     ┌─────────────────────┬──────────────────┐
     │ date                ┆ date__is_holiday │
     │ ---                 ┆ ---              │
-    │ datetime[μs]        ┆ bool             │
-    ├─────────────────────┼──────────────────┤
-    │ 2024-01-01 00:00:00 ┆ true             │
-    │ 2024-01-15 00:00:00 ┆ true             │
-    │ 2024-07-03 00:00:00 ┆ false            │
-    │ 2024-07-04 00:00:00 ┆ true             │
-    │ 2024-07-05 00:00:00 ┆ false            │
+    │ datetime[μs]        ┆ f64              │
+    ╞═════════════════════╪══════════════════╡
+    │ 2024-01-01 00:00:00 ┆ 1.0              │
+    │ 2024-01-15 00:00:00 ┆ 1.0              │
+    │ 2024-07-03 00:00:00 ┆ 0.0              │
+    │ 2024-07-04 00:00:00 ┆ 1.0              │
+    │ 2024-07-05 00:00:00 ┆ 0.0              │
     └─────────────────────┴──────────────────┘
 
     **Example 2: Distance to holidays**
@@ -104,7 +104,7 @@ class HolidayFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     country: str = "US"
     years: list[int] | None = None
     features: list[str] = ["is_holiday", "days_to_holiday", "days_from_holiday"]
@@ -145,8 +145,8 @@ class HolidayFeatures(_BaseTransformer):
         HolidayFeatures
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.Datetime or dtype == pl.Date
             ]
 
@@ -156,7 +156,7 @@ class HolidayFeatures(_BaseTransformer):
         else:
             # Extract years from datetime columns
             years_set = set()
-            for col in self.subset:
+            for col in self._subset:
                 col_years = X.select(pl.col(col).dt.year().unique()).to_series().to_list()
                 years_set.update(col_years)
             self._years = sorted(years_set)
@@ -176,7 +176,7 @@ class HolidayFeatures(_BaseTransformer):
 
         ordered_features = [f for f in _ALL_FEATURES_ORDER if f in self.features]
         self._column_mapping = {
-            col: [f"{col}__{feature}" for feature in ordered_features] for col in self.subset
+            col: [f"{col}__{feature}" for feature in ordered_features] for col in self._subset
         }
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
@@ -197,12 +197,12 @@ class HolidayFeatures(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with holiday features.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         new_columns = []
 
-        for col in self.subset:
+        for col in self._subset:
             # Convert datetime column to date for holiday lookup
             date_col = pl.col(col).dt.date()
 
@@ -263,7 +263,7 @@ class HolidayFeatures(_BaseTransformer):
 
         X = X.with_columns(new_columns)
 
-        if self.drop_columns and self.subset is not None:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            X = X.drop(self._subset)
 
         return X

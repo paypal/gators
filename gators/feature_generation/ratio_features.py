@@ -53,18 +53,19 @@ class RatioFeatures(_BaseTransformer):
     ...     denominator_columns=['trials']
     ... )
     >>> transformer.fit(X)
-    RatioFeatures(numerator_columns=['events'], denominator_columns=['trials'])
+    RatioFeatures(numerator_columns=['events'], denominator_columns=['trials'], new_column_names=['events__div__trials'], drop_columns=False)
     >>> result = transformer.transform(X)
     >>> result
     shape: (4, 3)
     ┌────────┬────────┬─────────────────────┐
-    │ events │ trials │ events__div__trials │
-    │ i64    │ i64    │ f64                 │
-    ├────────┼────────┼─────────────────────┤
-    │ 10     │ 1      │ 5.0                 │
-    │ 20     │ 3      │ 5.0                 │
-    │ 0      │ 0      │ 0.0                 │
-    │ 5      │ 9      │ 0.5                 │
+    │ events ┆ trials ┆ events__div__trials │
+    │ ---    ┆ ---    ┆ ---                 │
+    │ i64    ┆ i64    ┆ f64                 │
+    ╞════════╪════════╪═════════════════════╡
+    │ 10     ┆ 1      ┆ 5.0                 │
+    │ 20     ┆ 3      ┆ 5.0                 │
+    │ 0      ┆ 0      ┆ 0.0                 │
+    │ 5      ┆ 9      ┆ 0.5                 │
     └────────┴────────┴─────────────────────┘
 
     **Example 2: Multiple ratio features**
@@ -83,12 +84,13 @@ class RatioFeatures(_BaseTransformer):
     >>> result
     shape: (3, 6)
     ┌────────┬────────┬─────────┬─────────┬──────────────────────┬──────────────────────┐
-    │ hits_a │ hits_b │ views_a │ views_b │ hits_a__div__views_a │ hits_b__div__views_b │
-    │ i64    │ i64    │ i64     │ i64     │ f64                  │ f64                  │
-    ├────────┼────────┼─────────┼─────────┼──────────────────────┼──────────────────────┤
-    │ 9      │ 4      │ 2       │ 1       │ 3.0                  │ 2.0                  │
-    │ 19     │ 9      │ 4       │ 4       │ 3.8                  │ 1.8                  │
-    │ 0      │ 9      │ 0       │ 9       │ 0.0                  │ 0.9                  │
+    │ hits_a ┆ hits_b ┆ views_a ┆ views_b ┆ hits_a__div__views_a ┆ hits_b__div__views_b │
+    │ ---    ┆ ---    ┆ ---     ┆ ---     ┆ ---                  ┆ ---                  │
+    │ i64    ┆ i64    ┆ i64     ┆ i64     ┆ f64                  ┆ f64                  │
+    ╞════════╪════════╪═════════╪═════════╪══════════════════════╪══════════════════════╡
+    │ 9      ┆ 4      ┆ 2       ┆ 1       ┆ 3.0                  ┆ 2.0                  │
+    │ 19     ┆ 9      ┆ 4       ┆ 4       ┆ 3.8                  ┆ 1.8                  │
+    │ 0      ┆ 9      ┆ 0       ┆ 9       ┆ 0.0                  ┆ 0.9                  │
     └────────┴────────┴─────────┴─────────┴──────────────────────┴──────────────────────┘
 
     **Example 3: Custom column names**
@@ -102,13 +104,14 @@ class RatioFeatures(_BaseTransformer):
     >>> result
     shape: (4, 3)
     ┌────────┬────────┬───────────────┐
-    │ events │ trials │ smoothed_rate │
-    │ i64    │ i64    │ f64           │
-    ├────────┼────────┼───────────────┤
-    │ 10     │ 1      │ 5.0           │
-    │ 20     │ 3      │ 5.0           │
-    │ 0      │ 0      │ 0.0           │
-    │ 5      │ 9      │ 0.5           │
+    │ events ┆ trials ┆ smoothed_rate │
+    │ ---    ┆ ---    ┆ ---           │
+    │ i64    ┆ i64    ┆ f64           │
+    ╞════════╪════════╪═══════════════╡
+    │ 10     ┆ 1      ┆ 5.0           │
+    │ 20     ┆ 3      ┆ 5.0           │
+    │ 0      ┆ 0      ┆ 0.0           │
+    │ 5      ┆ 9      ┆ 0.5           │
     └────────┴────────┴───────────────┘
 
     **Example 4: With drop_columns=True**
@@ -123,8 +126,9 @@ class RatioFeatures(_BaseTransformer):
     shape: (4, 1)
     ┌─────────────────────┐
     │ events__div__trials │
+    │ ---                 │
     │ f64                 │
-    ├─────────────────────┤
+    ╞═════════════════════╡
     │ 5.0                 │
     │ 5.0                 │
     │ 0.0                 │
@@ -147,14 +151,15 @@ class RatioFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X_nulls)
     >>> result
     shape: (3, 3)
-    ┌──────┬──────┬────────────┐
-    │ A    │ B    │ A__div__B  │
-    │ i64  │ i64  │ f64        │
-    ├──────┼──────┼────────────┤
-    │ 10   │ 1    │ 5.0        │
-    │ null │ 3    │ null       │
-    │ 30   │ null │ null       │
-    └──────┴──────┴────────────┘
+    ┌──────┬──────┬───────────┐
+    │ A    ┆ B    ┆ A__div__B │
+    │ ---  ┆ ---  ┆ ---       │
+    │ i64  ┆ i64  ┆ f64       │
+    ╞══════╪══════╪═══════════╡
+    │ 10   ┆ 1    ┆ 5.0       │
+    │ null ┆ 3    ┆ null      │
+    │ 30   ┆ null ┆ null      │
+    └──────┴──────┴───────────┘
     """
 
     numerator_columns: list[str]

@@ -21,86 +21,62 @@ class Replace(_BaseTransformer):
         If inplace=False, whether to drop the original columns after replacement.
         Ignored when inplace=True.
 
+    Notes
+    -----
+    Each key of an inner dictionary is a regular expression, and every match is replaced.
+    The replacements of a column are applied in order, each to the output of the previous
+    one, so a later pattern can match text written by an earlier replacement.
+
     Examples
     --------
-    Initializing and using `Replace` transformer.
-
-    Example with `drop_columns=True` and `columns=None`:
-
+    >>> import polars as pl
+    >>> from gators.data_cleaning import Replace
     >>> X = pl.DataFrame({
     ...     "col1": ["a", "a", "b", "c"],
     ...     "col2": ["x", "x", "x", "y"],
     ...     "col3": [1, 2, 3, 4]
     ... })
+
+    Replace in place (the default). Only the columns in ``to_replace`` change:
+
     >>> replace_map = {
     ...     "col1": {"a": "alpha", "b": "bravo"},
-    ...     "col2": {"x": "x-ray", "y": "yankee"}
+    ...     "col2": {"x": "ex", "y": "why"}
     ... }
-    >>> transformer = Replace(to_replace=replace_map, drop_columns=True)
-    >>> transformer.fit(X)
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
-    shape: (4, 2)
-    ┌───────────────┬───────────────┐
-    │ col1__replace │ col2__replace │
-    │ str           │   str         │
-    ├───────────────┬───────────────┤
-    │ alpha         │  x-ray        │
-    │ alpha         │ x-ray         │
-    │ bravo         │ x-ray         │
-    │ charlie       │ yankee        │
-    └───────────────┴───────────────┘
-
-    Example with `drop_columns=True` and `columns` as a subset:
-
-    >>> X = pl.DataFrame({
-    ...     "col1": ["a", "a", "b", "c"],
-    ...     "col2": ["x", "x", "x", "y"],
-    ...     "col3": [1, 2, 3, 4]
-    ... })
-    >>> replace_map = {
-    ...     "col1": {"a": "alpha", "b": "bravo"}
-    ... }
-    >>> transformer = Replace(to_replace=replace_map, drop_columns=True)
-    >>> transformer.fit(X)
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
+    >>> transformer = Replace(to_replace=replace_map)
+    >>> _ = transformer.fit(X)
+    >>> print(transformer.transform(X))
     shape: (4, 3)
-    ┌───────────────────┬─────────────────────┬────────────────────┐
-    │           col1    │           col2      │          col3      │
-    │ str               │          str        │           i64      │
-    ├───────────────────┬─────────────────────┬────────────────────┤
-    │ alpha             │         x           │           1        │
-    │ alpha             │         x           │           2        │
-    │ bravo             │         x           │           3        │
-    │ charlie           │         y           │           4        │
-    └───────────────────┴─────────────────────┴────────────────────┘
+    ┌───────┬──────┬──────┐
+    │ col1  ┆ col2 ┆ col3 │
+    │ ---   ┆ ---  ┆ ---  │
+    │ str   ┆ str  ┆ i64  │
+    ╞═══════╪══════╪══════╡
+    │ alpha ┆ ex   ┆ 1    │
+    │ alpha ┆ ex   ┆ 2    │
+    │ bravo ┆ ex   ┆ 3    │
+    │ c     ┆ why  ┆ 4    │
+    └───────┴──────┴──────┘
 
-    Example with `drop_columns=False` and `columns=None`:
+    With ``inplace=False``, the replaced values go to new ``__replace`` columns; keep the
+    original columns with ``drop_columns=False``:
 
-    >>> X = pl.DataFrame({
-    ...     "col1": ["a", "a", "b", "c"],
-    ...     "col2": ["x", "x", "x", "y"],
-    ...     "col3": [1, 2, 3, 4]
-    ... })
-    >>> replace_map = {
-    ...     "col1": {"a": "alpha", "b": "bravo"},
-    ...     "col2": {"x": "x-ray", "y": "yankee"}
-    ... }
-    >>> transformer = Replace(to_replace=replace_map, drop_columns=False)
-    >>> transformer.fit(X)
-    >>> transformed_X = transformer.transform(X)
-    >>> print(transformed_X)
+    >>> transformer = Replace(
+    ...     to_replace={"col1": {"a": "alpha", "b": "bravo"}}, inplace=False, drop_columns=False
+    ... )
+    >>> _ = transformer.fit(X)
+    >>> print(transformer.transform(X))
     shape: (4, 4)
-    ┌─────────────────┬──────────────────────┬─────────────────────┐─────────────────────────┐
-    │         col1    │           col2       │           col3      │           col1__replace │
-    │        str      │          str         │           i64       │           str           │
-    │─────────────────┬──────────────────────┬─────────────────────┬─────────────────────────┤
-    │            alpha│                x-ray │           1         │          alpha          │
-    │            alpha│                x-ray │           2         │          alpha          │
-    │            bravo│                x-ray │           3         │          bravo          │
-    │        charlie  │               yankee │           4         │          charlie        │
-    └─────────────────┴──────────────────────┴─────────────────────┴─────────────────────────┘
+    ┌──────┬──────┬──────┬───────────────┐
+    │ col1 ┆ col2 ┆ col3 ┆ col1__replace │
+    │ ---  ┆ ---  ┆ ---  ┆ ---           │
+    │ str  ┆ str  ┆ i64  ┆ str           │
+    ╞══════╪══════╪══════╪═══════════════╡
+    │ a    ┆ x    ┆ 1    ┆ alpha         │
+    │ a    ┆ x    ┆ 2    ┆ alpha         │
+    │ b    ┆ x    ┆ 3    ┆ bravo         │
+    │ c    ┆ y    ┆ 4    ┆ c             │
+    └──────┴──────┴──────┴───────────────┘
     """
 
     to_replace: dict[str, dict[str, str]]

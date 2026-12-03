@@ -8,6 +8,7 @@ import math
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
+from ..transformer._base_transformer import ColumnSelection
 from ._base_selector import _BaseSelector
 
 _NUMERIC_DTYPES = frozenset(
@@ -46,7 +47,7 @@ class MutualInformationSelector(_BaseSelector):
     n_bins : PositiveInt, default=10
         Number of equal-width bins used to discretize numeric features.
         Higher values capture finer structure but require more data.
-    subset : list[str] or None, default=None
+    subset : list[str], polars selector or None, default=None
         Columns to score.  If ``None``, every column in the DataFrame is
         evaluated.
 
@@ -78,7 +79,7 @@ class MutualInformationSelector(_BaseSelector):
 
     threshold: float = 0.0
     n_bins: PositiveInt = 10
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
 
     _mi_values: dict[str, float] = PrivateAttr(default_factory=dict)
 
@@ -110,7 +111,7 @@ class MutualInformationSelector(_BaseSelector):
         if y is None:
             raise ValueError("y must be provided for MutualInformationSelector.fit()")
 
-        cols = self.subset if self.subset is not None else X.columns
+        cols = self._subset if self._subset is not None else X.columns
 
         self._mi_values = {col: self._compute_mi(X[col], y) for col in cols}
 

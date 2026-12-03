@@ -22,6 +22,11 @@ class CountEncoder(_BaseEncoder):
     drop_columns : bool, default=True
         If inplace=False, whether to drop the original columns after encoding.
         Ignored when inplace=True.
+    normalize : bool, default=False
+        If True, encode each category with its frequency (count divided by the number
+        of rows seen in ``fit``) instead of its raw count, so encodings stay comparable
+        across datasets of different size. ``min_count`` filters on the raw counts
+        either way.
 
     Examples
     --------
@@ -67,19 +72,19 @@ class CountEncoder(_BaseEncoder):
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
     shape: (7, 3)
-    ┌───────┬────────┬────────────────────────┐
-    │ value ┆ other  ┆ category__encode_count │
-    │ ---   ┆ ---    ┆ ---                    │
-    │ i64   ┆ str    ┆ f64                    │
-    ╞═══════╪════════╪════════════════════════╡
-    │ 1     ┆ foo    ┆ 3.0                    │
-    │ 2     ┆ bar    ┆ 2.0                    │
-    │ 3     ┆ baz    ┆ 3.0                    │
-    │ 4     ┆ qux    ┆ 2.0                    │
-    │ 5     ┆ quux   ┆ 2.0                    │
-    │ 6     ┆ corge  ┆ 3.0                    │
-    │ 7     ┆ grault ┆ 2.0                    │
-    └───────┴────────┴────────────────────────┘
+    ┌───────┬────────┬─────────────────────┐
+    │ value ┆ other  ┆ category__count_enc │
+    │ ---   ┆ ---    ┆ ---                 │
+    │ i64   ┆ str    ┆ f64                 │
+    ╞═══════╪════════╪═════════════════════╡
+    │ 1     ┆ foo    ┆ 3.0                 │
+    │ 2     ┆ bar    ┆ 2.0                 │
+    │ 3     ┆ baz    ┆ 3.0                 │
+    │ 4     ┆ qux    ┆ 2.0                 │
+    │ 5     ┆ quux   ┆ 2.0                 │
+    │ 6     ┆ corge  ┆ 3.0                 │
+    │ 7     ┆ grault ┆ 2.0                 │
+    └───────┴────────┴─────────────────────┘
 
     Example with `drop_columns=False` and `columns=None`:
 
@@ -95,20 +100,26 @@ class CountEncoder(_BaseEncoder):
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
     shape: (7, 5)
-    ┌──────────┬───────┬────────┬────────────────────────┬─────────────────────┐
-    │ category ┆ value ┆ other  ┆ category__encode_count ┆ other__encode_count │
-    │ ---      ┆ ---   ┆ ---    ┆ ---                    ┆ ---                 │
-    │ str      ┆ i64   ┆ str    ┆ f64                    ┆ f64                 │
-    ╞══════════╪═══════╪════════╪════════════════════════╪═════════════════════╡
-    │ A        ┆ 1     ┆ foo    ┆ 3.0                    ┆ 1.0                 │
-    │ B        ┆ 2     ┆ bar    ┆ 2.0                    ┆ 1.0                 │
-    │ A        ┆ 3     ┆ baz    ┆ 3.0                    ┆ 1.0                 │
-    │ C        ┆ 4     ┆ qux    ┆ 2.0                    ┆ 1.0                 │
-    │ C        ┆ 5     ┆ quux   ┆ 2.0                    ┆ 1.0                 │
-    │ A        ┆ 6     ┆ corge  ┆ 3.0                    ┆ 1.0                 │
-    │ B        ┆ 7     ┆ grault ┆ 2.0                    ┆ 1.0                 │
-    └──────────┴───────┴────────┴────────────────────────┴─────────────────────┘
+    ┌──────────┬───────┬────────┬─────────────────────┬──────────────────┐
+    │ category ┆ value ┆ other  ┆ category__count_enc ┆ other__count_enc │
+    │ ---      ┆ ---   ┆ ---    ┆ ---                 ┆ ---              │
+    │ str      ┆ i64   ┆ str    ┆ f64                 ┆ f64              │
+    ╞══════════╪═══════╪════════╪═════════════════════╪══════════════════╡
+    │ A        ┆ 1     ┆ foo    ┆ 3.0                 ┆ 1.0              │
+    │ B        ┆ 2     ┆ bar    ┆ 2.0                 ┆ 1.0              │
+    │ A        ┆ 3     ┆ baz    ┆ 3.0                 ┆ 1.0              │
+    │ C        ┆ 4     ┆ qux    ┆ 2.0                 ┆ 1.0              │
+    │ C        ┆ 5     ┆ quux   ┆ 2.0                 ┆ 1.0              │
+    │ A        ┆ 6     ┆ corge  ┆ 3.0                 ┆ 1.0              │
+    │ B        ┆ 7     ┆ grault ┆ 2.0                 ┆ 1.0              │
+    └──────────┴───────┴────────┴─────────────────────┴──────────────────┘
+
+    >>> X = pl.DataFrame({"A": ["a", "a", "b", "a"]})
+    >>> CountEncoder(normalize=True).fit_transform(X)["A"].to_list()
+    [0.75, 0.75, 0.25, 0.75]
     """
+
+    normalize: bool = False
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "CountEncoder":
         """Fit the transformer by computing count statistics for each category.
@@ -125,28 +136,33 @@ class CountEncoder(_BaseEncoder):
         CountEncoder
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
             ]
         self.mapping_ = {
             col: dict(zip(d[col].to_list(), d["count"].to_list(), strict=False))
-            for col in self.subset
+            for col in self._subset
             if not (d := X[col].value_counts()).is_empty()
         }
         min_threshold_count = self.min_count if self.min_count >= 1 else self.min_count * len(X)
+        n = len(X)
         self.mapping_ = {
-            col: {k: v for k, v in counts.items() if v >= min_threshold_count}
+            col: {
+                k: (v / n if self.normalize else v)
+                for k, v in counts.items()
+                if v >= min_threshold_count
+            }
             for col, counts in self.mapping_.items()
         }
-        self._column_mapping = {col: [f"{col}__count_enc"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__count_enc"] for col in self._subset}
         targeted = (
             self._column_mapping.keys()
             if self.inplace
             else [name for names in self._column_mapping.values() for name in names]
         )
-        self._output_dtypes = dict.fromkeys(targeted, pl.Float64)
+        self._declare_output_dtypes(targeted)
 
         return self

@@ -346,3 +346,8 @@ class TestDropDuplicateRows:
         expected = pl.DataFrame({"id": [2, 3], "category": ["A", "B"], "value": [20, 30]})
 
         assert_frame_equal(result, expected)
+
+
+def test_frame_without_columns_is_unchanged():
+    X = pl.DataFrame()
+    assert_frame_equal(DropDuplicateRows().fit(X).transform(X), X)

@@ -1,12 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Literal
+from typing import Any, Literal
 
 import polars as pl
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import (
+    ColumnSelection,
+    _BaseTransformer,
+    _keep_all_rows,
+    _RowFilterMixin,
+    _schema,
+)
 
 
-class DropDuplicateRows(_BaseTransformer):
+class DropDuplicateRows(_RowFilterMixin, _BaseTransformer):
     """
     Removes duplicate rows from the DataFrame.
 
@@ -15,7 +21,7 @@ class DropDuplicateRows(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to consider for identifying duplicates. If None, all
         columns are used.
     keep : str, default='first'
@@ -24,6 +30,15 @@ class DropDuplicateRows(_BaseTransformer):
         - 'first': Keep first occurrence, drop subsequent duplicates
         - 'last': Keep last occurrence, drop previous duplicates
         - 'none': Drop all duplicates (keep no occurrences)
+
+    Notes
+    -----
+    Rows are removed, so ``y`` must be realigned. Use ``transform_x_y(X, y)``, which
+    returns ``(X, y)`` with the same rows kept, or put the transformer in a
+    ``gators.Pipeline``, which realigns ``y`` in ``fit``, ``fit_transform`` and
+    ``transform_x_y``. ``transform(X)`` removes the duplicates of the frame it is
+    given, at training and at inference alike. There is no ONNX converter: removing
+    rows cannot be expressed row by row.
 
     Examples
     --------
@@ -44,7 +59,7 @@ class DropDuplicateRows(_BaseTransformer):
     │ id  ┆ name    ┆ age │
     │ --- ┆ ---     ┆ --- │
     │ i64 ┆ str     ┆ i64 │
-    ├─────┼─────────┼─────┤
+    ╞═════╪═════════╪═════╡
     │ 1   ┆ Alice   ┆ 25  │
     │ 2   ┆ Bob     ┆ 30  │
     │ 3   ┆ Charlie ┆ 35  │
@@ -66,7 +81,7 @@ class DropDuplicateRows(_BaseTransformer):
     │ id  ┆ name  ┆ score │
     │ --- ┆ ---   ┆ ---   │
     │ i64 ┆ str   ┆ i64   │
-    ├─────┼───────┼───────┤
+    ╞═════╪═══════╪═══════╡
     │ 3   ┆ Alice ┆ 88    │
     │ 4   ┆ Bob   ┆ 92    │
     └─────┴───────┴───────┘
@@ -85,7 +100,7 @@ class DropDuplicateRows(_BaseTransformer):
     │ user_id ┆ action │
     │ ---     ┆ ---    │
     │ i64     ┆ str    │
-    ├─────────┼────────┤
+    ╞═════════╪════════╡
     │ 1       ┆ login  │
     │ 3       ┆ click  │
     │ 5       ┆ logout │
@@ -106,13 +121,13 @@ class DropDuplicateRows(_BaseTransformer):
     │ a   ┆ b   ┆ c   │
     │ --- ┆ --- ┆ --- │
     │ i64 ┆ i64 ┆ i64 │
-    ├─────┼─────┼─────┤
+    ╞═════╪═════╪═════╡
     │ 1   ┆ 10  ┆ 100 │
     │ 2   ┆ 20  ┆ 200 │
     └─────┴─────┴─────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     keep: Literal["first", "last", "none"] = "first"
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "DropDuplicateRows":
@@ -136,8 +151,8 @@ class DropDuplicateRows(_BaseTransformer):
             If subset columns are specified but not found in DataFrame.
         """
         # Validate subset columns exist
-        if self.subset is not None:
-            missing_cols = set(self.subset) - set(X.columns)
+        if self._subset is not None:
+            missing_cols = set(self._subset) - set(X.columns)
             if missing_cols:
                 raise ValueError(f"Subset columns {missing_cols} not found in DataFrame")
 
@@ -156,19 +171,17 @@ class DropDuplicateRows(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with duplicates removed.
         """
+        return X.filter(self._keep_expr(_schema(X)))
+
+    def _keep_expr(self, schema: Any) -> pl.Expr:
+        """Return an expression that is True for the rows ``transform`` keeps."""
+        if not schema:
+            return _keep_all_rows()
+        key = pl.struct(self._subset if self._subset is not None else list(schema))
         if self.keep == "none":
-            # Drop all duplicates (keep no occurrences)
-            if self.subset is None:
-                # Use all columns
-                return X.filter(~X.is_duplicated())
-            else:
-                # Use subset columns
-                duplicate_mask = X.select(self.subset).is_duplicated()
-                return X.filter(~duplicate_mask)
+            expr = ~key.is_duplicated()
+        elif self.keep == "first":
+            expr = key.is_first_distinct()
         else:
-            # Use Polars unique method with keep parameter
-            keep_strategy = self.keep  # 'first' or 'last'
-            if self.subset is None:
-                return X.unique(maintain_order=True, keep=keep_strategy)
-            else:
-                return X.unique(subset=self.subset, maintain_order=True, keep=keep_strategy)
+            expr = key.is_last_distinct()
+        return expr

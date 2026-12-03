@@ -33,7 +33,7 @@ def _compare(t: GroupStatisticsFeatures, df: pl.DataFrame, *, atol: float = 1e-4
     # Compare generated feature columns and subset columns if retained
     feature_cols = [name for names in t._column_mapping.values() for name in names]
     if not t.drop_columns:
-        feature_cols = [c for c in t.subset] + feature_cols
+        feature_cols = [c for c in t._subset] + feature_cols
     assert_onnx_close({c: onnx_out[c] for c in feature_cols}, expected.select(feature_cols), atol=atol)
     # String passthrough columns (by + any other string cols) are unchanged
     for by_col in t.by:
@@ -209,5 +209,5 @@ def test_gsf_output_onnx_type_no_numeric_subset():
     X = pl.DataFrame({"v": [1.0, 2.0], "g": ["A", "B"]})
     t = GroupStatisticsFeatures(subset=["v"], by=["g"], func=["mean"])
     t.fit(X)
-    t.subset = []
+    t._subset = []
     assert _gsf_output_onnx_type(t, "mean_v__per_g") == TensorProto.FLOAT

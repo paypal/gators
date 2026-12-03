@@ -58,19 +58,20 @@ class ConcentrationIndexFeatures(_BaseTransformer):
     ...     denominator_columns=[['brand_b', 'brand_c']],
     ... )
     >>> transformer.fit(X)
-    ConcentrationIndexFeatures(numerator_columns=['brand_a'], denominator_columns=[['brand_b', 'brand_c']], smoothing=True)
+    ConcentrationIndexFeatures(numerator_columns=['brand_a'], denominator_columns=[['brand_b', 'brand_c']], smoothing=True, new_column_names=['brand_a__conc__brand_b__brand_c'], drop_columns=False)
     >>> result = transformer.transform(X)
     >>> result
     shape: (4, 4)
-    ┌─────────┬─────────┬─────────┬───────────────────────────────┐
-    │ brand_a │ brand_b │ brand_c │ brand_a__conc__brand_b__brand… │
-    │ i64     │ i64     │ i64     │ f64                            │
-    ├─────────┼─────────┼─────────┼───────────────────────────────┤
-    │ 10      │ 30      │ 60      │ 0.109890                       │
-    │ 20      │ 10      │ 70      │ 0.246914                       │
-    │ 0       │ 0       │ 0       │ 0.0                            │
-    │ 5       │ 15      │ 80      │ 0.052083                       │
-    └─────────┴─────────┴─────────┴───────────────────────────────┘
+    ┌─────────┬─────────┬─────────┬─────────────────────────────────┐
+    │ brand_a ┆ brand_b ┆ brand_c ┆ brand_a__conc__brand_b__brand_… │
+    │ ---     ┆ ---     ┆ ---     ┆ ---                             │
+    │ i64     ┆ i64     ┆ i64     ┆ f64                             │
+    ╞═════════╪═════════╪═════════╪═════════════════════════════════╡
+    │ 10      ┆ 30      ┆ 60      ┆ 0.10989                         │
+    │ 20      ┆ 10      ┆ 70      ┆ 0.246914                        │
+    │ 0       ┆ 0       ┆ 0       ┆ 0.0                             │
+    │ 5       ┆ 15      ┆ 80      ┆ 0.052083                        │
+    └─────────┴─────────┴─────────┴─────────────────────────────────┘
 
     **Example 2: Multiple concentration indices**
 
@@ -108,14 +109,15 @@ class ConcentrationIndexFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X3)
     >>> result
     shape: (3, 4)
-    ┌───────┬─────────┬─────────┬────────────────────────────────────┐
-    │ sales │ total_a │ total_b │ sales__conc__total_a__total_b      │
-    │ i64   │ i64     │ i64     │ f64                                │
-    ├───────┼─────────┼─────────┼────────────────────────────────────┤
-    │ 10    │ 5       │ 5       │ 1.0                                │
-    │ 20    │ 10      │ 10      │ 1.0                                │
-    │ 0     │ 0       │ 0       │ NaN                                │
-    └───────┴─────────┴─────────┴────────────────────────────────────┘
+    ┌───────┬─────────┬─────────┬───────────────────────────────┐
+    │ sales ┆ total_a ┆ total_b ┆ sales__conc__total_a__total_b │
+    │ ---   ┆ ---     ┆ ---     ┆ ---                           │
+    │ i64   ┆ i64     ┆ i64     ┆ f64                           │
+    ╞═══════╪═════════╪═════════╪═══════════════════════════════╡
+    │ 10    ┆ 5       ┆ 5       ┆ 1.0                           │
+    │ 20    ┆ 10      ┆ 10      ┆ 1.0                           │
+    │ 0     ┆ 0       ┆ 0       ┆ NaN                           │
+    └───────┴─────────┴─────────┴───────────────────────────────┘
 
     **Example 4: Custom column names**
 
@@ -128,13 +130,14 @@ class ConcentrationIndexFeatures(_BaseTransformer):
     >>> result
     shape: (4, 4)
     ┌─────────┬─────────┬─────────┬───────────────┐
-    │ brand_a │ brand_b │ brand_c │ brand_a_share │
-    │ i64     │ i64     │ i64     │ f64           │
-    ├─────────┼─────────┼─────────┼───────────────┤
-    │ 10      │ 30      │ 60      │ 0.109890      │
-    │ 20      │ 10      │ 70      │ 0.246914      │
-    │ 0       │ 0       │ 0       │ 0.0           │
-    │ 5       │ 15      │ 80      │ 0.052083      │
+    │ brand_a ┆ brand_b ┆ brand_c ┆ brand_a_share │
+    │ ---     ┆ ---     ┆ ---     ┆ ---           │
+    │ i64     ┆ i64     ┆ i64     ┆ f64           │
+    ╞═════════╪═════════╪═════════╪═══════════════╡
+    │ 10      ┆ 30      ┆ 60      ┆ 0.10989       │
+    │ 20      ┆ 10      ┆ 70      ┆ 0.246914      │
+    │ 0       ┆ 0       ┆ 0       ┆ 0.0           │
+    │ 5       ┆ 15      ┆ 80      ┆ 0.052083      │
     └─────────┴─────────┴─────────┴───────────────┘
 
     **Example 5: With drop_columns=True**
@@ -146,13 +149,17 @@ class ConcentrationIndexFeatures(_BaseTransformer):
     ... )
     >>> result = transformer.fit_transform(X)
     >>> result
-    shape: (4, 2)
-    ┌─────────┬───────────────────────────────┐
-    │ brand_b │ brand_a__conc__brand_b__brand… │
-    │ i64     │ f64                            │
-    ├─────────┼───────────────────────────────┤
-    ...
-    └─────────┴───────────────────────────────┘
+    shape: (4, 1)
+    ┌─────────────────────────────────┐
+    │ brand_a__conc__brand_b__brand_… │
+    │ ---                             │
+    │ f64                             │
+    ╞═════════════════════════════════╡
+    │ 0.10989                         │
+    │ 0.246914                        │
+    │ 0.0                             │
+    │ 0.052083                        │
+    └─────────────────────────────────┘
 
     **Example 6: Null behavior**
 
@@ -174,12 +181,13 @@ class ConcentrationIndexFeatures(_BaseTransformer):
     >>> result
     shape: (3, 4)
     ┌──────┬──────┬──────┬───────────────┐
-    │ A    │ B    │ C    │ A__conc__B__C │
-    │ i64  │ i64  │ i64  │ f64           │
-    ├──────┼──────┼──────┼───────────────┤
-    │ 10   │ 5    │ 5    │ 0.909091      │
-    │ null │ 5    │ 5    │ null          │
-    │ 30   │ null │ null │ 30.0          │
+    │ A    ┆ B    ┆ C    ┆ A__conc__B__C │
+    │ ---  ┆ ---  ┆ ---  ┆ ---           │
+    │ i64  ┆ i64  ┆ i64  ┆ f64           │
+    ╞══════╪══════╪══════╪═══════════════╡
+    │ 10   ┆ 5    ┆ 5    ┆ 0.909091      │
+    │ null ┆ 5    ┆ 5    ┆ null          │
+    │ 30   ┆ null ┆ null ┆ 30.0          │
     └──────┴──────┴──────┴───────────────┘
     """
 

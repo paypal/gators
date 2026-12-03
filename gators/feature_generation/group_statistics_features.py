@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Any
 
 import polars as pl
 from pydantic import PrivateAttr, field_validator
@@ -120,13 +119,13 @@ class GroupStatisticsFeatures(_BaseTransformer):
     ┌────────┬──────┬──────┬───────────────────────┬────────────────────────┐
     │ amount ┆ cat1 ┆ cat2 ┆ mean_amount__per_cat1 ┆ count_amount__per_cat1 │
     │ ---    ┆ ---  ┆ ---  ┆ ---                   ┆ ---                    │
-    │ i64    ┆ str  ┆ str  ┆ f64                   ┆ u32                    │
+    │ i64    ┆ str  ┆ str  ┆ f64                   ┆ f64                    │
     ╞════════╪══════╪══════╪═══════════════════════╪════════════════════════╡
-    │ 100    ┆ A    ┆ X    ┆ 183.333333            ┆ 3                      │
-    │ 200    ┆ A    ┆ Y    ┆ 183.333333            ┆ 3                      │
-    │ 150    ┆ B    ┆ X    ┆ 225.0                 ┆ 2                      │
-    │ 300    ┆ B    ┆ X    ┆ 225.0                 ┆ 2                      │
-    │ 250    ┆ A    ┆ X    ┆ 183.333333            ┆ 3                      │
+    │ 100    ┆ A    ┆ X    ┆ 183.333333            ┆ 3.0                    │
+    │ 200    ┆ A    ┆ Y    ┆ 183.333333            ┆ 3.0                    │
+    │ 150    ┆ B    ┆ X    ┆ 225.0                 ┆ 2.0                    │
+    │ 300    ┆ B    ┆ X    ┆ 225.0                 ┆ 2.0                    │
+    │ 250    ┆ A    ┆ X    ┆ 183.333333            ┆ 3.0                    │
     └────────┴──────┴──────┴───────────────────────┴────────────────────────┘
 
     **Example 2: Relative statistics**
@@ -226,7 +225,7 @@ class GroupStatisticsFeatures(_BaseTransformer):
             Fitted transformer instance.
         """
         default_names = []
-        for num_col in self.subset:
+        for num_col in self._subset:
             for groupby_col in self.by:
                 for fun in self.func:
                     default_names.append(f"{fun}_{num_col}__per_{groupby_col}")
@@ -255,7 +254,7 @@ class GroupStatisticsFeatures(_BaseTransformer):
             "count": lambda c: pl.col(c).count().cast(pl.Float64),
             "count_null": lambda c: pl.col(c).is_null().sum().cast(pl.Float64),
         }
-        for num_col in self.subset:
+        for num_col in self._subset:
             for groupby_col in self.by:
                 needed = {s for f in self.func for s in _NEEDED[f]}
                 aggs = [_POLARS_AGG[s](num_col).alias(s) for s in needed]
@@ -301,39 +300,42 @@ class GroupStatisticsFeatures(_BaseTransformer):
             "rank": [], "pct_rank": [],
         }
 
-        # Join the fitted group statistics onto X (one join per num_col x groupby_col pair).
-        # 'rank'/'pct_rank' need no join (they're computed live below), so pairs whose
-        # func list only contains those are skipped here entirely.
+        # Look up the fitted group statistics as helper columns (one per num_col x
+        # groupby_col x statistic), added in a single with_columns. A lookup keeps the row
+        # order, which a join on a LazyFrame does not. A null group, or one unseen during
+        # fit(), gets a null statistic. 'rank'/'pct_rank' need no lookup (they're computed
+        # live below), so pairs whose func list only contains those are skipped entirely.
         join_columns: list[str] = []
         stat_col_name: dict[tuple[str, str, str], str] = {}
-        for num_col in self.subset:
+        lookups: list[pl.Expr] = []
+        for num_col in self._subset:
             for groupby_col in self.by:
                 needed = sorted({s for f in self.func for s in _NEEDED[f]})
                 if not needed:
                     continue
                 stats = self._group_stats.get((num_col, groupby_col), {})
-                key_col = f"__gsf_key__{num_col}__{groupby_col}"
-                keys = list(next(iter(stats.values()), {}).keys())
-                lookup_data: dict[str, Any] = {key_col: pl.Series(key_col, keys, dtype=pl.String)}
+                keys = [k for k in next(iter(stats.values()), {}) if k is not None]
+                key = pl.col(groupby_col).cast(pl.String)
                 for s in needed:
                     helper_col = f"__gsf__{num_col}__{groupby_col}__{s}"
                     stat_col_name[(num_col, groupby_col, s)] = helper_col
                     mapping = stats.get(s, {})
-                    lookup_data[helper_col] = pl.Series(
-                        helper_col, [mapping.get(k, float("nan")) for k in keys], dtype=pl.Float64
+                    values = [mapping.get(k, float("nan")) for k in keys]
+                    lookups.append(
+                        key.replace_strict(
+                            pl.Series(keys, dtype=pl.String),
+                            pl.Series(values, dtype=pl.Float64),
+                            default=None,
+                            return_dtype=pl.Float64,
+                        ).alias(helper_col)
                     )
                     join_columns.append(helper_col)
-                lookup = pl.DataFrame(lookup_data)
-                X = X.join(
-                    lookup,
-                    left_on=pl.col(groupby_col).cast(pl.String),
-                    right_on=key_col,
-                    how="left",
-                )
+        if lookups:
+            X = X.with_columns(lookups)
 
         new_columns = []
 
-        for num_col in self.subset:
+        for num_col in self._subset:
             for groupby_col in self.by:
                 for fun in self.func:
                     default_name = f"{fun}_{num_col}__per_{groupby_col}"
@@ -406,6 +408,6 @@ class GroupStatisticsFeatures(_BaseTransformer):
         X = X.drop(join_columns)
 
         if self.drop_columns:
-            X = X.drop(self.subset)
+            X = X.drop(self._subset)
 
         return X

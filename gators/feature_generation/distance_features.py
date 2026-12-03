@@ -70,8 +70,8 @@ class DistanceFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result.columns
     ['distance__billing_lat_to_shipping_lat__haversine_km']
-    >>> result['distance__billing_lat_to_shipping_lat__haversine_km'][0]
-    5.376...
+    >>> round(result['distance__billing_lat_to_shipping_lat__haversine_km'][0], 6)
+    5.314523
 
     **Example 2: Multiple distance pairs**
 

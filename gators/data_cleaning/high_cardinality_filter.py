@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class HighCardinalityFilter(_BaseTransformer):
@@ -18,7 +18,7 @@ class HighCardinalityFilter(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to check for high cardinality. If None, all columns
         are checked.
     max_unique : int, default=None
@@ -46,15 +46,21 @@ class HighCardinalityFilter(_BaseTransformer):
     >>> filter = HighCardinalityFilter(max_unique=100)
     >>> result = filter.fit_transform(X)
     >>> print(result)
-    shape: (1000, 1)
+    shape: (1_000, 1)
     ┌─────────┐
     │ country │
     │ ---     │
     │ str     │
-    ├─────────┤
+    ╞═════════╡
     │ USA     │
     │ USA     │
-    │ ...     │
+    │ USA     │
+    │ USA     │
+    │ USA     │
+    │ …       │
+    │ UK      │
+    │ UK      │
+    │ UK      │
     │ UK      │
     │ UK      │
     └─────────┘
@@ -107,7 +113,7 @@ class HighCardinalityFilter(_BaseTransformer):
     ['feature']
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     max_unique: int | None = None
     max_ratio: float | None = None
     ignore_na: bool = True
@@ -148,7 +154,7 @@ class HighCardinalityFilter(_BaseTransformer):
             Fitted transformer instance.
         """
         # Use all columns if not specified
-        columns_to_check = self.subset if self.subset is not None else X.columns
+        columns_to_check = self._subset if self._subset is not None else X.columns
 
         self._to_drop = []
         n_rows = len(X)

@@ -54,21 +54,29 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
     ...     subset=['age', 'income'],
     ...     num_bins=3,
     ...     task='classification',
-    ...     drop_columns=True
+    ...     drop_columns=True,
+    ...     inplace=False
     ... )
-    >>> discretizer.fit(X, target='target')
-    >>> transformed = discretizer.transform(X)
+    >>> _ = discretizer.fit(X.drop('target'), X['target'])
+    >>> transformed = discretizer.transform(X.drop('target'))
     >>> print(transformed)
-    shape: (10, 3)
-    ┌──────────────┬────────────────┬────────┐
-    │ age__dic_tre ┆ income__dic_tr ┆ target │
-    │ e            ┆ ee             ┆ ---    │
-    │ ---          ┆ ---            ┆ i64    │
-    │ str          ┆ str            ┆        │
-    ├──────────────┼────────────────┼────────┤
-    │ (-inf,42.5]  ┆ (-inf,52500.0] ┆ 0      │
-    │ ...          ┆ ...            ┆ ...    │
-    └──────────────┴────────────────┴────────┘
+    shape: (10, 2)
+    ┌───────────────┬──────────────────┐
+    │ age__dic_tree ┆ income__dic_tree │
+    │ ---           ┆ ---              │
+    │ str           ┆ str              │
+    ╞═══════════════╪══════════════════╡
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (-inf,47.5]   ┆ (-inf,60000.0]   │
+    │ (47.5,inf)    ┆ (-inf,60000.0]   │
+    │ (47.5,inf)    ┆ (60000.0,inf)    │
+    │ (47.5,inf)    ┆ (60000.0,inf)    │
+    │ (47.5,inf)    ┆ (60000.0,inf)    │
+    │ (47.5,inf)    ┆ (60000.0,inf)    │
+    └───────────────┴──────────────────┘
 
     **Example 2: Regression task**
 
@@ -81,8 +89,8 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
     ...     num_bins=4,
     ...     task='regression'
     ... )
-    >>> discretizer_reg.fit(X_reg, target='target')
-    >>> transformed = discretizer_reg.transform(X_reg)
+    >>> _ = discretizer_reg.fit(X_reg.drop('target'), X_reg['target'])
+    >>> transformed = discretizer_reg.transform(X_reg.drop('target'))
     """
 
     task: str = "classification"
@@ -137,8 +145,8 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
                 "Install it with: pip install 'gators[tree]'"
             ) from exc
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in X.schema.items()
                 if dtype in [pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64]
@@ -146,7 +154,7 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
 
         # Learn bins for each column using decision tree splits
         self._bins = {}
-        for col in self.subset:
+        for col in self._subset:
             # Create LightGBM model based on task type
             if self.task == "classification":
                 tree = LGBMClassifier(
@@ -170,15 +178,15 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
             tree.fit(X_col, y.to_numpy() if hasattr(y, "to_numpy") else y)
 
             # Extract split thresholds from LightGBM tree structure
-            thresholds = []
-            tree_X = tree.booster_.trees_to_dataframe()
-
-            # Get all split nodes (not leaf nodes)
-            split_nodes = tree_X[tree_X["split_gain"].notna()]
-
-            # Extract threshold values from split nodes
-            if not split_nodes.empty:
-                thresholds = split_nodes["threshold"].dropna().tolist()
+            thresholds: list = []
+            for tree_info in tree.booster_.dump_model()["tree_info"]:
+                stack = [tree_info["tree_structure"]]
+                while stack:
+                    node = stack.pop()
+                    if "split_index" in node:
+                        thresholds.append(float(node["threshold"]))
+                        stack.append(node["left_child"])
+                        stack.append(node["right_child"])
 
             # Sort and deduplicate thresholds to create bin boundaries
             if thresholds:
@@ -211,7 +219,7 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
 
         # Set column mapping for non-inplace mode
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__dic_tree"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__dic_tree"] for col in self._subset}
 
-        self._set_output_dtypes()
+        self._finalize_fit(X)
         return self

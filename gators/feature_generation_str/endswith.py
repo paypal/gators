@@ -14,30 +14,31 @@ class Endswith(_BaseTransformer):
     --------
     Create an instance of the Endswith class:
 
-    >>> from gators.feature_feneration_str import Endswith
+    >>> import polars as pl
+    >>> from gators.feature_generation_str import Endswith
     >>> endswith_dict = {'col1': ['end1', 'end2'], 'col2': ['end3']}
     >>> transformer = Endswith(endswith_dict=endswith_dict)
 
     Fit the transformer:
 
-    >>> transformer.fit(X)
+    >>> X = pl.DataFrame({"col1": ["this end1", None, "that end2"],
+    ...                    "col2": [None, "one end3", "another no end"]})
+    >>> _ = transformer.fit(X)
 
     Transform the dataframe:
 
-    >>> X = pl.DataFrame({"col1": ["this end1", None, "that end2"],
-    ...                    "col2": [None, "one end3", "another no end"]})
     >>> transformed_X = transformer.transform(X)
     >>> print(transformed_X)
     shape: (3, 5)
-    ╭─────────────┬───────────────┬─────────────────────┬─────────────────────┬─────────────────────╮
-    │ col1        │ col2          │ col1__endswith_end1 │ col1__endswith_end2 │ col2__endswith_end3 │
-    ├─────────────┼───────────────┼─────────────────────┼─────────────────────┼─────────────────────┤
-    │ this end1   │ None          │ True                │ False               │ None                │
-    ├─────────────┼───────────────┼─────────────────────┼─────────────────────┼─────────────────────┤
-    │ None        │ one end3      │ None                │ None                │ True                │
-    ├─────────────┼───────────────┼─────────────────────┼─────────────────────┼─────────────────────┤
-    │ that end2   │ another no end│ False               │ True                │                False│
-    ╰─────────────┴───────────────┴─────────────────────┴─────────────────────┴─────────────────────╯
+    ┌───────────┬────────────────┬─────────────────────┬─────────────────────┬─────────────────────┐
+    │ col1      ┆ col2           ┆ col1__endswith_end1 ┆ col1__endswith_end2 ┆ col2__endswith_end3 │
+    │ ---       ┆ ---            ┆ ---                 ┆ ---                 ┆ ---                 │
+    │ str       ┆ str            ┆ f64                 ┆ f64                 ┆ f64                 │
+    ╞═══════════╪════════════════╪═════════════════════╪═════════════════════╪═════════════════════╡
+    │ this end1 ┆ null           ┆ 1.0                 ┆ 0.0                 ┆ null                │
+    │ null      ┆ one end3       ┆ null                ┆ null                ┆ 1.0                 │
+    │ that end2 ┆ another no end ┆ 0.0                 ┆ 1.0                 ┆ 0.0                 │
+    └───────────┴────────────────┴─────────────────────┴─────────────────────┴─────────────────────┘
     """
 
     endswith_dict: dict[str, list[str]]

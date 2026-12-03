@@ -5,14 +5,27 @@ import pickle
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import polars as pl
+import polars.selectors as cs
 import pytest
 from polars.testing import assert_frame_equal
 from pydantic import PrivateAttr, ValidationError
-from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.base import BaseEstimator, TransformerMixin, clone
+from sklearn.exceptions import NotFittedError as SklearnNotFittedError
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GridSearchCV, cross_val_score
+from sklearn.pipeline import Pipeline as SkPipeline
+from sklearn.utils.validation import check_is_fitted
 
-from gators.exceptions import NotFittedError
-from gators.transformer._base_transformer import _BaseTransformer
+from gators.data_cleaning import DropColumns, DropConstantColumns, SelectColumns
+from gators.exceptions import NotFittedError, SchemaError
+from gators.feature_generation import IsNull, PolynomialFeatures
+from gators.imputers import NumericImputer
+from gators.pipeline import Pipeline
+from gators.scalers import RobustScaler, StandardScaler
+from gators.scalers.box_cox import BoxCox
+from gators.transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 # Create a concrete test class since _BaseTransformer is meant to be subclassed
@@ -450,6 +463,49 @@ class TestGetFeatureNamesOut:
         t.fit(X)
         assert t.get_feature_names_out() == ["a__standard_scale", "b__standard_scale"]
 
+    @pytest.mark.parametrize(
+        "make",
+        [
+            lambda: SelectColumns(subset=["b"]),
+            lambda: DropColumns(subset=["a"]),
+            lambda: DropConstantColumns(),
+            lambda: PolynomialFeatures(subset=["a", "b"], degree=2),
+            lambda: IsNull(),
+            lambda: Pipeline(
+                steps=[
+                    ("imp", NumericImputer(strategy="mean")),
+                    ("sel", SelectColumns(subset=["a", "b"])),
+                ]
+            ),
+        ],
+    )
+    def test_matches_transform_output(self, make):
+        X = pl.DataFrame({"a": [1.0, None, 3.0], "b": [4.0, 5.0, 6.0], "k": [1, 1, 1]})
+        t = make().fit(X)
+        assert t.get_feature_names_out() == t.transform(X).columns
+
+    def test_falls_back_to_mapping_when_transform_fails(self):
+        class Failing(ScalerLike):
+            def transform(self, X):
+                raise RuntimeError("needs rows")
+
+        t = Failing(drop_columns=True).fit(pl.DataFrame({"a": [1.0]}))
+        assert t.get_feature_names_out() == ["a__scaled"]
+
+    def test_input_features_checked(self):
+        X = pl.DataFrame({"a": [1.0], "b": [2.0]})
+        t = SelectColumns(subset=["a"]).fit(X)
+        assert t.get_feature_names_out(["a", "b"]) == ["a"]
+        with pytest.raises(ValueError, match="input_features"):
+            t.get_feature_names_out(["b"])
+
+    def test_sklearn_pipeline_feature_names(self):
+        X = pl.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
+        sk = SkPipeline(
+            [("sel", SelectColumns(subset=["b"])), ("scale", StandardScaler(inplace=False))]
+        ).fit(X)
+        assert list(sk.get_feature_names_out()) == sk.transform(X).columns
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Default inverse_transform raises NotImplementedError
@@ -501,26 +557,40 @@ class TestLazyFrameSupport:
         assert t._input_columns == ["a", "b"]
 
     def test_transform_with_lazy_frame(self):
+        """transform keeps a LazyFrame lazy and gives the eager result on collect."""
         X = pl.DataFrame({"a": [1.0, 2.0, 3.0]})
         t = ScalerLike()
         t.fit(X)
         result = t.transform(X.lazy())
-        assert isinstance(result, pl.DataFrame)
-        assert_frame_equal(result, t.transform(X))
+        assert isinstance(result, pl.LazyFrame)
+        assert_frame_equal(result.collect(), t.transform(X))
 
     def test_fit_transform_with_lazy_frame(self):
+        """fit_transform collects to fit, then returns its result as a LazyFrame."""
         X = pl.DataFrame({"a": [1.0, 2.0, 3.0]})
         t = ScalerLike()
         result = t.fit_transform(X.lazy())
-        assert isinstance(result, pl.DataFrame)
+        assert isinstance(result, pl.LazyFrame)
         assert t._is_fitted
+        assert_frame_equal(result.collect(), ScalerLike().fit_transform(X))
 
     def test_lazy_frame_collects_once_per_step(self):
         """fit_transform collects the LazyFrame exactly once before fit+transform."""
         X = pl.DataFrame({"a": [1.0, 2.0]})
         t = ScalerLike()
-        result = t.fit_transform(X.lazy())
-        assert isinstance(result, pl.DataFrame)
+        calls = []
+        original_collect = pl.LazyFrame.collect
+
+        def counting_collect(self, *args, **kwargs):
+            calls.append(1)
+            return original_collect(self, *args, **kwargs)
+
+        pl.LazyFrame.collect = counting_collect
+        try:
+            t.fit_transform(X.lazy())
+        finally:
+            pl.LazyFrame.collect = original_collect
+        assert len(calls) == 1
 
     def test_fit_with_lazy_frame_as_keyword_argument(self):
         """LazyFrame passed as X=... keyword arg is collected in wrapped_fit."""
@@ -536,8 +606,8 @@ class TestLazyFrameSupport:
         t = ScalerLike()
         t.fit(X)
         result = t.transform(X=X.lazy())
-        assert isinstance(result, pl.DataFrame)
-        assert_frame_equal(result, t.transform(X))
+        assert isinstance(result, pl.LazyFrame)
+        assert_frame_equal(result.collect(), t.transform(X))
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -614,3 +684,342 @@ class TestIsFittedFlag:
         assert t._is_fitted
         t.fit(X2)
         assert t._is_fitted
+
+
+class SubsetTransformer(_BaseTransformer):
+    """Auto-detects numeric columns when ``subset`` is None, as most transformers do."""
+
+    subset: ColumnSelection | None = None
+    factor: float = 2.0
+
+    def fit(self, X, y=None):
+        if not self._subset:
+            self._subset = [c for c, dt in X.schema.items() if dt.is_numeric()]
+        return self
+
+    def transform(self, X):
+        return X.with_columns([pl.col(c) * self.factor for c in self._subset])
+
+
+class TestSubsetContract:
+    """``fit`` resolves ``subset`` into ``subset_`` and leaves the parameter unchanged."""
+
+    @pytest.fixture
+    def X(self):
+        return pl.DataFrame(
+            {"id": [1, 2], "amt_a": [1.0, 2.0], "amt_b": [3.0, 4.0], "s": ["x", "y"]}
+        )
+
+    def test_fit_keeps_subset_none(self, X):
+        t = SubsetTransformer().fit(X)
+        assert t.subset is None
+        assert t.subset_ == ["id", "amt_a", "amt_b"]
+
+    def test_fit_does_not_alias_user_list(self, X):
+        cols = ["amt_a"]
+        t = SubsetTransformer(subset=cols).fit(X)
+        t._subset.append("amt_b")
+        assert t.subset == ["amt_a"]
+        assert cols == ["amt_a"]
+
+    def test_subset_before_fit_raises(self):
+        with pytest.raises(NotFittedError):
+            SubsetTransformer().subset_
+
+    def test_refit_on_other_columns(self, X):
+        t = SubsetTransformer().fit(X)
+        t.fit(X.select("amt_b", "s"))
+        assert t.subset_ == ["amt_b"]
+
+    def test_selector_by_dtype_and_name(self, X):
+        t = SubsetTransformer(subset=cs.numeric() - cs.by_name("id"))
+        result = t.fit_transform(X)
+        assert t.subset_ == ["amt_a", "amt_b"]
+        assert result["id"].to_list() == [1, 2]
+        assert result["amt_a"].to_list() == [2.0, 4.0]
+
+    def test_selector_by_pattern(self, X):
+        t = SubsetTransformer(subset=cs.matches("^amt_")).fit(X)
+        assert t.subset_ == ["amt_a", "amt_b"]
+
+    def test_selector_matching_nothing_raises(self, X):
+        with pytest.raises(ValueError, match="matched no columns"):
+            SubsetTransformer(subset=cs.temporal()).fit(X)
+
+    def test_invalid_subset_type_raises(self):
+        with pytest.raises(ValidationError):
+            SubsetTransformer(subset="amt_a")
+
+    def test_selector_survives_pickle(self, X):
+        t = SubsetTransformer(subset=cs.starts_with("amt_")).fit(X)
+        loaded = pickle.loads(pickle.dumps(t))
+        assert_frame_equal(loaded.transform(X), t.transform(X))
+
+    def test_nested_fit_keeps_subset_set_by_subclass(self, X):
+        class Child(SubsetTransformer):
+            def fit(self, X, y=None):
+                self._subset = ["amt_b"]
+                return super().fit(X, y)
+
+        assert Child().fit(X).subset_ == ["amt_b"]
+
+
+class TestSklearnMetaEstimators:
+    """``clone``, ``check_is_fitted``, ``cross_val_score`` and ``GridSearchCV`` (A5)."""
+
+    @pytest.fixture
+    def Xy(self):
+        rng = np.random.default_rng(0)
+        X = pl.DataFrame(
+            {
+                "id": np.arange(40),
+                "a": rng.normal(size=40),
+                "b": rng.normal(size=40),
+                "s": ["x"] * 40,
+            }
+        ).with_columns(
+            pl.when(pl.col("id") % 5 == 0).then(None).otherwise(pl.col("a")).alias("a")
+        )
+        y = np.tile([0, 1], 20)
+        return X, y
+
+    @pytest.mark.parametrize(
+        "transformer",
+        [
+            NumericImputer(strategy="mean", subset=["a"]),
+            RobustScaler(),
+            BoxCox(lambdas={"a": 0.5}),
+            StandardScaler(subset=cs.numeric() - cs.by_name("id")),
+        ],
+        ids=["list", "tuple", "dict", "selector"],
+    )
+    def test_clone_unfitted(self, transformer):
+        cloned = clone(transformer)
+        assert type(cloned) is type(transformer)
+        assert cloned is not transformer
+        assert repr(cloned.get_params()) == repr(transformer.get_params())
+
+    def test_clone_fitted_is_unfitted_with_original_params(self, Xy):
+        X, _ = Xy
+        imputer = NumericImputer(strategy="mean").fit(X)
+        cloned = clone(imputer)
+        assert cloned.subset is None
+        assert not cloned._is_fitted
+        assert cloned.fit(X.select("b")).subset_ == ["b"]
+
+    def test_clone_pipeline_clones_steps(self):
+        pipe = Pipeline(
+            steps=[("imp", NumericImputer(strategy="mean", subset=["a"])), ("rs", RobustScaler())]
+        )
+        cloned = clone(pipe)
+        assert cloned.named_steps["imp"] is not pipe.named_steps["imp"]
+        assert cloned.named_steps["imp"].subset == ["a"]
+
+    def test_check_is_fitted(self, Xy):
+        X, _ = Xy
+        imputer = NumericImputer(strategy="mean")
+        with pytest.raises(SklearnNotFittedError):
+            check_is_fitted(imputer)
+        check_is_fitted(imputer.fit(X))
+
+    def test_cross_val_score_and_grid_search(self, Xy):
+        X, y = Xy
+        prep = Pipeline(
+            steps=[
+                ("imp", NumericImputer(strategy="mean")),
+                ("sel", SelectColumns(subset=cs.numeric())),
+            ]
+        )
+        model = SkPipeline([("prep", prep), ("lr", LogisticRegression())])
+        assert len(cross_val_score(model, X, y, cv=2)) == 2
+        search = GridSearchCV(model, {"prep__imp__strategy": ["mean", "median"]}, cv=2)
+        search.fit(X, y)
+        assert search.best_params_["prep__imp__strategy"] in {"mean", "median"}
+
+
+class TestSchemaValidation:
+    """``transform`` checks the columns it reads against the schema seen by ``fit``."""
+
+    @pytest.fixture
+    def X(self):
+        return pl.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0], "s": ["x", "y"]})
+
+    def test_missing_column_named(self, X):
+        t = SubsetTransformer().fit(X)
+        with pytest.raises(SchemaError, match=r"missing.*\['b'\]"):
+            t.transform(X.drop("b"))
+
+    def test_changed_dtype_named(self, X):
+        t = SubsetTransformer().fit(X)
+        with pytest.raises(SchemaError, match=r"'a' \(fit: Float64, transform: Int64\)"):
+            t.transform(X.with_columns(pl.col("a").cast(pl.Int64)))
+
+    def test_extra_and_reordered_columns_pass(self, X):
+        t = SubsetTransformer().fit(X)
+        out = t.transform(X.select("s", "b", "a").with_columns(z=pl.lit(1)))
+        assert out.columns == ["s", "b", "a", "z"]
+        assert out["a"].to_list() == [2.0, 4.0]
+
+    def test_unread_column_may_be_missing(self, X):
+        t = SubsetTransformer(subset=["a"]).fit(X)
+        assert t.transform(X.select("a"))["a"].to_list() == [2.0, 4.0]
+
+    def test_null_dtype_matches_any(self):
+        X = pl.DataFrame({"a": [1.0, 2.0], "n": [None, None]})
+        t = SubsetTransformer(subset=["a", "n"]).fit(X)
+        t.transform(X.with_columns(pl.col("n").cast(pl.Float64)))
+
+    def test_no_source_columns_requires_all_fitted_columns(self, X):
+        t = ConcreteTransformer()
+        t._is_fitted = True
+        t._input_columns = list(X.columns)
+        t._input_dtypes = dict(X.schema)
+        with pytest.raises(SchemaError, match=r"\['s'\]"):
+            t._validate_schema(X.drop("s"))
+
+    def test_transform_inside_refit_not_validated(self, X):
+        class FitCallsTransform(SubsetTransformer):
+            def fit(self, X, y=None):
+                super().fit(X)
+                self.transform(X)
+                return self
+
+        t = FitCallsTransform().fit(X)
+        t.fit(X.rename({"a": "c"}))
+        assert t.subset_ == ["c", "b"]
+
+    def test_pipeline_steps_validate(self, X):
+        pipe = Pipeline(steps=[("t", SubsetTransformer())]).fit(X)
+        with pytest.raises(SchemaError, match="SubsetTransformer"):
+            pipe.transform(X.drop("a"))
+
+    def test_align_schema(self, X):
+        t = SubsetTransformer().fit(X)
+        X_new = pl.DataFrame({"b": [5, 6], "z": [0, 0], "a": [1.0, 2.0], "s": ["p", "q"]})
+        aligned = t.align_schema(X_new)
+        assert aligned.schema == X.schema
+        assert t.transform(aligned)["b"].to_list() == [10.0, 12.0]
+
+    def test_align_schema_lazy_and_fill_missing(self, X):
+        t = SubsetTransformer().fit(X)
+        aligned = t.align_schema(X.drop("b").lazy(), fill_missing=True)
+        assert isinstance(aligned, pl.LazyFrame)
+        assert aligned.collect_schema() == X.schema
+        assert aligned.collect()["b"].null_count() == 2
+
+    def test_align_schema_missing_raises(self, X):
+        t = SubsetTransformer().fit(X)
+        with pytest.raises(SchemaError, match=r"\['b'\]"):
+            t.align_schema(X.drop("b"))
+
+    def test_align_schema_bad_cast_raises(self, X):
+        t = SubsetTransformer().fit(X)
+        with pytest.raises(SchemaError, match="could not cast"):
+            t.align_schema(X.with_columns(a=pl.lit("not a number")))
+
+    def test_align_schema_requires_fit(self, X):
+        with pytest.raises(NotFittedError):
+            SubsetTransformer().align_schema(X)
+
+
+# ---------------------------------------------------------------------------
+# Fallbacks of get_feature_names_out when transform fails on an empty frame
+# ---------------------------------------------------------------------------
+
+
+class _FailsOnEmpty:
+    """Mixin whose transform raises on an empty frame, so the schema probe fails."""
+
+    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        if X.height == 0:
+            raise RuntimeError("needs rows")
+        return X
+
+
+class EmptyFailingNoMapping(_FailsOnEmpty, _BaseTransformer):
+    def fit(self, X, y=None):
+        return self
+
+    transform = _FailsOnEmpty.transform
+
+
+class EmptyFailingSelector(_FailsOnEmpty, _BaseTransformer):
+    _selected_features: list[str] = PrivateAttr(default_factory=list)
+
+    def fit(self, X, y=None):
+        self._selected_features = [X.columns[0]]
+        return self
+
+    transform = _FailsOnEmpty.transform
+
+
+class EmptyFailingMapped(_FailsOnEmpty, _BaseTransformer):
+    inplace: bool = False
+    drop_columns: bool = True
+    _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+
+    def fit(self, X, y=None):
+        self._column_mapping = {X.columns[0]: [f"{X.columns[0]}__new"]}
+        return self
+
+    transform = _FailsOnEmpty.transform
+
+
+class TestFeatureNamesOutFallback:
+    X = pl.DataFrame({"a": [1.0], "b": [2.0]})
+
+    def test_no_mapping(self):
+        assert EmptyFailingNoMapping().fit(self.X).get_feature_names_out() == ["a", "b"]
+
+    def test_selected_features(self):
+        assert EmptyFailingSelector().fit(self.X).get_feature_names_out() == ["a"]
+
+    @pytest.mark.parametrize(
+        ("params", "expected"),
+        [
+            ({"inplace": True}, ["a", "b"]),
+            ({"drop_columns": True}, ["b", "a__new"]),
+            ({"drop_columns": False}, ["a", "b", "a__new"]),
+        ],
+    )
+    def test_column_mapping(self, params, expected):
+        t = EmptyFailingMapped(**params).fit(self.X)
+        assert t.get_feature_names_out() == expected
+
+    def test_no_recorded_schema_skips_probe(self):
+        t = ScalerLike().fit(self.X)
+        t._input_dtypes = {}
+        assert t._probe_feature_names_out() is None
+        assert t.get_feature_names_out() == ["a__scaled", "b__scaled"]
+
+
+class TestLazyKeywordArguments:
+    def test_eager_only_transform_collects_lazy_keyword_frame(self):
+        from gators.imputers import KNNImputer
+
+        X = pl.DataFrame({"a": [1.0, None, 3.0], "b": [1.0, 2.0, 3.0]})
+        imp = KNNImputer(n_neighbors=1).fit(X)
+        out = imp.transform(X=X.lazy())
+        assert_frame_equal(out.collect() if isinstance(out, pl.LazyFrame) else out, imp.transform(X))
+
+    def test_fit_transform_lazy_keyword_frame(self):
+        from gators.encoders import TargetEncoder
+
+        X = pl.DataFrame({"A": ["a", "b", "a", "b"]})
+        y = pl.Series([1.0, 0.0, 1.0, 0.0])
+        out = TargetEncoder(cv=2, shuffle=False).fit_transform(X=X.lazy(), y=y)
+        assert isinstance(out, pl.LazyFrame)
+
+    def test_selector_subset_needs_a_dataframe(self):
+        with pytest.raises(TypeError, match="selector subset needs a polars DataFrame"):
+            StandardScaler(subset=cs.numeric()).fit(np.array([[1.0]]))
+
+
+def test_like_and_filter_target_helpers():
+    from gators.transformer._base_transformer import _filter_target, _like
+
+    other = pl.DataFrame({"a": [1]})
+    assert isinstance(_like(pl.LazyFrame(), other), pl.LazyFrame)
+    assert _like(pl.DataFrame(), other) is other
+    y = pl.DataFrame({"y": [1, 2]})
+    assert_frame_equal(_filter_target(y, pl.Series([True, False])), pl.DataFrame({"y": [1]}))

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import polars as pl
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class DropColumns(_BaseTransformer):
@@ -10,7 +10,7 @@ class DropColumns(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]
+    subset : list[str] or polars selector
         List of column names to drop.
 
     Examples
@@ -23,29 +23,29 @@ class DropColumns(_BaseTransformer):
 
     Fit the transformer:
 
-    >>> drop_columns.fit(X)
-
-    Transform the DataFrame:
-
     >>> X = pl.DataFrame({"col1": [1, 2, 3],
     ...                    "col2": ["A", "B", "C"],
     ...                    "col3": [True, False, True]})
+    >>> _ = drop_columns.fit(X)
+
+    Transform the DataFrame:
+
     >>> transformed_X = drop_columns.transform(X)
     >>> print(transformed_X)
     shape: (3, 1)
     ┌───────┐
     │ col3  │
-    ├───────┤
-    │ True  │
-    ├───────┤
-    │ False │
-    ├───────┤
-    │ True  │
+    │ ---   │
+    │ bool  │
+    ╞═══════╡
+    │ true  │
+    │ false │
+    │ true  │
     └───────┘
 
     """
 
-    subset: list[str]
+    subset: ColumnSelection
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "DropColumns":
         """Fit the transformer (no-op for DropColumns).
@@ -77,4 +77,4 @@ class DropColumns(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame.
         """
-        return X.drop(self.subset)
+        return X.drop(self._subset)

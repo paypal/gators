@@ -62,18 +62,18 @@ class GroupLagFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result
     shape: (6, 5)
-    ┌────────┬───────┬──────┬─────────────────────┬─────────────────────┐
-    │ amount ┆ cat1  ┆ time ┆ amount_lag1_cat1    ┆ amount_lag2_cat1    │
-    │ ---    ┆ ---   ┆ ---  ┆ ---                 ┆ ---                 │
-    │ i64    ┆ str   ┆ i64  ┆ i64                 ┆ i64                 │
-    ╞════════╪═══════╪══════╪═════════════════════╪═════════════════════╡
-    │ 100    ┆ A     ┆ 1    ┆ null                ┆ null                │
-    │ 200    ┆ A     ┆ 2    ┆ 100                 ┆ null                │
-    │ 250    ┆ A     ┆ 3    ┆ 200                 ┆ 100                 │
-    │ 150    ┆ B     ┆ 1    ┆ null                ┆ null                │
-    │ 300    ┆ B     ┆ 2    ┆ 150                 ┆ null                │
-    │ 180    ┆ B     ┆ 3    ┆ 300                 ┆ 150                 │
-    └────────┴───────┴──────┴─────────────────────┴─────────────────────┘
+    ┌────────┬──────┬──────┬──────────────────┬──────────────────┐
+    │ amount ┆ cat1 ┆ time ┆ amount_lag1_cat1 ┆ amount_lag2_cat1 │
+    │ ---    ┆ ---  ┆ ---  ┆ ---              ┆ ---              │
+    │ i64    ┆ str  ┆ i64  ┆ f64              ┆ f64              │
+    ╞════════╪══════╪══════╪══════════════════╪══════════════════╡
+    │ 100    ┆ A    ┆ 1    ┆ null             ┆ null             │
+    │ 200    ┆ A    ┆ 2    ┆ 100.0            ┆ null             │
+    │ 250    ┆ A    ┆ 3    ┆ 200.0            ┆ 100.0            │
+    │ 150    ┆ B    ┆ 1    ┆ null             ┆ null             │
+    │ 300    ┆ B    ┆ 2    ┆ 150.0            ┆ null             │
+    │ 180    ┆ B    ┆ 3    ┆ 300.0            ┆ 150.0            │
+    └────────┴──────┴──────┴──────────────────┴──────────────────┘
 
     **Example 2: Lag and lead features**
 
@@ -86,18 +86,18 @@ class GroupLagFeatures(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> result
     shape: (6, 5)
-    ┌────────┬───────┬──────┬───────────────────┬────────────────────┐
-    │ amount ┆ cat1  ┆ time ┆ amount_lag1_cat1  ┆ amount_lead1_cat1  │
-    │ ---    ┆ ---   ┆ ---  ┆ ---               ┆ ---                │
-    │ i64    ┆ str   ┆ i64  ┆ i64               ┆ i64                │
-    ╞════════╪═══════╪══════╪═══════════════════╪════════════════════╡
-    │ 100    ┆ A     ┆ 1    ┆ null              ┆ 200                │
-    │ 200    ┆ A     ┆ 2    ┆ 100               ┆ 250                │
-    │ 250    ┆ A     ┆ 3    ┆ 200               ┆ null               │
-    │ 150    ┆ B     ┆ 1    ┆ null              ┆ 300                │
-    │ 300    ┆ B     ┆ 2    ┆ 150               ┆ 180                │
-    │ 180    ┆ B     ┆ 3    ┆ 300               ┆ null               │
-    └────────┴───────┴──────┴───────────────────┴────────────────────┘
+    ┌────────┬──────┬──────┬──────────────────┬───────────────────┐
+    │ amount ┆ cat1 ┆ time ┆ amount_lag1_cat1 ┆ amount_lead1_cat1 │
+    │ ---    ┆ ---  ┆ ---  ┆ ---              ┆ ---               │
+    │ i64    ┆ str  ┆ i64  ┆ f64              ┆ f64               │
+    ╞════════╪══════╪══════╪══════════════════╪═══════════════════╡
+    │ 100    ┆ A    ┆ 1    ┆ null             ┆ 200.0             │
+    │ 200    ┆ A    ┆ 2    ┆ 100.0            ┆ 250.0             │
+    │ 250    ┆ A    ┆ 3    ┆ 200.0            ┆ null              │
+    │ 150    ┆ B    ┆ 1    ┆ null             ┆ 300.0             │
+    │ 300    ┆ B    ┆ 2    ┆ 150.0            ┆ 180.0             │
+    │ 180    ┆ B    ┆ 3    ┆ 300.0            ┆ null              │
+    └────────┴──────┴──────┴──────────────────┴───────────────────┘
 
     **Example 3: With fill_value**
 
@@ -183,7 +183,7 @@ class GroupLagFeatures(_BaseTransformer):
         default_names = []
         group_name = "_".join(self.by)
 
-        for num_col in self.subset:
+        for num_col in self._subset:
             for lag in self.lags:
                 default_names.append(f"{num_col}_lag{lag}_{group_name}")
             for lead in self.leads:
@@ -214,7 +214,7 @@ class GroupLagFeatures(_BaseTransformer):
         new_columns = []
         group_name = "_".join(self.by)
 
-        for num_col in self.subset:
+        for num_col in self._subset:
             # Create lag features
             for lag in self.lags:
                 default_name = f"{num_col}_lag{lag}_{group_name}"
@@ -242,6 +242,6 @@ class GroupLagFeatures(_BaseTransformer):
         X = X.with_columns(new_columns)
 
         if self.drop_columns:
-            X = X.drop(self.subset)
+            X = X.drop(self._subset)
 
         return X

@@ -2,7 +2,8 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..encoders._base_encoder import OUTPUT_DTYPES, OutputDType
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class IsNull(_BaseTransformer):
@@ -11,13 +12,16 @@ class IsNull(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of column names to check for null values.
         If None, all columns in the DataFrame are used.
+    dtype : str, default="float64"
+        Data type of the indicator columns: "float64", "float32", "int8", "int16",
+        "int32", "int64", "uint8", "uint16", "uint32", "uint64" or "boolean".
 
     Examples
     --------
-    >>> from is_null import IsNull
+    >>> from gators.feature_generation import IsNull
     >>> import polars as pl
 
     >>> X ={'A': [1, None, 3, 4],
@@ -25,24 +29,26 @@ class IsNull(_BaseTransformer):
     ...         'C': [1, 2, 1, 2]}
     >>> X = pl.DataFrame(X)
 
-    >>> transformer = IsNull(subset=['A', 'B'])
+    >>> transformer = IsNull(subset=['A', 'B'], dtype='boolean')
     >>> transformer.fit(X)
-    IsNull(subset=['A', 'B'])
+    IsNull(subset=['A', 'B'], dtype='boolean')
     >>> result = transformer.transform(X)
     >>> result
     shape: (4, 5)
-    ┌──────┬──────┬─────┬──────────────┬──────────────┐
-    │  A   │  B   │  C  │ A__is_null   │ B__is_null   │
-    │ i64  │ i64  │ i64 │ bool         │ bool         │
-    ├──────┼──────┼─────┼──────────────┼──────────────┤
-    │  1   │  4   │  1  │ false        │ false        │
-    │ null │  3   │  2  │ true         │ false        │
-    │  3   │ null │  1  │ false        │ true         │
-    │  4   │  1   │  2  │ false        │ false        │
-    └──────┴──────┴─────┴──────────────┴──────────────┘
+    ┌──────┬──────┬─────┬────────────┬────────────┐
+    │ A    ┆ B    ┆ C   ┆ A__is_null ┆ B__is_null │
+    │ ---  ┆ ---  ┆ --- ┆ ---        ┆ ---        │
+    │ i64  ┆ i64  ┆ i64 ┆ bool       ┆ bool       │
+    ╞══════╪══════╪═════╪════════════╪════════════╡
+    │ 1    ┆ 4    ┆ 1   ┆ false      ┆ false      │
+    │ null ┆ 3    ┆ 2   ┆ true       ┆ false      │
+    │ 3    ┆ null ┆ 1   ┆ false      ┆ true       │
+    │ 4    ┆ 1    ┆ 2   ┆ false      ┆ false      │
+    └──────┴──────┴─────┴────────────┴────────────┘
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
+    dtype: OutputDType = "float64"
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "IsNull":
@@ -60,12 +66,12 @@ class IsNull(_BaseTransformer):
         IsNull
             Fitted transformer instance.
         """
-        if self.subset is None:
-            self.subset = X.columns
+        if self._subset is None:
+            self._subset = X.columns
 
-        self._column_mapping = {col: [f"{col}__is_null"] for col in self.subset}
+        self._column_mapping = {col: [f"{col}__is_null"] for col in self._subset}
         self._output_dtypes = {
-            new: pl.Float64 for names in self._column_mapping.values() for new in names
+            new: OUTPUT_DTYPES[self.dtype] for names in self._column_mapping.values() for new in names
         }
         return self
 
@@ -82,10 +88,11 @@ class IsNull(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with additional is_null columns.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
+        dtype = OUTPUT_DTYPES[self.dtype]
         new_columns = [
-            pl.col(col).is_null().cast(pl.Float64).alias(self._column_mapping[col][0])
-            for col in self.subset
+            pl.col(col).is_null().cast(dtype).alias(self._column_mapping[col][0])
+            for col in self._subset
         ]
         return X.with_columns(new_columns)

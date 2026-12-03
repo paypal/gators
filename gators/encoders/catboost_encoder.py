@@ -46,24 +46,28 @@ class CatBoostEncoder(_BaseEncoder):
     >>> _ = encoder.fit(X, y)
     >>> transformed_X = encoder.transform(X)
     >>> print(transformed_X)
-    shape: (7, 3)
-    ┌───────┬────────────────────────────┬───────┐
-    │ target┆ category__encode_catboost  │ value │
-    │ ---   ┆ ---                        ┆ ---   │
-    │ i64   ┆ f64                        ┆ i64   │
-    ╞═══════╪════════════════════════════╪═══════╡
-    │ 1     ┆ 0.571429                   ┆ 1     │
-    │ 0     ┆ 0.571429                   ┆ 2     │
-    │ 1     ┆ 0.666667                   ┆ 3     │
-    │ 0     ┆ 0.571429                   ┆ 4     │
-    │ 0     ┆ 0.600000                   ┆ 5     │
-    │ 1     ┆ 0.428571                   ┆ 6     │
-    │ 1     ┆ 0.428571                   ┆ 7     │
-    └───────┴────────────────────────────┴───────┘
+    shape: (7, 2)
+    ┌───────┬────────────────────────┐
+    │ value ┆ category__catboost_enc │
+    │ ---   ┆ ---                    │
+    │ i64   ┆ f64                    │
+    ╞═══════╪════════════════════════╡
+    │ 1     ┆ 0.830688               │
+    │ 2     ┆ 0.303571               │
+    │ 3     ┆ 0.830688               │
+    │ 4     ┆ 0.303571               │
+    │ 5     ┆ 0.830688               │
+    │ 6     ┆ 0.303571               │
+    │ 7     ┆ 0.303571               │
+    └───────┴────────────────────────┘
     """
 
     smoothing: PositiveFloat = Field(default=1.0)
     global_mean_: float = 0.0
+
+    def _default_fill_value(self) -> float:
+        """Encode unknown categories as the target mean unless ``unknown_value`` is set."""
+        return self.global_mean_
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "CatBoostEncoder":
         """Fit the transformer by computing CatBoost ordered target statistics.
@@ -88,8 +92,8 @@ class CatBoostEncoder(_BaseEncoder):
         if y is None:
             raise ValueError("CatBoostEncoder requires a target variable 'y'")
 
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.base_type() in self._CAT_DTYPES
@@ -105,7 +109,7 @@ class CatBoostEncoder(_BaseEncoder):
         # Add target as temporary column
         X_with_target = X.with_columns(y.alias("__target__"))
 
-        for col in self.subset:
+        for col in self._subset:
             X_indexed = X_with_target.with_row_index("__row_idx")
 
             cumsum_expr = (
@@ -144,7 +148,9 @@ class CatBoostEncoder(_BaseEncoder):
             value_counts = X[col].value_counts()
             valid_categories = {
                 cat
-                for cat, count in zip(value_counts[col].to_list(), value_counts["count"].to_list(), strict=False)
+                for cat, count in zip(
+                    value_counts[col].to_list(), value_counts["count"].to_list(), strict=False
+                )
                 if count >= min_threshold_count
             }
 
@@ -153,7 +159,8 @@ class CatBoostEncoder(_BaseEncoder):
                 cat: mean_val
                 for cat, mean_val in zip(
                     category_means[col].to_list(),
-                    category_means[f"{col}__encode_catboost"].to_list(), strict=False,
+                    category_means[f"{col}__encode_catboost"].to_list(),
+                    strict=False,
                 )
                 if cat in valid_categories
             }
@@ -167,7 +174,7 @@ class CatBoostEncoder(_BaseEncoder):
             if self.inplace
             else [name for names in self._column_mapping.values() for name in names]
         )
-        self._output_dtypes = dict.fromkeys(targeted, pl.Float64)
+        self._declare_output_dtypes(targeted)
 
         return self
 
@@ -184,19 +191,28 @@ class CatBoostEncoder(_BaseEncoder):
         pl.DataFrame
             Transformed DataFrame with CatBoost encoded columns.
         """
-        # Use global mean as default for unseen categories
-        default_value = self.global_mean_
-
+        self._validate(X, self.mapping_)
         expressions = [
-            pl.col(col)
-            .replace_strict(mapping, default=default_value, return_dtype=pl.Float64)
-            .alias(self._column_mapping[col][0])
+            self._encode_expr(col, mapping).alias(self._column_mapping[col][0])
             for col, mapping in self.mapping_.items()
         ]
 
         X = X.with_columns(expressions)
 
-        if self.drop_columns and self.subset:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset:
+            X = X.drop(self._subset)
 
         return X
+
+    def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Not supported: CatBoost encodings of the training rows are row-dependent.
+
+        Raises
+        ------
+        NotImplementedError
+            Always.
+        """
+        raise NotImplementedError(
+            "CatBoostEncoder does not support inverse_transform: its ordered training "
+            "encodings depend on the row, not only on the category."
+        )

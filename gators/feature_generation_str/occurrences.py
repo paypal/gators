@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 def _safe_substring_name(substring: str) -> str:
@@ -26,7 +26,7 @@ class Occurrences(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of string columns to extract features from. If None, all string columns
         will be used.
     substrings : dict[str, list[str]]
@@ -57,16 +57,16 @@ class Occurrences(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> print(result)
     shape: (4, 5)
-    ┌───────────────────────────┬────────────────────┬─────────────┬────────────────┬────────────────┐
-    │ log                       ┆ tags               ┆ log__error  ┆ log__success   ┆ log__timeout   │
-    │ ---                       ┆ ---                ┆ ---         ┆ ---            ┆ ---            │
-    │ str                       ┆ str                ┆ i64         ┆ i64            ┆ i64            │
-    ├───────────────────────────┼────────────────────┼─────────────┼────────────────┼────────────────┤
-    │ Error: invalid input      ┆ #python #ml #data  ┆ 1           ┆ 0              ┆ 0              │
-    │ Success: completed        ┆ #python #java      ┆ 0           ┆ 1              ┆ 0              │
-    │ Error: timeout Error      ┆ #ml #python        ┆ 2           ┆ 0              ┆ 1              │
-    │ null                      ┆                    ┆ 0           ┆ 0              ┆ 0              │
-    └───────────────────────────┴────────────────────┴─────────────┴────────────────┴────────────────┘
+    ┌──────────────────────┬───────────────────┬────────────┬──────────────┬──────────────┐
+    │ log                  ┆ tags              ┆ log__error ┆ log__success ┆ log__timeout │
+    │ ---                  ┆ ---               ┆ ---        ┆ ---          ┆ ---          │
+    │ str                  ┆ str               ┆ f64        ┆ f64          ┆ f64          │
+    ╞══════════════════════╪═══════════════════╪════════════╪══════════════╪══════════════╡
+    │ Error: invalid input ┆ #python #ml #data ┆ 1.0        ┆ 0.0          ┆ 0.0          │
+    │ Success: completed   ┆ #python #java     ┆ 0.0        ┆ 1.0          ┆ 0.0          │
+    │ Error: timeout Error ┆ #ml #python       ┆ 2.0        ┆ 0.0          ┆ 1.0          │
+    │ null                 ┆                   ┆ 0.0        ┆ 0.0          ┆ 0.0          │
+    └──────────────────────┴───────────────────┴────────────┴──────────────┴──────────────┘
 
     **Example 2: Count hashtags (case sensitive)**
 
@@ -90,7 +90,7 @@ class Occurrences(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     substrings: dict[str, list[str]]
     case_sensitive: bool = False
     drop_columns: bool = False
@@ -120,22 +120,22 @@ class Occurrences(_BaseTransformer):
         Occurrences
             Fitted transformer instance.
         """
-        if not self.subset:
+        if not self._subset:
             # Use all columns that are in substrings and are string type
             string_cols = [
                 col for col, dtype in X.schema.items() if dtype == pl.String or dtype == pl.Utf8
             ]
-            self.subset = [col for col in self.substrings.keys() if col in string_cols]
+            self._subset = [col for col in self.substrings.keys() if col in string_cols]
         else:
             # Validate that specified columns are in substrings
-            missing = set(self.subset) - set(self.substrings.keys())
+            missing = set(self._subset) - set(self.substrings.keys())
             if missing:
                 raise ValueError(
                     f"Columns {missing} are specified but not found in substrings dictionary"
                 )
 
         self._column_mapping = {}
-        for col in self.subset:
+        for col in self._subset:
             safe_names: list[str] = []
             for substring in self.substrings.get(col, []):
                 safe_name = _safe_substring_name(substring)
@@ -160,12 +160,12 @@ class Occurrences(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with substring count features.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         new_columns = []
 
-        for col in self.subset:
+        for col in self._subset:
             if col not in self.substrings:
                 continue
 
@@ -220,7 +220,7 @@ class Occurrences(_BaseTransformer):
 
         X = X.with_columns(new_columns)
 
-        if self.drop_columns and self.subset is not None:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            X = X.drop(self._subset)
 
         return X

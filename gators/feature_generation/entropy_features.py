@@ -63,7 +63,7 @@ class EntropyFeatures(_BaseTransformer):
     ...     column_groups=[['brand_a', 'brand_b', 'brand_c']],
     ... )
     >>> transformer.fit(X)
-    EntropyFeatures(column_groups=[['brand_a', 'brand_b', 'brand_c']])
+    EntropyFeatures(column_groups=[['brand_a', 'brand_b', 'brand_c']], epsilon=1e-08, new_column_names=['brand_a__brand_b__brand_c__entropy'], drop_columns=False)
     >>> result = transformer.transform(X)
     >>> 'brand_a__brand_b__brand_c__entropy' in result.columns
     True

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import polars as pl
+import polars.selectors as cs
 import pytest
 from polars.testing import assert_frame_equal
 
@@ -53,3 +54,10 @@ def test_fit_returns_self(X):
 def test_get_params():
     t = SelectColumns(subset=["a", "b"])
     assert t.get_params() == {"subset": ["a", "b"]}
+
+
+def test_select_columns_with_selector():
+    X = pl.DataFrame({"id": [1, 2], "amt_a": [1.0, 2.0], "amt_b": [3.0, 4.0], "s": ["x", "y"]})
+    selector = SelectColumns(subset=cs.starts_with("amt_"))
+    assert selector.fit_transform(X).columns == ["amt_a", "amt_b"]
+    assert selector.subset_ == ["amt_a", "amt_b"]

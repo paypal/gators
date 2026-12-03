@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class StandardScaler(_BaseTransformer):
@@ -15,7 +15,7 @@ class StandardScaler(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of numeric column names to standardize. If None, all numeric columns
         (Float64, Int64, Float32, Int32) are automatically selected.
     inplace : bool, default=True
@@ -37,27 +37,27 @@ class StandardScaler(_BaseTransformer):
 
     >>> X = pl.DataFrame({"age": [20, 30, 40, 50],
     ...                    "income": [20000, 40000, 60000, 80000]})
-    >>> scaler.fit(X)
+    >>> _ = scaler.fit(X)
 
     Transform the DataFrame:
 
     >>> transformed_X = scaler.transform(X)
     >>> print(transformed_X)
     shape: (4, 2)
-    ┌─────────────────────┬──────────────────────┐
-    │ age__standard_scale  ┆ income__standard_scale │
-    │ ---                 ┆ ---                   │
-    │ f64                 ┆ f64                   │
-    ├────────────────────┼──────────────────────┤
-    │ -1.161              ┆ -1.161                │
-    │ -0.387              ┆ -0.387                │
-    │ 0.387               ┆ 0.387                 │
-    │ 1.161               ┆ 1.161                 │
-    └────────────────────┴──────────────────────┘
+    ┌───────────┬───────────┐
+    │ age       ┆ income    │
+    │ ---       ┆ ---       │
+    │ f64       ┆ f64       │
+    ╞═══════════╪═══════════╡
+    │ -1.161895 ┆ -1.161895 │
+    │ -0.387298 ┆ -0.387298 │
+    │ 0.387298  ┆ 0.387298  │
+    │ 1.161895  ┆ 1.161895  │
+    └───────────┴───────────┘
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     drop_columns: bool = True
     _offset: dict[str, float] = PrivateAttr(default_factory=dict)
@@ -79,18 +79,18 @@ class StandardScaler(_BaseTransformer):
         StandardScaler
             The fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype.is_numeric()
             ]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__standard_scale"] for col in self.subset}
+            self._column_mapping = {col: [f"{col}__standard_scale"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
 
         mean_std_exprs = []
-        for col in self.subset:
+        for col in self._subset:
             mean_std_exprs.append(pl.col(col).mean().alias(f"{col}__mean"))
             mean_std_exprs.append(pl.col(col).std().alias(f"{col}__std"))
 
@@ -98,7 +98,7 @@ class StandardScaler(_BaseTransformer):
 
         self._offset = {}
         self._scale = {}
-        for i, col in enumerate(self.subset):
+        for i, col in enumerate(self._subset):
             mean_val = stats[i * 2]
             std_val = stats[i * 2 + 1]
             self._offset[col] = mean_val if mean_val is not None else 0.0
@@ -120,10 +120,10 @@ class StandardScaler(_BaseTransformer):
             Transformed DataFrame with standardized columns.
         """
         if self.inplace:
-            assert self.subset is not None
+            assert self._subset is not None
             transformations = [
                 (self._scale[col] * (pl.col(col) - self._offset[col])).alias(col)
-                for col in self.subset
+                for col in self._subset
             ]
             return X.with_columns(transformations)
 
@@ -133,8 +133,8 @@ class StandardScaler(_BaseTransformer):
         ]
         X = X.with_columns(transformations)
         if self.drop_columns:
-            assert self.subset is not None
-            return X.drop(self.subset)
+            assert self._subset is not None
+            return X.drop(self._subset)
         return X
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -158,8 +158,8 @@ class StandardScaler(_BaseTransformer):
             return (pl.col(scaled_col) / scale + offset).alias(orig_col)
 
         if self.inplace:
-            assert self.subset is not None
-            exprs = [_inv_expr(col, col) for col in self.subset]
+            assert self._subset is not None
+            exprs = [_inv_expr(col, col) for col in self._subset]
             return X.with_columns(exprs)
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}
         exprs = [_inv_expr(new, orig) for new, orig in reverse_map.items() if new in X.columns]

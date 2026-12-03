@@ -8,7 +8,7 @@ import math
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class FourierFeatures(_BaseTransformer):
@@ -31,7 +31,7 @@ class FourierFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str]
+    subset : list[str] or polars selector
         Numeric columns to transform.
     periods : list[float] | dict[str, list[float]]
         Periods to apply.
@@ -86,7 +86,7 @@ class FourierFeatures(_BaseTransformer):
      'day__fourier_sin_p30_k2', 'day__fourier_cos_p30_k2']
     """
 
-    subset: list[str]
+    subset: ColumnSelection
     periods: list[float] | dict[str, list[float]]
     n_harmonics: PositiveInt = 1
     drop_columns: bool = False
@@ -137,13 +137,13 @@ class FourierFeatures(_BaseTransformer):
             The fitted transformer instance.
         """
         if isinstance(self.periods, list):
-            self._column_periods = {col: list(self.periods) for col in self.subset}
+            self._column_periods = {col: list(self.periods) for col in self._subset}
         else:
-            self._column_periods = {col: list(self.periods[col]) for col in self.subset}
+            self._column_periods = {col: list(self.periods[col]) for col in self._subset}
 
         self._generated_column_names = [
             f"{col}__fourier_{kind}_p{period:g}_k{k}"
-            for col in self.subset
+            for col in self._subset
             for period in self._column_periods[col]
             for k in range(1, self.n_harmonics + 1)
             for kind in ("sin", "cos")
@@ -167,7 +167,7 @@ class FourierFeatures(_BaseTransformer):
         two_pi = 2.0 * math.pi
         transformations = []
 
-        for col in self.subset:
+        for col in self._subset:
             col_expr = pl.col(col).cast(pl.Float64)
             for period in self._column_periods[col]:
                 period_str = f"{period:g}"
@@ -180,5 +180,5 @@ class FourierFeatures(_BaseTransformer):
 
         result = X.with_columns(transformations)
         if self.drop_columns:
-            result = result.drop(self.subset)
+            result = result.drop(self._subset)
         return result

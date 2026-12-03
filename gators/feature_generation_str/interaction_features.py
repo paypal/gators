@@ -4,7 +4,7 @@ from itertools import combinations
 import polars as pl
 from pydantic import Field, PrivateAttr
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
 class InteractionFeatures(_BaseTransformer):
@@ -13,7 +13,7 @@ class InteractionFeatures(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of columns to consider for interaction.
     degree : conint(gt=1), default=2
         Degree of interaction terms.
@@ -32,61 +32,61 @@ class InteractionFeatures(_BaseTransformer):
 
     >>> # Interaction with default parameters (degree=2)
     >>> interaction_features = InteractionFeatures()
-    >>> interaction_features.fit(X)
+    >>> _ = interaction_features.fit(X)
     >>> transformed_X =interaction_features.transform(X)
     >>> print(transformed_X)
-    shape: (5, 4)
-    ┌─────┬─────┬──────┬─────────────┐
-    │ A   │ B   │ C    │ A__B        │
-    │ --- │ --- │ ---  │ ---         │
-    │ str │ str │ str  │ str         │
-    ├─────┼─────┼──────┼─────────────┤
-    │ cat │ x   │ red  │ cat_x       │
-    │ dog │ x   │ blue │ dog_x       │
-    │ cat │ y   │ green│ cat_y       │
-    │ dog │ y   │ blue │ dog_y       │
-    │ cat │ x   │ red  │ cat_x       │
-    └─────┴─────┴──────┴─────────────┘
+    shape: (5, 6)
+    ┌─────┬─────┬───────┬───────┬───────────┬─────────┐
+    │ A   ┆ B   ┆ C     ┆ A__B  ┆ A__C      ┆ B__C    │
+    │ --- ┆ --- ┆ ---   ┆ ---   ┆ ---       ┆ ---     │
+    │ str ┆ str ┆ str   ┆ str   ┆ str       ┆ str     │
+    ╞═════╪═════╪═══════╪═══════╪═══════════╪═════════╡
+    │ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   │
+    │ dog ┆ x   ┆ blue  ┆ dog_x ┆ dog_blue  ┆ x_blue  │
+    │ cat ┆ y   ┆ green ┆ cat_y ┆ cat_green ┆ y_green │
+    │ dog ┆ y   ┆ blue  ┆ dog_y ┆ dog_blue  ┆ y_blue  │
+    │ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   │
+    └─────┴─────┴───────┴───────┴───────────┴─────────┘
 
     >>> # Interaction with degree=3
     >>> interaction_features = InteractionFeatures(degree=3)
-    >>> interaction_features.fit(X)
+    >>> _ = interaction_features.fit(X)
     >>> transformed_X =interaction_features.transform(X)
     >>> print(transformed_X)
-    shape: (5, 8)
-    ┌─────┬─────┬──────┬─────────────┬──────────────┬───────────────┬───────────────┐
-    │ A   │ B   │ C    │ A__B        │ A__C         │ B__C          │ A__B__C       │
-    │ --- │ --- │ ---  │ ---         │ ---          │ ---           │ ---           │
-    │ str │ str │ str  │ str         │ str          │ str           │ str           │
-    ├─────┼─────┼──────┼─────────────┼──────────────┼───────────────┼───────────────┤
-    │ cat │ x   │ red  │ cat_x       │ cat_red      │ x_red         │ cat_x_red     │
-    │ dog │ x   │ blue │ dog_x       │ dog_blue     │ x_blue        │ dog_x_blue    │
-    │ cat │ y   │ green│ cat_y       │ cat_green    │ y_green       │ cat_y_green   │
-    │ dog │ y   │ blue │ dog_y       │ dog_blue     │ y_blue        │ dog_y_blue    │
-    │ cat │ x   │ red  │ cat_x       │ cat_red      │ x_red         │ cat_x_red     │
-    └─────┴─────┴──────┴─────────────┴──────────────┴───────────────┴───────────────┘
+    shape: (5, 7)
+    ┌─────┬─────┬───────┬───────┬───────────┬─────────┬─────────────┐
+    │ A   ┆ B   ┆ C     ┆ A__B  ┆ A__C      ┆ B__C    ┆ A__B__C     │
+    │ --- ┆ --- ┆ ---   ┆ ---   ┆ ---       ┆ ---     ┆ ---         │
+    │ str ┆ str ┆ str   ┆ str   ┆ str       ┆ str     ┆ str         │
+    ╞═════╪═════╪═══════╪═══════╪═══════════╪═════════╪═════════════╡
+    │ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   ┆ cat_x_red   │
+    │ dog ┆ x   ┆ blue  ┆ dog_x ┆ dog_blue  ┆ x_blue  ┆ dog_x_blue  │
+    │ cat ┆ y   ┆ green ┆ cat_y ┆ cat_green ┆ y_green ┆ cat_y_green │
+    │ dog ┆ y   ┆ blue  ┆ dog_y ┆ dog_blue  ┆ y_blue  ┆ dog_y_blue  │
+    │ cat ┆ x   ┆ red   ┆ cat_x ┆ cat_red   ┆ x_red   ┆ cat_x_red   │
+    └─────┴─────┴───────┴───────┴───────────┴─────────┴─────────────┘
 
     >>> # Interaction with columns=None
     >>> interaction_features = InteractionFeatures(subset=['A', 'B'])
-    >>> interaction_features.fit(X)
+    >>> _ = interaction_features.fit(X)
     >>> transformed_X =interaction_features.transform(X)
     >>> print(transformed_X)
     shape: (5, 4)
-    ┌─────┬─────┬──────┬─────────────┐
-    │ A   │ B   │ C    │ A__B        │
-    │ --- │ --- │ ---  │ ---         │
-    │ str │ str │ str  │ str         │
-    ├─────┼─────┼──────┼─────────────┤
-    │ cat │ x   │ red  │ cat_x       │
-    │ dog │ x   │ blue │ dog_x       │
-    │ cat │ y   │ green│ cat_y       │
-    │ dog │ y   │ blue │ dog_y       │
-    │ cat │ x   │ red  │ cat_x       │
-    └─────┴─────┴──────┴─────────────┘
+    ┌─────┬─────┬───────┬───────┐
+    │ A   ┆ B   ┆ C     ┆ A__B  │
+    │ --- ┆ --- ┆ ---   ┆ ---   │
+    │ str ┆ str ┆ str   ┆ str   │
+    ╞═════╪═════╪═══════╪═══════╡
+    │ cat ┆ x   ┆ red   ┆ cat_x │
+    │ dog ┆ x   ┆ blue  ┆ dog_x │
+    │ cat ┆ y   ┆ green ┆ cat_y │
+    │ dog ┆ y   ┆ blue  ┆ dog_y │
+    │ cat ┆ x   ┆ red   ┆ cat_x │
+    └─────┴─────┴───────┴───────┘
 
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     degree: int = Field(default=2, gt=1)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
@@ -105,8 +105,8 @@ class InteractionFeatures(_BaseTransformer):
         InteractionFeatures
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col
                 for col, dtype in zip(X.columns, X.dtypes, strict=False)
                 if dtype in [pl.String, pl.Boolean, pl.Enum]
@@ -114,7 +114,7 @@ class InteractionFeatures(_BaseTransformer):
         self._column_mapping = {
             "__".join(combination): ["__".join(combination)]
             for i in range(2, self.degree + 1)
-            for combination in combinations(self.subset, i)
+            for combination in combinations(self._subset, i)
         }
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names
@@ -134,16 +134,16 @@ class InteractionFeatures(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         transformations = []
         for i in range(2, self.degree + 1):
-            for combination in combinations(self.subset, i):
+            for combination in combinations(self._subset, i):
                 new_col_name = "__".join(combination)
-                new_col_expr = X[combination[0]]
+                new_col_expr = pl.col(combination[0])
                 for col in combination[1:]:
-                    new_col_expr = new_col_expr + "_" + X[col]
+                    new_col_expr = new_col_expr + "_" + pl.col(col)
                 transformations.append(new_col_expr.alias(new_col_name))
 
         return X.with_columns(transformations)

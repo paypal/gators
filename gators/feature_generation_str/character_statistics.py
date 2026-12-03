@@ -2,7 +2,7 @@
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 _ALL_FEATURES_ORDER = [
     "n_digits",
@@ -27,7 +27,7 @@ class CharacterStatistics(_BaseTransformer):
 
     Parameters
     ----------
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         List of string columns to extract features from. If None, all string columns
         will be used.
     features : list[str], default=["n_digits", "n_letters", "n_uppercase", "n_lowercase", "n_spaces", "n_special"]
@@ -65,17 +65,16 @@ class CharacterStatistics(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     >>> print(result)
     shape: (4, 5)
-    ┌──────────┬────────────────┬───────────────┬───────────────────┬─────────────────────┐
-    │ text     ┆ email          ┆ text__n_digit ┆ text__n_letters   ┆ text__n_uppercase   │
-    │ ---      ┆ ---            ┆ s             ┆ ---               ┆ ---                 │
-    │ str      ┆ str            ┆ ---           ┆ i64               ┆ i64                 │
-    │          ┆                ┆ i64           ┆                   ┆                     │
-    ├──────────┼────────────────┼───────────────┼───────────────────┼─────────────────────┤
-    │ Hello123 ┆ user@test.com  ┆ 3             ┆ 5                 ┆ 1                   │
-    │ WORLD!!! ┆ ADMIN@SITE.ORG ┆ 0             ┆ 5                 ┆ 5                   │
-    │ Test 99  ┆ test           ┆ 2             ┆ 4                 ┆ 1                   │
-    │          ┆ null           ┆ 0             ┆ 0                 ┆ 0                   │
-    └──────────┴────────────────┴───────────────┴───────────────────┴─────────────────────┘
+    ┌──────────┬────────────────┬────────────────┬─────────────────┬───────────────────┐
+    │ text     ┆ email          ┆ text__n_digits ┆ text__n_letters ┆ text__n_uppercase │
+    │ ---      ┆ ---            ┆ ---            ┆ ---             ┆ ---               │
+    │ str      ┆ str            ┆ f64            ┆ f64             ┆ f64               │
+    ╞══════════╪════════════════╪════════════════╪═════════════════╪═══════════════════╡
+    │ Hello123 ┆ user@test.com  ┆ 3.0            ┆ 5.0             ┆ 1.0               │
+    │ WORLD!!! ┆ ADMIN@SITE.ORG ┆ 0.0            ┆ 5.0             ┆ 5.0               │
+    │ Test 99  ┆ test           ┆ 2.0            ┆ 4.0             ┆ 1.0               │
+    │          ┆ null           ┆ 0.0            ┆ 0.0             ┆ 0.0               │
+    └──────────┴────────────────┴────────────────┴─────────────────┴───────────────────┘
 
     **Example 2: Ratio features**
 
@@ -95,7 +94,7 @@ class CharacterStatistics(_BaseTransformer):
     >>> result = transformer.fit_transform(X)
     """
 
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     features: list[str] = [
         "n_digits",
         "n_letters",
@@ -144,13 +143,13 @@ class CharacterStatistics(_BaseTransformer):
         CharacterStatistics
             Fitted transformer instance.
         """
-        if not self.subset:
-            self.subset = [
+        if not self._subset:
+            self._subset = [
                 col for col, dtype in X.schema.items() if dtype == pl.String or dtype == pl.Utf8
             ]
         ordered_features = [f for f in _ALL_FEATURES_ORDER if f in self.features]
         self._column_mapping = {
-            col: [f"{col}__{f}" for f in ordered_features] for col in self.subset
+            col: [f"{col}__{f}" for f in ordered_features] for col in self._subset
         }
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
@@ -170,12 +169,12 @@ class CharacterStatistics(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with character statistics features.
         """
-        if self.subset is None:
+        if self._subset is None:
             return X  # pragma: no cover
 
         new_columns = []
 
-        for col in self.subset:
+        for col in self._subset:
             col_expr = pl.col(col).fill_null("")
 
             # Count features
@@ -237,7 +236,7 @@ class CharacterStatistics(_BaseTransformer):
 
         X = X.with_columns(new_columns)
 
-        if self.drop_columns and self.subset is not None:
-            X = X.drop(self.subset)
+        if self.drop_columns and self._subset is not None:
+            X = X.drop(self._subset)
 
         return X

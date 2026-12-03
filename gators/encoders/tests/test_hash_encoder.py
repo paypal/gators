@@ -22,8 +22,8 @@ def X():
 def test_auto_detect_subset_skips_numeric(X):
     enc = HashEncoder(n_features=8)
     enc.fit(X)
-    assert set(enc.subset) == {"color", "size"}
-    assert "weight" not in enc.subset
+    assert set(enc.subset_) == {"color", "size"}
+    assert "weight" not in enc.subset_
 
 
 def test_output_columns_inplace_false(X):

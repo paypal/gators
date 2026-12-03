@@ -232,3 +232,76 @@ def test_boxcox_inplace_true_inverse_transform_missing_column_skipped():
     result = scaler.inverse_transform(X_partial)
     assert "A" in result.columns
     assert "B" not in result.columns
+
+
+# ── Automatic lambda estimation (ROADMAP C1) ─────────────────────────────────
+
+
+@pytest.fixture
+def skewed():
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    return pl.DataFrame(
+        {"A": rng.lognormal(size=200), "B": rng.exponential(size=200) + 0.1, "C": ["x"] * 200}
+    )
+
+
+def test_estimated_lambdas_match_sklearn(skewed):
+    import numpy as np
+    from sklearn.preprocessing import PowerTransformer
+
+    scaler = BoxCox().fit(skewed)
+    assert scaler.lambdas is None
+    assert scaler.subset_ == ["A", "B"]
+    data = skewed.select("A", "B").to_numpy()
+    ref = PowerTransformer(method="box-cox", standardize=False).fit(data)
+    assert np.allclose([scaler.lambdas_["A"], scaler.lambdas_["B"]], ref.lambdas_)
+    out = scaler.transform(skewed)
+    assert np.allclose(out.select("A", "B").to_numpy(), ref.transform(data))
+    assert out["C"].to_list() == skewed["C"].to_list()
+
+
+def test_fixed_and_estimated_lambdas(skewed):
+    scaler = BoxCox(subset=["A"], lambdas={"B": 0.5}).fit(skewed)
+    assert scaler.lambdas == {"B": 0.5}
+    assert scaler.subset == ["A"]
+    assert scaler.lambdas_["B"] == 0.5
+    assert set(scaler.lambdas_) == {"A", "B"}
+    assert abs(scaler.lambdas_["A"] - BoxCox(subset=["A"]).fit(skewed).lambdas_["A"]) < 1e-10
+
+
+def test_estimated_lambdas_clone_and_refit(skewed):
+    from sklearn.base import clone
+
+    scaler = BoxCox().fit(skewed)
+    cloned = clone(scaler)
+    assert cloned.lambdas is None and not cloned._is_fitted
+    scaler.fit(skewed.select("A"))
+    assert list(scaler.lambdas_) == ["A"]
+
+
+def test_estimated_lambdas_inverse_transform(skewed):
+    scaler = BoxCox(inplace=False, drop_columns=True).fit(skewed)
+    restored = scaler.inverse_transform(scaler.transform(skewed))
+    assert_frame_equal(restored.select("A", "B"), skewed.select("A", "B"), atol=1e-8)
+
+
+def test_estimate_rejects_non_positive():
+    X = pl.DataFrame({"A": [0.0, 1.0, 2.0]})
+    with pytest.raises(ValueError, match="non-positive"):
+        BoxCox().fit(X)
+    BoxCox(lambdas={"A": 1.0}).fit(X)  # fixed lambda: no check
+
+
+def test_estimate_constant_column_and_nulls():
+    X = pl.DataFrame({"A": [2.0, 2.0, None], "B": [1.0, None, 3.0]})
+    scaler = BoxCox().fit(X)
+    assert scaler.lambdas_["A"] == 1.0
+
+
+def test_lambdas_property_requires_fit():
+    from gators.exceptions import NotFittedError
+
+    with pytest.raises(NotFittedError):
+        _ = BoxCox().lambdas_
