@@ -284,7 +284,7 @@ def test_estimated_lambdas_clone_and_refit(skewed):
 def test_estimated_lambdas_inverse_transform(skewed):
     scaler = BoxCox(inplace=False, drop_columns=True).fit(skewed)
     restored = scaler.inverse_transform(scaler.transform(skewed))
-    assert_frame_equal(restored.select("A", "B"), skewed.select("A", "B"), atol=1e-8)
+    assert_frame_equal(restored.select("A", "B"), skewed.select("A", "B"), abs_tol=1e-8)
 
 
 def test_estimate_rejects_non_positive():

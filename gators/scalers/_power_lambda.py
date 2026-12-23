@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Column resolution and maximum-likelihood lambda estimation for power transforms."""
 
+import math
+import os
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
+import numpy as np
 import polars as pl
 
 
@@ -34,15 +39,144 @@ def resolve_power_columns(
     return [col for col, dtype in X.schema.items() if dtype.is_numeric()]
 
 
+def _log_var_scaled(z: np.ndarray, buf: np.ndarray) -> float:
+    """Return ``log(var(exp(z)))`` without overflow, using ``buf`` as scratch space."""
+    shift = z.max()
+    np.subtract(z, shift, out=buf)
+    np.exp(buf, out=buf)
+    var = buf.var()
+    if not var > 0.0:
+        return -np.inf
+    return 2.0 * shift + math.log(var)
+
+
+def _boxcox_neg_llf_factory(x: np.ndarray) -> Callable[[float], float]:
+    """Negative Box-Cox log-likelihood, a real-valued equivalent of ``scipy.stats.boxcox_llf``."""
+    logx = np.log(x)
+    sum_logx = float(logx.sum())
+    n = x.size
+    buf = np.empty_like(logx)
+    log_var_lambda0 = math.log(logx.var())
+
+    def neg_llf(lmb: float) -> float:
+        if lmb == 0:
+            logvar = log_var_lambda0
+        else:
+            np.multiply(logx, lmb, out=buf)
+            logvar = _log_var_scaled(buf, buf) - 2.0 * math.log(abs(lmb))
+        return -((lmb - 1.0) * sum_logx - n / 2.0 * logvar)
+
+    return neg_llf
+
+
+def _yeojohnson_neg_llf_factory(x: np.ndarray) -> Callable[[float], float]:
+    """Negative Yeo-Johnson log-likelihood, a real-valued equivalent of
+    ``scipy.stats.yeojohnson_llf`` (infinite likelihoods are rejected, as in scipy)."""
+    eps = np.finfo(np.float64).eps
+    n = x.size
+    pos = x >= 0
+    signed_log1p_sum = float((np.sign(x) * np.log1p(np.abs(x))).sum())
+    all_pos, all_neg = bool(pos.all()), bool((~pos).all())
+    if all_pos:
+        base = np.log1p(x)
+    elif all_neg:
+        base = np.log1p(-x)
+    else:
+        log1p_pos, log1p_neg = np.log1p(x[pos]), np.log1p(-x[~pos])
+        out = np.empty_like(x)
+    buf = np.empty_like(x)
+
+    def neg_llf(lmb: float) -> float:
+        if all_pos or all_neg:
+            power = lmb if all_pos else 2.0 - lmb
+            if abs(power) < eps:
+                logvar = math.log(base.var())
+            else:
+                np.multiply(base, power, out=buf)
+                logvar = _log_var_scaled(buf, buf) - 2.0 * math.log(abs(power))
+        else:
+            if abs(lmb) < eps:
+                out[pos] = log1p_pos
+            else:
+                out[pos] = np.expm1(lmb * log1p_pos) / lmb
+            if abs(lmb - 2) > eps:
+                out[~pos] = -np.expm1((2 - lmb) * log1p_neg) / (2 - lmb)
+            else:
+                out[~pos] = -log1p_neg
+            sigma = out.var()
+            logvar = math.log(sigma) if sigma >= np.finfo(np.float64).smallest_normal else -np.inf
+        llf = -n / 2.0 * logvar + (lmb - 1.0) * signed_log1p_sum
+        if not np.isfinite(llf):
+            return np.inf  # scipy rejects infinite likelihoods
+        return -llf
+
+    return neg_llf
+
+
+def _yeojohnson_bounds(x: np.ndarray) -> tuple[float, float]:
+    """Search bounds of ``scipy.stats.yeojohnson_normmax`` (safe from over/underflow)."""
+    finfo = np.finfo(np.float64)
+    log1p_max_x = math.log1p(20 * float(np.max(np.abs(x))))
+    log_eps = math.log(finfo.eps)
+    lb = (math.log(finfo.tiny) - log_eps) / 2 / log1p_max_x
+    ub = (math.log(finfo.max) + log_eps) / 2 / log1p_max_x
+    if np.all(x < 0):
+        return 2 - ub, 2 - lb
+    if np.any(x < 0):
+        return max(2 - ub, lb), min(2 - lb, ub)
+    return lb, ub
+
+
+def _boxcox_overflows(x: np.ndarray, lmb: float) -> bool:
+    """Whether ``lmb`` makes the most extreme value overflow, as checked by scipy."""
+    from scipy import special
+
+    ymax = np.finfo(np.float64).max / 10000
+    xmax, xmin = float(x.max()), float(x.min())
+    if xmin >= 1:
+        x_treme = xmax
+    elif xmax <= 1:
+        x_treme = xmin
+    else:
+        big = special.boxcox(xmax, lmb) > abs(special.boxcox(xmin, lmb))
+        x_treme = xmax if big else xmin
+    return not abs(special.boxcox(x_treme, lmb)) <= ymax
+
+
+def _estimate_one(arr: np.ndarray, method: Literal["box-cox", "yeo-johnson"]) -> float:
+    """Maximum-likelihood lambda of one column without nulls/NaNs."""
+    from scipy import optimize, stats
+
+    if not np.all(np.isfinite(arr)) or (method == "box-cox" and np.any(arr <= 0)):
+        # Let scipy raise its usual error for invalid data.
+        if method == "box-cox":
+            return float(stats.boxcox_normmax(arr, method="mle"))
+        return float(stats.yeojohnson_normmax(arr))
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        if method == "box-cox":
+            lmb = float(optimize.brent(_boxcox_neg_llf_factory(arr), brack=(-2.0, 2.0)))
+            if _boxcox_overflows(arr, lmb):
+                # Rare: scipy constrains lambda to avoid overflow; defer to it.
+                return float(stats.boxcox_normmax(arr, method="mle"))
+            return lmb
+        lb, ub = _yeojohnson_bounds(arr)
+        return float(
+            optimize.fminbound(_yeojohnson_neg_llf_factory(arr), lb, ub, xtol=1.48e-08)
+        )
+
+
 def estimate_lambdas(
     X: pl.DataFrame, columns: list[str], method: Literal["box-cox", "yeo-johnson"]
 ) -> dict[str, float]:
     """Estimate the lambda of each column by maximum likelihood.
 
-    Uses ``scipy.stats.boxcox_normmax(method="mle")`` or
+    Gives the lambdas of ``scipy.stats.boxcox_normmax(method="mle")`` and
     ``scipy.stats.yeojohnson_normmax``, the estimators behind
-    ``sklearn.preprocessing.PowerTransformer``. Nulls and NaNs are ignored. A column
-    with fewer than two distinct values gets lambda 1.
+    ``sklearn.preprocessing.PowerTransformer``: the same optimizer, bracket and bounds,
+    with a real-valued, overflow-safe log-likelihood that is an order of magnitude
+    faster than scipy's complex ``logsumexp`` one. Columns are estimated in parallel
+    threads (NumPy releases the GIL). Nulls and NaNs are ignored. A column with fewer
+    than two distinct values gets lambda 1.
 
     Parameters
     ----------
@@ -60,18 +194,24 @@ def estimate_lambdas(
     """
     if not columns:
         return {}
-    from scipy import stats  # scipy ships with scikit-learn, a core dependency
-
     data = X.select([pl.col(c).cast(pl.Float64).fill_nan(None) for c in columns])
+    n_unique = data.select(pl.all().drop_nulls().n_unique()).row(0)
     lambdas: dict[str, float] = {}
-    for col in columns:
-        values = data[col].drop_nulls()
-        if values.n_unique() < 2:
+    todo: list[str] = []
+    for col, n in zip(columns, n_unique, strict=True):
+        if n < 2:
             lambdas[col] = 1.0
-            continue
-        arr = values.to_numpy()
-        if method == "box-cox":
-            lambdas[col] = float(stats.boxcox_normmax(arr, method="mle"))
         else:
-            lambdas[col] = float(stats.yeojohnson_normmax(arr))
-    return lambdas
+            todo.append(col)
+
+    def _run(col: str) -> float:
+        return _estimate_one(data[col].drop_nulls().to_numpy(), method)
+
+    workers = min(len(todo), os.cpu_count() or 1)
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_run, todo))
+    else:
+        results = [_run(col) for col in todo]
+    lambdas.update(zip(todo, results, strict=True))
+    return {col: lambdas[col] for col in columns}

@@ -20,9 +20,9 @@ def test_standard_scaler_default():
     result = scaler.transform(X)
     expected = X.with_columns(
         [
-            ((pl.col("col1") - X["col1"].mean()) / X["col1"].std()).alias("col1__standard_scale"),
-            ((pl.col("col2") - X["col2"].mean()) / X["col2"].std()).alias("col2__standard_scale"),
-            ((pl.col("col3") - X["col3"].mean()) / X["col3"].std()).alias("col3__standard_scale"),
+            ((pl.col("col1") - X["col1"].mean()) / X["col1"].std(ddof=0)).alias("col1__standard_scale"),
+            ((pl.col("col2") - X["col2"].mean()) / X["col2"].std(ddof=0)).alias("col2__standard_scale"),
+            ((pl.col("col3") - X["col3"].mean()) / X["col3"].std(ddof=0)).alias("col3__standard_scale"),
         ]
     ).drop(["col1", "col2", "col3"])
     assert_frame_equal(result, expected)
@@ -43,8 +43,8 @@ def test_standard_scaler_subset_columns():
 
     expected = X.with_columns(
         [
-            ((pl.col("col1") - X["col1"].mean()) / X["col1"].std()).alias("col1__standard_scale"),
-            ((pl.col("col2") - X["col2"].mean()) / X["col2"].std()).alias("col2__standard_scale"),
+            ((pl.col("col1") - X["col1"].mean()) / X["col1"].std(ddof=0)).alias("col1__standard_scale"),
+            ((pl.col("col2") - X["col2"].mean()) / X["col2"].std(ddof=0)).alias("col2__standard_scale"),
         ]
     )
 
@@ -97,3 +97,12 @@ def test_standard_scaler_get_params_includes_inplace():
     params = scaler.get_params()
     assert "inplace" in params
     assert params["inplace"] is True
+
+
+def test_matches_sklearn():
+    import numpy as np
+    from sklearn.preprocessing import StandardScaler as SkStandardScaler
+
+    X = pl.DataFrame({"a": [1.0, 4.0, 9.0, 2.0], "b": [10, 20, 30, 70]})
+    result = StandardScaler().fit_transform(X).to_numpy()
+    assert np.allclose(result, SkStandardScaler().fit_transform(X.to_numpy()))

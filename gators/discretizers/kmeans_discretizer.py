@@ -1,10 +1,160 @@
 # SPDX-License-Identifier: Apache-2.0
 import numpy as np
 import polars as pl
-from pydantic import field_validator
-from sklearn.cluster import KMeans
+from pydantic import PrivateAttr, field_validator
 
 from ._base_discretizer import _BaseDiscretizer, deduplicate_bins, generate_labels
+
+# k-means++ seeding runs on at most this many points; Lloyd's iterations use every point.
+_SEEDING_SAMPLE_SIZE = 10_000
+# Up to this many distinct values, the globally optimal clustering is computed exactly.
+_MAX_DISTINCT_FOR_EXACT = 1024
+
+
+def _optimal_kmeans_1d(values: np.ndarray, weights: np.ndarray, k: int) -> np.ndarray:
+    """Globally optimal 1-D k-means of weighted distinct sorted values (dynamic program).
+
+    ``best[j]`` holds the least inertia of ``values[:j + 1]`` split into the clusters so far;
+    adding a cluster ``values[i:j + 1]`` costs ``cost[i, j]``. ``O(k m^2)`` for ``m`` values.
+    """
+    m = len(values)
+    w = np.concatenate(([0.0], np.cumsum(weights)))
+    s1 = np.concatenate(([0.0], np.cumsum(weights * values)))
+    s2 = np.concatenate(([0.0], np.cumsum(weights * values**2)))
+    i, j = np.triu_indices(m)
+    cost = np.full((m, m), np.inf)
+    span_w = w[j + 1] - w[i]
+    span_s1 = s1[j + 1] - s1[i]
+    cost[i, j] = np.maximum(s2[j + 1] - s2[i] - span_s1**2 / span_w, 0.0)
+
+    best = cost[0].copy()
+    starts = []  # starts[c][j]: first index of the last cluster in the best split of [0, j]
+    for _ in range(1, k):
+        # Last cluster starts at i >= 1, after the best split of values[:i].
+        total = best[:-1, None] + cost[1:]
+        arg = np.argmin(total, axis=0)
+        starts.append(arg + 1)
+        best = total[arg, np.arange(m)]
+
+    # Walk the split back from the last value.
+    bounds = [m]
+    end = m - 1
+    for arg in reversed(starts):
+        start = int(arg[end])
+        bounds.append(start)
+        end = start - 1
+    bounds.append(0)
+    bounds = bounds[::-1]
+    return np.array(
+        [
+            (s1[b] - s1[a]) / (w[b] - w[a])
+            for a, b in zip(bounds[:-1], bounds[1:], strict=False)
+            if b > a
+        ]
+    )
+
+
+def _kmeans_plus_plus(x: np.ndarray, k: int, rng: np.random.Generator) -> np.ndarray:
+    """Pick ``k`` distinct seeds from ``x`` with k-means++ (D² weighting)."""
+    seeds = [x[rng.integers(len(x))]]
+    dist = (x - seeds[0]) ** 2
+    for _ in range(1, k):
+        total = dist.sum()
+        if total <= 0:
+            break
+        seeds.append(x[rng.choice(len(x), p=dist / total)])
+        dist = np.minimum(dist, (x - seeds[-1]) ** 2)
+    return np.unique(seeds)
+
+
+def kmeans_1d(
+    x: np.ndarray,
+    n_clusters: int,
+    max_iter: int = 300,
+    n_init: int = 10,
+    random_state: int | None = None,
+) -> np.ndarray:
+    """Cluster sorted 1-D data with Lloyd's algorithm and return the sorted centroids.
+
+    In one dimension every cluster is a contiguous run of the sorted data, so with
+    prefix sums an assignment step is ``n_clusters - 1`` binary searches and an update
+    step is ``O(n_clusters)``: each iteration is ``O(n_clusters log n)`` instead of
+    ``O(n_clusters n)``. Like ``sklearn.cluster.KMeans`` it runs ``n_init`` k-means++
+    seedings and keeps the run with the lowest inertia, but each run iterates to an
+    exact fixed point instead of stopping at a tolerance. With at most 1024 distinct
+    values, the globally optimal clustering is computed exactly by dynamic programming
+    instead.
+
+    Parameters
+    ----------
+    x : np.ndarray
+        Sorted Float64 values without NaN, with at least ``n_clusters`` distinct values.
+    n_clusters : int
+        Number of clusters.
+    max_iter : int, default=300
+        Maximum number of Lloyd iterations per run.
+    n_init : int, default=10
+        Number of k-means++ seedings.
+    random_state : int, default=None
+        Seed of the k-means++ seedings.
+
+    Returns
+    -------
+    np.ndarray
+        Sorted centroids of the non-empty clusters.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from gators.discretizers.kmeans_discretizer import kmeans_1d
+    >>> x = np.array([1.0, 2.0, 3.0, 10.0, 11.0, 12.0])
+    >>> kmeans_1d(x, n_clusters=2, random_state=0).tolist()
+    [2.0, 11.0]
+    """
+    n = len(x)
+    is_new = np.concatenate(([True], np.diff(x) > 0))
+    if np.count_nonzero(is_new) <= _MAX_DISTINCT_FOR_EXACT:
+        first = np.flatnonzero(is_new)
+        counts = np.diff(np.concatenate((first, [n]))).astype(np.float64)
+        shift = x[n // 2]
+        return _optimal_kmeans_1d(x[first] - shift, counts, n_clusters) + shift
+    rng = np.random.default_rng(random_state)
+    # Center before the prefix sums to limit cancellation in the inertia.
+    shift = x[n // 2]
+    xc = x - shift
+    s1 = np.concatenate(([0.0], np.cumsum(xc)))
+    s2 = np.concatenate(([0.0], np.cumsum(xc * xc)))
+    sample = xc if n <= _SEEDING_SAMPLE_SIZE else xc[rng.choice(n, _SEEDING_SAMPLE_SIZE)]
+
+    best_centroids, best_inertia = np.empty(0), np.inf
+    for _ in range(n_init):
+        centroids = _kmeans_plus_plus(sample, n_clusters, rng)
+        if len(centroids) < n_clusters:
+            # The sample missed rare values: seed from the distinct values instead.
+            distinct = xc[is_new]
+            centroids = _kmeans_plus_plus(distinct, n_clusters, rng)
+        cuts = None
+        for _ in range(max_iter):
+            # Each point joins its nearest centroid: split the sorted data at midpoints.
+            new_cuts = np.searchsorted(xc, (centroids[:-1] + centroids[1:]) / 2, side="right")
+            if cuts is not None and np.array_equal(new_cuts, cuts):
+                break
+            cuts = new_cuts
+            bounds = np.concatenate(([0], cuts, [n]))
+            counts = np.diff(bounds)
+            sums = np.diff(s1[bounds])
+            # Means of consecutive runs stay sorted; an empty cluster keeps its centroid.
+            centroids = np.where(counts > 0, sums / np.maximum(counts, 1), centroids)
+        bounds = np.concatenate(
+            ([0], np.searchsorted(xc, (centroids[:-1] + centroids[1:]) / 2, side="right"), [n])
+        )
+        counts = np.diff(bounds)
+        filled = counts > 0
+        sums = np.diff(s1[bounds])[filled]
+        inertia = float(np.sum(np.diff(s2[bounds])[filled] - sums**2 / counts[filled]))
+        if inertia < best_inertia:
+            best_centroids, best_inertia = centroids[filled], inertia
+    return np.unique(best_centroids) + shift
 
 
 class KMeansDiscretizer(_BaseDiscretizer):
@@ -104,7 +254,7 @@ class KMeansDiscretizer(_BaseDiscretizer):
     random_state: int | None = None
     max_iter: int = 300
     n_init: int = 10
-    _centroids: dict[str, np.ndarray] = {}
+    _centroids: dict[str, np.ndarray] = PrivateAttr(default_factory=dict)
 
     @field_validator("max_iter")
     def check_max_iter(cls, max_iter):
@@ -141,45 +291,38 @@ class KMeansDiscretizer(_BaseDiscretizer):
                 if dtype in [pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64]
             ]
 
-        # Learn bins for each column using k-means clustering
-        # Note: Cannot batch k-means operations - each column needs separate clustering
+        # Sort every column once, in parallel. Nulls and NaNs are left out of the clustering
+        # (they stay null after transform).
         self._bins = {}
         self._centroids = {}
-
+        sorted_cols = X.select(
+            [
+                pl.col(col).cast(pl.Float64).fill_nan(None).drop_nulls().sort().implode()
+                for col in self._subset
+            ]
+        )
         for col in self._subset:
-            # Extract column data and impute nulls with median
-            X_col = X.select(pl.col(col).fill_null(pl.col(col).median())).to_numpy().reshape(-1, 1)
+            x = sorted_cols.get_column(col)[0].to_numpy()
+            n_unique = int(np.count_nonzero(np.diff(x))) + 1 if len(x) else 0
 
             # Ensure we don't request more clusters than unique values
-            unique_values = np.unique(X_col)
-            n_clusters = min(self.num_bins, len(unique_values))
-
+            n_clusters = min(self.num_bins, n_unique)
             if n_clusters < 2:
                 # Not enough unique values to create meaningful bins
                 self._bins[col] = []
-                self._centroids[col] = unique_values
+                self._centroids[col] = np.unique(x)
                 continue
 
-            # Fit k-means clustering
-            kmeans = KMeans(
-                n_clusters=n_clusters,
-                random_state=self.random_state,
+            centroids = kmeans_1d(
+                x,
+                n_clusters,
                 max_iter=self.max_iter,
                 n_init=self.n_init,
+                random_state=self.random_state,
             )
-            kmeans.fit(X_col)
-
-            # Sort cluster centers to create ordered bins
-            centroids = sorted(kmeans.cluster_centers_.flatten())
-            self._centroids[col] = np.array(centroids)
-
-            # Create bin boundaries at midpoints between adjacent centroids
-            boundaries = []
-            for i in range(len(centroids) - 1):
-                midpoint = (centroids[i] + centroids[i + 1]) / 2
-                boundaries.append(midpoint)
-
-            self._bins[col] = boundaries
+            self._centroids[col] = centroids
+            # Bin boundaries sit at the midpoints between adjacent centroids
+            self._bins[col] = ((centroids[:-1] + centroids[1:]) / 2).tolist()
 
         self._bins = deduplicate_bins(self._bins, self.rounding)
         # Generate labels with proper rounding

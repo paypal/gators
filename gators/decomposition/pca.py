@@ -6,16 +6,27 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 import numpy as np
+import polars as pl
 from pydantic import Field, PositiveInt, PrivateAttr
 
-from ._base_decomposition import _BaseDecomposition, _svd_flip
+from ._base_decomposition import _BaseDecomposition, _right_singular
+
+
+def _variance_ratio(S: np.ndarray) -> np.ndarray:
+    """Fraction of the total variance carried by each singular value."""
+    variance = S**2
+    total = variance.sum()
+    return variance / total if total > 0 else np.zeros_like(variance)
 
 
 class PCA(_BaseDecomposition):
     """Project numeric columns onto their principal components.
 
-    The data are centred and decomposed with an exact singular value
-    decomposition (NumPy), as ``sklearn.decomposition.PCA(svd_solver='full')``.
+    The data are centred and decomposed exactly, matching
+    ``sklearn.decomposition.PCA(svd_solver='full')`` to machine precision. Tall
+    data use a CholeskyQR2 factorisation (BLAS-3 products and a small
+    ``n_features x n_features`` SVD), with a Householder QR fallback for
+    ill-conditioned inputs, which is many times faster than a full SVD.
     Component ``i`` is appended as column ``'{prefix}__{i}'``:
 
     .. math::
@@ -87,33 +98,42 @@ class PCA(_BaseDecomposition):
         """Per-column training mean."""
         return self._mean
 
-    def _fit_matrix(self, A: np.ndarray) -> None:
-        n_samples, n_features = A.shape
+    def _fit_frame(self, frame: pl.DataFrame) -> None:
+        n_samples, n_features = frame.shape
         if n_samples < 2:
             raise ValueError("PCA needs at least 2 rows to estimate variances.")
-        mean = A.mean(axis=0)
-        U, S, Vt = np.linalg.svd(A - mean, full_matrices=False)
-        U, Vt = _svd_flip(U, Vt)
-        explained_variance = S**2 / (n_samples - 1)
-        total = explained_variance.sum()
-        ratio = explained_variance / total if total > 0 else np.zeros_like(explained_variance)
-
         max_k = min(n_samples, n_features)
-        if self.n_components is None:
-            k = max_k
-        elif isinstance(self.n_components, int):
-            if self.n_components > max_k:
-                raise ValueError(
-                    f"n_components={self.n_components} must be <= min(n_samples, n_features)={max_k}."
-                )
-            k = self.n_components
-        else:
-            k = min(int(np.searchsorted(np.cumsum(ratio), self.n_components, side="right")) + 1, max_k)
+        if isinstance(self.n_components, int) and self.n_components > max_k:
+            raise ValueError(
+                f"n_components={self.n_components} must be <= min(n_samples, n_features)={max_k}."
+            )
+        # A null becomes NaN in A (polars' mean skips it) and is rejected by the solver.
+        floats = frame.select(pl.all().cast(pl.Float64))
+        mean = floats.mean().to_numpy()[0]
+        A = floats.to_numpy(order="c")
+        with np.errstate(invalid="ignore"):  # inf - inf -> NaN, rejected by the solver
+            if A.flags.writeable:  # polars copied: centre in place (zero-copy is read-only)
+                A -= mean
+            else:
+                A = A - mean
 
+        def n_kept(S: np.ndarray) -> int:
+            if self.n_components is None:
+                return max_k
+            if isinstance(self.n_components, int):
+                return self.n_components
+            ratio = _variance_ratio(S)
+            return min(
+                int(np.searchsorted(np.cumsum(ratio), self.n_components, side="right")) + 1, max_k
+            )
+
+        S, Vt = _right_singular(A, n_kept)
+        S = S[:max_k]
+        k = n_kept(S)
         self._mean = mean
         self._components = Vt[:k]
-        self._explained_variance = explained_variance[:k]
-        self._explained_variance_ratio = ratio[:k]
+        self._explained_variance = S[:k] ** 2 / (n_samples - 1)
+        self._explained_variance_ratio = _variance_ratio(S)[:k]
         self._singular_values = S[:k]
 
     def _projection(self) -> tuple[np.ndarray, np.ndarray]:

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-import warnings
+import os
+from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
 import numpy as np
@@ -56,6 +57,36 @@ def _transform_column(
         eps = BOUNDS_THRESHOLD - np.spacing(1)
         x = np.clip(x, stats.norm.ppf(eps), stats.norm.ppf(1 - eps))
     return x
+
+
+def _column_quantiles(X: pl.DataFrame, columns: list[str], references: np.ndarray) -> np.ndarray:
+    """Quantiles of each column at ``references``, ignoring nulls and NaNs.
+
+    Gives exactly ``np.nanpercentile(data, references * 100, axis=0)`` (linear method),
+    but sorts the columns once, in parallel, in Polars instead of partitioning per
+    quantile. The result is made monotonic (numpy issue 14685).
+    """
+    data = X.select(
+        [pl.col(c).cast(pl.Float64).fill_nan(None).sort(nulls_last=True) for c in columns]
+    )
+    counts = data.select(pl.all().count()).row(0)
+    sorted_values = data.to_numpy()
+    # nanpercentile divides the percentages by 100 again: match its rounding.
+    virtual = (references * 100) / 100
+    quantiles = np.full((len(references), len(columns)), np.nan)
+    for j, m in enumerate(counts):
+        if not m:
+            continue  # all-null column: NaN quantiles
+        values = sorted_values[:m, j]
+        index = virtual * (m - 1)
+        lower = np.floor(index).astype(np.intp)
+        upper = np.minimum(lower + 1, m - 1)
+        weight = index - lower
+        a, b = values[lower], values[upper]
+        diff = b - a
+        # numpy's _lerp: interpolate from the nearer end for accuracy.
+        quantiles[:, j] = np.where(weight >= 0.5, b - diff * (1 - weight), a + diff * weight)
+    return np.maximum.accumulate(quantiles)
 
 
 class QuantileTransformer(_BaseTransformer):
@@ -143,15 +174,7 @@ class QuantileTransformer(_BaseTransformer):
         if not self._subset:
             self._quantiles = {}
             return self
-        data = X.select(
-            [pl.col(c).cast(pl.Float64).fill_null(float("nan")) for c in self._subset]
-        ).to_numpy()
-        with warnings.catch_warnings():
-            # An all-null column has NaN quantiles; numpy warns about it.
-            warnings.simplefilter("ignore", RuntimeWarning)
-            quantiles = np.nanpercentile(data, references * 100, axis=0)
-        # np.nanpercentile can be non-monotonic by rounding error (numpy issue 14685).
-        quantiles = np.maximum.accumulate(quantiles)
+        quantiles = _column_quantiles(X, self._subset, references)
         self._quantiles = {
             col: quantiles[:, i].tolist() for i, col in enumerate(self._subset)
         }
@@ -181,27 +204,44 @@ class QuantileTransformer(_BaseTransformer):
         self.check_is_fitted()
         return list(self._references)
 
-    def _map_expr(self, col: str, source: str, name: str, inverse: bool) -> pl.Expr:
-        quantiles = np.asarray(self._quantiles[col])
-        references = np.asarray(self._references)
-        distribution = self.output_distribution
+    def _map_exprs(
+        self, X: pl.DataFrame, pairs: list[tuple[str, str, str]], inverse: bool
+    ) -> list[pl.Expr]:
+        """Map ``(fitted column, source column, output name)`` triples through the quantiles.
 
-        def _apply(s: pl.Series) -> pl.Series:
-            return pl.Series(
-                s.name,
-                _transform_column(
-                    s.to_numpy(), quantiles, references, distribution, inverse=inverse
-                ),
-                dtype=pl.Float64,
+        The columns are mapped in parallel threads (``np.interp`` and scipy's normal
+        CDF/PPF release the GIL); nulls stay null.
+        """
+        if not pairs:
+            return []
+        references = np.asarray(self._references)
+        data = X.select(
+            [pl.col(src).cast(pl.Float64).fill_null(float("nan")) for _, src, _ in pairs]
+        ).to_numpy()
+
+        def _run(j: int) -> np.ndarray:
+            col = pairs[j][0]
+            return _transform_column(
+                data[:, j],
+                np.asarray(self._quantiles[col]),
+                references,
+                self.output_distribution,
+                inverse=inverse,
             )
 
-        mapped = (
-            pl.col(source)
-            .cast(pl.Float64)
-            .fill_null(float("nan"))
-            .map_batches(_apply, return_dtype=pl.Float64, is_elementwise=True)
-        )
-        return pl.when(pl.col(source).is_null()).then(None).otherwise(mapped).alias(name)
+        workers = min(len(pairs), os.cpu_count() or 1)
+        if workers > 1:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                mapped = list(pool.map(_run, range(len(pairs))))
+        else:
+            mapped = [_run(0)]
+        return [
+            pl.when(pl.col(src).is_null())
+            .then(None)
+            .otherwise(pl.lit(pl.Series(name, values, dtype=pl.Float64)))
+            .alias(name)
+            for (_, src, name), values in zip(pairs, mapped, strict=True)
+        ]
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         """Transform the input DataFrame by mapping each column through its quantiles.
@@ -219,13 +259,12 @@ class QuantileTransformer(_BaseTransformer):
         assert self._subset is not None
         if self.inplace:
             return X.with_columns(
-                [self._map_expr(c, c, c, inverse=False) for c in self._subset]
+                self._map_exprs(X, [(c, c, c) for c in self._subset], inverse=False)
             )
         X = X.with_columns(
-            [
-                self._map_expr(c, c, new, inverse=False)
-                for c, [new] in self._column_mapping.items()
-            ]
+            self._map_exprs(
+                X, [(c, c, new) for c, [new] in self._column_mapping.items()], inverse=False
+            )
         )
         if self.drop_columns:
             return X.drop(self._subset)
@@ -248,15 +287,17 @@ class QuantileTransformer(_BaseTransformer):
         assert self._subset is not None
         if self.inplace:
             return X.with_columns(
-                [self._map_expr(c, c, c, inverse=True) for c in self._subset if c in X.columns]
+                self._map_exprs(
+                    X, [(c, c, c) for c in self._subset if c in X.columns], inverse=True
+                )
             )
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}
         X = X.with_columns(
-            [
-                self._map_expr(orig, new, orig, inverse=True)
-                for new, orig in reverse_map.items()
-                if new in X.columns
-            ]
+            self._map_exprs(
+                X,
+                [(orig, new, orig) for new, orig in reverse_map.items() if new in X.columns],
+                inverse=True,
+            )
         )
         if self.drop_columns:
             return X.drop([c for c in reverse_map if c in X.columns])

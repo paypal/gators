@@ -40,29 +40,19 @@ def compute_equal_size_bins(
     {'A': [0.2, 0.3], 'B': [20.0, 30.0]}
     """
     cols_to_process = subset if subset is not None else X.columns
-    percentiles = np.linspace(0, 1, num_bins + 1)[1:-1]
+    percentiles = np.linspace(0, 1, num_bins + 1)[1:-1].tolist()
+    if not percentiles or not cols_to_process:
+        return {col: [] for col in cols_to_process}
 
-    # Build all quantile expressions in a single pass - optimize order for better cache locality
-    expressions = []
-    for col_name in cols_to_process:
-        for p in percentiles:
-            expressions.append(pl.col(col_name).quantile(p).alias(f"{col_name}_{p}"))
+    # One list-valued quantile per column: polars sorts each column once (in parallel)
+    # instead of once per percentile.
+    row = X.select([pl.col(c).quantile(percentiles) for c in cols_to_process]).row(0)
 
-    # Single select operation to compute all quantiles
-    bins = X.select(expressions).to_dict(as_series=False)
-
-    # Process results - handle duplicates and nulls efficiently
-    selected_bins = {}
-    for col in cols_to_process:
-        # Extract all quantile values for this column
-        col_bins = [bins[f"{col}_{p}"][0] for p in percentiles]
-        # Filter out NaN/None values and get unique sorted values in one pass
-        col_bins = sorted(
-            {b for b in col_bins if b is not None and not (isinstance(b, float) and isnan(b))}
-        )
-        selected_bins[col] = col_bins
-
-    return selected_bins
+    # Drop NaN/None values and keep the unique edges in ascending order
+    return {
+        col: sorted({b for b in values if b is not None and not isnan(b)})
+        for col, values in zip(cols_to_process, row, strict=True)
+    }
 
 
 class EqualSizeDiscretizer(_BaseDiscretizer):

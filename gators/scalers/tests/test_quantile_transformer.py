@@ -113,3 +113,23 @@ def test_inverse_transform_keeps_quantile_columns_when_drop_columns_false():
     out = qt.inverse_transform(qt.transform(X).drop("A"))
     assert out.columns == ["A__quantile", "A"]
     np.testing.assert_allclose(out["A"].to_numpy(), [1.0, -2.0, 3.0])
+
+
+def test_quantiles_equal_nanpercentile_with_nulls_and_nans():
+    rng = np.random.default_rng(0)
+    a = rng.lognormal(size=503)
+    a[::7] = np.nan
+    X = pl.DataFrame({"a": a, "b": rng.integers(0, 5, 503)}).with_columns(
+        pl.when(pl.int_range(503) % 11 == 0).then(None).otherwise(pl.col("a")).alias("a")
+    )
+    t = QuantileTransformer(n_quantiles=97).fit(X)
+    data = X.select(pl.all().cast(pl.Float64).fill_null(float("nan"))).to_numpy()
+    expected = np.maximum.accumulate(np.nanpercentile(data, np.array(t.references_) * 100, axis=0))
+    assert np.array_equal(np.array(list(t.quantiles_.values())).T, expected)
+
+
+def test_all_null_column_quantiles_are_nan():
+    X = pl.DataFrame({"a": [None, None, None]}, schema={"a": pl.Float64})
+    t = QuantileTransformer(n_quantiles=3).fit(X)
+    assert np.isnan(t.quantiles_["a"]).all()
+    assert t.transform(X)["a"].to_list() == [None, None, None]

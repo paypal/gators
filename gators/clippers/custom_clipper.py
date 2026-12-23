@@ -161,7 +161,9 @@ class CustomClipper(_BaseClipper):
 
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__clip_custom"] for col in subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         # Check that all specified columns exist in X
         missing_cols = subset - set(X.columns)
@@ -194,18 +196,8 @@ class CustomClipper(_BaseClipper):
         pl.DataFrame
             DataFrame with clipped values.
         """
-        clipped_cols = []
-        for col in self._columns:
-            lower, upper = self._clip_bounds[col]
-            clipped_col = pl.col(col).clip(lower, upper)
-
-            if self.inplace:
-                clipped_cols.append(clipped_col.alias(col))
-            else:
-                clipped_cols.append(clipped_col.alias(self._column_mapping[col][0]))
-
-        if clipped_cols:
-            X = X.with_columns(clipped_cols)
+        if self._columns:
+            X = X.with_columns(self._clip_exprs(X, self._columns))
 
         if not self.inplace and self.drop_columns:
             X = X.drop(self._columns)

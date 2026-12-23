@@ -111,10 +111,20 @@ class Normalizer(_BaseTransformer):
         assert self._subset is not None
         if not self._subset:
             return X
-        norm = self._norm_expr()
         names = {col: self._column_mapping.get(col, [col])[0] for col in self._subset}
-        X = X.with_columns(
-            [(pl.col(c).cast(pl.Float64) / norm).alias(names[c]) for c in self._subset]
+        # Compute the row norm once in a temporary column: inlining it in every
+        # output expression recomputes it per column (len(subset) times slower).
+        norm = "__gators_row_norm__"
+        while norm in X.columns:
+            norm += "_"
+        X = (
+            X.lazy()
+            .with_columns(self._norm_expr().alias(norm))
+            .with_columns(
+                [(pl.col(c).cast(pl.Float64) / pl.col(norm)).alias(names[c]) for c in self._subset]
+            )
+            .drop(norm)
+            .collect()
         )
         if not self.inplace and self.drop_columns:
             return X.drop(self._subset)

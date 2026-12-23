@@ -120,7 +120,9 @@ class IQRClipper(_BaseClipper):
 
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__clip_iqr"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         if not self._subset:  # no numeric column to clip
             self._clip_bounds = {}
@@ -129,8 +131,8 @@ class IQRClipper(_BaseClipper):
         # Compute Q1 and Q3 for all columns in a single operation
         exprs = []
         for col in self._subset:
-            exprs.append(pl.col(col).quantile(0.25).alias(f"{col}_q1"))
-            exprs.append(pl.col(col).quantile(0.75).alias(f"{col}_q3"))
+            exprs.append(pl.col(col).drop_nulls().quantile(0.25).alias(f"{col}_q1"))
+            exprs.append(pl.col(col).drop_nulls().quantile(0.75).alias(f"{col}_q3"))
 
         stats = X.select(exprs).to_dicts()[0]
 

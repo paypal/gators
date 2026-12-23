@@ -11,7 +11,8 @@ class StandardScaler(_BaseTransformer):
 
     Transforms features by centering them around zero and scaling by the standard
     deviation. The transformation is given by: X_scaled = (X - mean) / std.
-    This is also known as z-score normalization.
+    This is also known as z-score normalization. ``std`` is the population standard
+    deviation (``ddof=0``), as in ``sklearn.preprocessing.StandardScaler``.
 
     Parameters
     ----------
@@ -49,10 +50,10 @@ class StandardScaler(_BaseTransformer):
     │ ---       ┆ ---       │
     │ f64       ┆ f64       │
     ╞═══════════╪═══════════╡
-    │ -1.161895 ┆ -1.161895 │
-    │ -0.387298 ┆ -0.387298 │
-    │ 0.387298  ┆ 0.387298  │
-    │ 1.161895  ┆ 1.161895  │
+    │ -1.341641 ┆ -1.341641 │
+    │ -0.447214 ┆ -0.447214 │
+    │ 0.447214  ┆ 0.447214  │
+    │ 1.341641  ┆ 1.341641  │
     └───────────┴───────────┘
 
     """
@@ -92,7 +93,7 @@ class StandardScaler(_BaseTransformer):
         mean_std_exprs = []
         for col in self._subset:
             mean_std_exprs.append(pl.col(col).mean().alias(f"{col}__mean"))
-            mean_std_exprs.append(pl.col(col).std().alias(f"{col}__std"))
+            mean_std_exprs.append(pl.col(col).std(ddof=0).alias(f"{col}__std"))
 
         stats = X.select(mean_std_exprs).row(0)
 

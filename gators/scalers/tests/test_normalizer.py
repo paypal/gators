@@ -66,3 +66,11 @@ def test_invalid_norm():
 def test_no_numeric_column_passes_through():
     X = pl.DataFrame({"A": ["x", "y"]})
     assert Normalizer().fit(X).transform(X).equals(X)
+
+
+def test_existing_column_named_like_temporary_norm_is_kept():
+    X = pl.DataFrame({"a": [3.0, 0.0], "b": [4.0, 0.0], "__gators_row_norm__": [7.0, 8.0]})
+    out = Normalizer(subset=["a", "b"]).fit_transform(X)
+    assert out.columns == X.columns
+    assert out["a"].to_list() == [0.6, 0.0]
+    assert out["__gators_row_norm__"].to_list() == [7.0, 8.0]

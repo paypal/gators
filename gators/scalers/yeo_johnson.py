@@ -39,7 +39,7 @@ class YeoJohnson(_BaseTransformer):
         not in ``subset`` are transformed too.
     inplace : bool, default=True
         If True, transform values in the original columns (keep original column names).
-        If False, create new columns with suffix ``__yeojonhson``.
+        If False, create new columns with suffix ``__yeojohnson``.
     drop_columns : bool, default=True
         If ``inplace=False``, whether to drop the original columns after transformation.
         Ignored when ``inplace=True``.
@@ -114,7 +114,7 @@ class YeoJohnson(_BaseTransformer):
         }
         self._column_mapping = {}
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__yeojonhson"] for col in self._subset}
+            self._column_mapping = {col: [f"{col}__yeojohnson"] for col in self._subset}
             self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
         return self
 
