@@ -33,10 +33,10 @@ Methodology
 Environment
 -----------
 
-* Hardware: Apple M3 Max, 16 cores
-* OS: macOS 26.6.2 (arm64)
-* Python: 3.14.5
-* ``gators`` 1.3.0, ``polars`` 1.43.0, ``scikit-learn`` 1.7.2, ``feature-engine`` 1.9.4, ``pandas`` 3.0.3
+* Hardware: Apple M4, 10 cores
+* OS: macOS 26.7.3 (arm64)
+* Python: 3.14.7
+* ``gators`` 1.4.0, ``polars`` 2.1.0, ``scikit-learn`` 1.9.1, ``feature-engine`` 1.9.4, ``pandas`` 3.1.1
 
 Results
 -------
@@ -56,52 +56,52 @@ Results
      - speedup vs feature-engine
    * - NumericImputer (mean)
      - 0.001
-     - 0.004
      - 0.002
-     - 3.7x
-     - 2.0x
+     - 0.001
+     - 4.1x
+     - 2.5x
    * - StandardScaler
      - 0.001
      - 0.001
      - n/a
-     - 1.6x
+     - 1.9x
      - n/a
    * - QuantileClipper
      - 0.001
      - n/a
-     - 0.009
+     - 0.006
      - n/a
-     - 10.1x
+     - 4.4x
    * - EqualSizeDiscretizer (5 bins)
-     - 0.003
-     - 0.012
-     - 0.025
-     - 3.6x
-     - 7.6x
-   * - OneHotEncoder
-     - 0.006
-     - 0.027
-     - 0.051
-     - 4.5x
-     - 8.4x
-   * - OrdinalEncoder
-     - 0.004
-     - 0.026
-     - 0.015
-     - 5.9x
-     - 3.4x
-   * - TargetEncoder
-     - 0.006
-     - 0.045
-     - 0.022
-     - 7.3x
-     - 3.5x
-   * - WOEEncoder
-     - 0.005
-     - n/a
-     - 0.022
-     - n/a
+     - 0.002
+     - 0.009
+     - 0.018
      - 4.2x
+     - 8.0x
+   * - OneHotEncoder
+     - 0.004
+     - 0.022
+     - 0.033
+     - 5.2x
+     - 8.0x
+   * - OrdinalEncoder
+     - 0.002
+     - 0.021
+     - 0.034
+     - 9.4x
+     - 15.4x
+   * - TargetEncoder
+     - 0.002
+     - 0.037
+     - 0.026
+     - 16.0x
+     - 11.3x
+   * - WOEEncoder
+     - 0.003
+     - n/a
+     - 0.029
+     - n/a
+     - 9.8x
 
 500,000 rows
 ~~~~~~~~~~~~
@@ -117,53 +117,53 @@ Results
      - speedup vs sklearn
      - speedup vs feature-engine
    * - NumericImputer (mean)
-     - 0.005
-     - 0.025
-     - 0.012
-     - 5.2x
-     - 2.4x
-   * - StandardScaler
      - 0.002
-     - 0.009
+     - 0.020
+     - 0.010
+     - 8.9x
+     - 4.4x
+   * - StandardScaler
+     - 0.003
+     - 0.010
      - n/a
-     - 3.8x
+     - 3.7x
      - n/a
    * - QuantileClipper
-     - 0.005
+     - 0.004
      - n/a
-     - 0.056
-     - n/a
-     - 12.3x
-   * - EqualSizeDiscretizer (5 bins)
-     - 0.025
-     - 0.112
-     - 0.182
-     - 4.5x
-     - 7.3x
-   * - OneHotEncoder
      - 0.045
-     - 0.283
-     - 0.320
-     - 6.2x
-     - 7.0x
-   * - OrdinalEncoder
-     - 0.029
-     - 0.267
-     - 0.127
-     - 9.1x
-     - 4.3x
-   * - TargetEncoder
-     - 0.029
-     - 0.442
-     - 0.163
-     - 15.0x
+     - n/a
+     - 11.6x
+   * - EqualSizeDiscretizer (5 bins)
+     - 0.016
+     - 0.086
+     - 0.143
      - 5.5x
+     - 9.1x
+   * - OneHotEncoder
+     - 0.020
+     - 0.218
+     - 0.227
+     - 10.7x
+     - 11.1x
+   * - OrdinalEncoder
+     - 0.009
+     - 0.202
+     - 0.322
+     - 22.3x
+     - 35.6x
+   * - TargetEncoder
+     - 0.010
+     - 0.357
+     - 0.245
+     - 36.1x
+     - 24.8x
    * - WOEEncoder
-     - 0.028
+     - 0.010
      - n/a
-     - 0.181
+     - 0.258
      - n/a
-     - 6.5x
+     - 27.0x
 
 Caveats
 -------
@@ -203,8 +203,10 @@ Methodology
   non-decreasing high-water mark, not a precise per-call allocation count. A delta of 0 means "did not
   set a new peak", not "used no memory"; treat these numbers as directional only.
 * **ONNX Runtime configuration**: ``CPUExecutionProvider``, default graph optimizations
-  (``ORT_ENABLE_ALL``), ``intra_op_num_threads=0`` (let ORT choose), ``inter_op_num_threads=1`` — the
-  defaults ``create_session`` ships with, tuned for single-request latency rather than bulk throughput.
+  (``ORT_ENABLE_ALL``), ``intra_op_num_threads=0`` (let ORT choose; the internal session
+  ``run_session`` uses is then capped at 3 threads so it does not contend with Polars' thread pool),
+  ``inter_op_num_threads=1`` — the defaults ``create_session`` ships with, tuned for single-request
+  latency rather than bulk throughput.
 
 Reproducing
 -----------
@@ -219,8 +221,8 @@ Writes ``benchmarks/results/onnx_results.csv`` and ``benchmarks/results/onnx_sum
 Environment
 -----------
 
-* Hardware/OS/Python: same machine as above (macOS 26.6.2, arm64, Python 3.14.5)
-* ``gators`` 1.3.1, ``polars`` 1.43.0, ``onnx`` 1.22.0, ``onnxruntime`` 1.26.0
+* Hardware/OS/Python: macOS 26.7.3, arm64, Python 3.14.7
+* ``gators`` 1.4.0, ``polars`` 2.1.0, ``onnx`` 1.18.0, ``onnxruntime`` 1.32.0
 * Fit rows: 50,000. Serving rows sampled independently (seed=1) up to 100,000; each batch size is the
   first N rows of that serving set.
 
@@ -245,58 +247,58 @@ Serialized ONNX graph size: 6,135 bytes.
      - gators Δpeak-RSS (MB)
      - onnx Δpeak-RSS (MB)
    * - 1
-     - 0.000502
-     - 0.000322
-     - 1.56x
-     - 1,991
-     - 3,102
+     - 0.000356
+     - 0.000169
+     - 2.11x
+     - 2,807
+     - 5,930
      - 0.5
      - 0.0
    * - 10
-     - 0.000573
-     - 0.000317
-     - 1.81x
-     - 17,443
-     - 31,550
-     - 0.1
+     - 0.000337
+     - 0.000196
+     - 1.72x
+     - 29,718
+     - 51,075
+     - 0.0
      - 0.0
    * - 100
-     - 0.000589
-     - 0.000397
-     - 1.48x
-     - 169,815
-     - 251,783
-     - 0.2
+     - 0.000347
+     - 0.000195
+     - 1.79x
+     - 287,873
+     - 514,139
+     - 0.1
      - 0.0
    * - 1,000
-     - 0.000583
-     - 0.001055
-     - 0.55x
-     - 1,715,142
-     - 947,867
-     - 0.4
+     - 0.000302
+     - 0.000214
+     - 1.42x
+     - 3,306,233
+     - 4,678,363
+     - 0.2
      - 0.0
    * - 10,000
-     - 0.000565
-     - 0.006680
-     - 0.08x
-     - 17,710,870
-     - 1,496,997
-     - 2.8
-     - 1.4
+     - 0.000358
+     - 0.000287
+     - 1.25x
+     - 27,913,468
+     - 34,893,906
+     - 3.0
+     - 0.2
    * - 100,000
-     - 0.000856
-     - 0.058543
-     - 0.01x
-     - 116,816,698
-     - 1,708,153
-     - 34.6
-     - 51.6
+     - 0.000722
+     - 0.000937
+     - 0.77x
+     - 138,480,180
+     - 106,747,396
+     - 24.5
+     - 6.2
 
 impute_clip_discretize
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Serialized ONNX graph size: 19,938 bytes.
+Serialized ONNX graph size: 12,377 bytes.
 
 .. list-table::
    :header-rows: 1
@@ -311,58 +313,58 @@ Serialized ONNX graph size: 19,938 bytes.
      - gators Δpeak-RSS (MB)
      - onnx Δpeak-RSS (MB)
    * - 1
-     - 0.000864
-     - 0.000308
-     - 2.81x
-     - 1,158
-     - 3,249
-     - 0.0
+     - 0.000755
+     - 0.000280
+     - 2.70x
+     - 1,324
+     - 3,576
+     - 0.3
      - 0.0
    * - 10
-     - 0.000810
-     - 0.000308
-     - 2.63x
-     - 12,349
-     - 32,494
+     - 0.000708
+     - 0.000333
+     - 2.13x
+     - 14,121
+     - 30,053
      - 0.0
      - 0.0
    * - 100
-     - 0.000650
-     - 0.000365
-     - 1.78x
-     - 153,955
-     - 273,941
+     - 0.000688
+     - 0.000338
+     - 2.03x
+     - 145,357
+     - 295,639
      - 0.0
      - 0.0
    * - 1,000
-     - 0.000780
-     - 0.001182
-     - 0.66x
-     - 1,281,366
-     - 846,024
-     - 0.0
-     - 0.0
+     - 0.000712
+     - 0.000372
+     - 1.92x
+     - 1,404,658
+     - 2,690,885
+     - 0.2
+     - 0.1
    * - 10,000
-     - 0.001065
-     - 0.009345
-     - 0.11x
-     - 9,393,711
-     - 1,070,058
-     - 0.0
+     - 0.000945
+     - 0.000591
+     - 1.60x
+     - 10,577,343
+     - 16,907,343
+     - 0.1
      - 0.0
    * - 100,000
-     - 0.003814
-     - 0.090926
-     - 0.04x
-     - 26,221,193
-     - 1,099,794
-     - 12.3
-     - 106.1
+     - 0.001744
+     - 0.002962
+     - 0.59x
+     - 57,323,015
+     - 33,764,289
+     - 21.2
+     - 14.2
 
 impute_encode_scale
 ~~~~~~~~~~~~~~~~~~~~
 
-Serialized ONNX graph size: 27,709 bytes.
+Serialized ONNX graph size: 37,537 bytes.
 
 .. list-table::
    :header-rows: 1
@@ -377,76 +379,77 @@ Serialized ONNX graph size: 27,709 bytes.
      - gators Δpeak-RSS (MB)
      - onnx Δpeak-RSS (MB)
    * - 1
-     - 0.002486
-     - 0.000563
-     - 4.41x
-     - 402
-     - 1,775
+     - 0.001193
+     - 0.000443
+     - 2.69x
+     - 838
+     - 2,258
      - 0.0
      - 0.0
    * - 10
-     - 0.002640
-     - 0.000564
-     - 4.68x
-     - 3,788
-     - 17,721
+     - 0.001152
+     - 0.000485
+     - 2.37x
+     - 8,683
+     - 20,599
      - 0.0
      - 0.0
    * - 100
-     - 0.002577
-     - 0.000630
-     - 4.09x
-     - 38,799
-     - 158,636
+     - 0.001045
+     - 0.000459
+     - 2.27x
+     - 95,740
+     - 217,628
      - 0.0
      - 0.0
    * - 1,000
-     - 0.002588
-     - 0.001416
-     - 1.83x
-     - 386,430
-     - 706,318
+     - 0.001093
+     - 0.000540
+     - 2.02x
+     - 914,879
+     - 1,851,423
      - 0.0
      - 0.0
    * - 10,000
-     - 0.002625
-     - 0.009987
-     - 0.26x
-     - 3,809,644
-     - 1,001,318
-     - 0.0
+     - 0.001431
+     - 0.000830
+     - 1.72x
+     - 6,987,105
+     - 12,044,565
+     - 0.4
      - 0.0
    * - 100,000
-     - 0.004792
-     - 0.096898
-     - 0.05x
-     - 20,867,386
-     - 1,032,008
-     - 18.0
-     - 8.2
+     - 0.004429
+     - 0.004241
+     - 1.04x
+     - 22,576,549
+     - 23,581,196
+     - 131.9
+     - 28.7
 
 Headline result
 ---------------
 
-Across all three pipelines, the same qualitative crossover appears: **ONNX Runtime is faster at small
-batch sizes (single-row up to ~100–1,000 rows), native Polars is faster at large batch sizes (10,000+
-rows)** — e.g. for ``impute_scale``, ONNX is ~1.6–1.8x faster than Polars at batch size 1–10, but ~12x
-*slower* at batch size 10,000 and ~68x slower at 100,000.
+ONNX Runtime (through ``run_session``) is **faster than native Polars from a single row up to 10,000
+rows** in all three pipelines — ~2–2.7x at batch size 1–100 and ~1.3–1.7x at 10,000 — and **within ~2x
+of Polars at 100,000 rows** (``impute_encode_scale`` 1.04x, i.e. on par; ``impute_clip_discretize``
+0.59x; ``impute_scale`` 0.77x).
 
-This is the expected shape of the trade-off: Polars' advantage comes from parallelizing a query plan
-across cores over a large batch, which only pays off once a batch is large enough to amortize
-scheduling overhead; ONNX Runtime's advantage at small batches comes from a lighter-weight,
-single-graph-execution call with none of the Python-object/query-planning overhead that ``transform()``
-pays per call regardless of row count. In other words: **use the ONNX export path for low-latency,
-one-row-at-a-time serving; use native Polars for bulk/batch scoring** — the two paths are
-complementary, not "one strictly replaces the other".
+Earlier results showed ONNX 12–68x *slower* than Polars from 10,000 rows up. ``run_session`` closed
+that gap by moving string work (category → code lookups on the way in, bin code → label decoding on the
+way out) and untouched pass-through columns from the graph to Polars, feeding null-free columns without
+copying, and using leaner encoder and discretizer graphs. At 100,000 rows that is ~60x faster for
+``impute_scale`` and ~30x / ~23x faster for ``impute_clip_discretize`` / ``impute_encode_scale`` than
+before. Native Polars still wins on pure numeric pipelines at large batches, where it parallelizes one
+query plan across cores; **the ONNX path is the better choice for online serving and competitive for
+batch scoring**.
 
 Peak-RSS overhead is negligible for both runtimes below 10,000-row batches (under 3 MB for every
-pipeline tested) and does not favor either runtime uniformly once it becomes measurable at 100,000
-rows: native gators adds 34.6 MB against 51.6 MB for ONNX Runtime on ``impute_scale``, 12.3 MB against
-106.1 MB on ``impute_clip_discretize``, and 18.0 MB against a leaner 8.2 MB for ONNX Runtime on
-``impute_encode_scale``. Both stay well within the memory budget of a single serving container at the
-batch sizes typical of request-time scoring.
+pipeline tested). At 100,000 rows ONNX Runtime adds less than native gators in every pipeline: 6.2 MB
+against 24.5 MB on ``impute_scale``, 14.2 MB against 21.2 MB on ``impute_clip_discretize``, and 28.7 MB
+against 131.9 MB on ``impute_encode_scale`` (a high-water-mark delta, so directional only). Both stay
+well within the memory budget of a single serving container at the batch sizes typical of
+request-time scoring.
 
 ONNX caveats
 ------------

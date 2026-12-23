@@ -48,10 +48,10 @@ number.
 
 ## Environment for the numbers below
 
-- Hardware: Apple M3 Max, 16 cores
-- OS: macOS 26.6.2 (arm64)
-- Python: 3.14.5
-- `gators` 1.3.0, `polars` 1.43.0, `scikit-learn` 1.7.2, `feature-engine` 1.9.4, `pandas` 3.0.3
+- Hardware: Apple M4, 10 cores
+- OS: macOS 26.7.3 (arm64)
+- Python: 3.14.7
+- `gators` 1.4.0, `polars` 2.1.0, `scikit-learn` 1.9.1, `feature-engine` 1.9.4, `pandas` 3.1.1
 
 ## Results
 
@@ -60,14 +60,14 @@ See [results/summary.md](results/summary.md) for the full generated tables
 
 | Transformer | gators (s) | scikit-learn (s) | feature-engine (s) | speedup vs sklearn | speedup vs feature-engine |
 |---|---:|---:|---:|---:|---:|
-| NumericImputer (mean) | 0.005 | 0.025 | 0.012 | 5.2x | 2.4x |
-| StandardScaler | 0.002 | 0.009 | n/a | 3.8x | n/a |
-| QuantileClipper | 0.005 | n/a | 0.056 | n/a | 12.3x |
-| EqualSizeDiscretizer (5 bins) | 0.025 | 0.112 | 0.182 | 4.5x | 7.3x |
-| OneHotEncoder | 0.045 | 0.283 | 0.320 | 6.2x | 7.0x |
-| OrdinalEncoder | 0.029 | 0.267 | 0.127 | 9.1x | 4.3x |
-| TargetEncoder | 0.029 | 0.442 | 0.163 | 15.0x | 5.5x |
-| WOEEncoder | 0.028 | n/a | 0.181 | n/a | 6.5x |
+| NumericImputer (mean) | 0.002 | 0.020 | 0.010 | 8.9x | 4.4x |
+| StandardScaler | 0.003 | 0.010 | n/a | 3.7x | n/a |
+| QuantileClipper | 0.004 | n/a | 0.045 | n/a | 11.6x |
+| EqualSizeDiscretizer (5 bins) | 0.016 | 0.086 | 0.143 | 5.5x | 9.1x |
+| OneHotEncoder | 0.020 | 0.218 | 0.227 | 10.7x | 11.1x |
+| OrdinalEncoder | 0.009 | 0.202 | 0.322 | 22.3x | 35.6x |
+| TargetEncoder | 0.010 | 0.357 | 0.245 | 36.1x | 24.8x |
+| WOEEncoder | 0.010 | n/a | 0.258 | n/a | 27.0x |
 
 ## Caveats
 
@@ -113,55 +113,51 @@ sweeps reuse `run_benchmarks.py`'s existing 50,000/500,000-row output
 directly (for the sklearn/feature-engine reference numbers) rather than
 re-measuring them, so results stay consistent across scripts.
 
-### Headline result 1 — the reported speedups scale further than 2 points suggested
+### Headline result 1 — the speedups grow with rows, then level off
 
-Extending the row axis down to 10,000 and up to 1,000,000 rows confirms and
-sharpens the trend already visible at 50k/500k: every transformer's speedup
-vs. scikit-learn keeps growing with row count rather than plateauing —
-e.g. `TargetEncoder` goes from 4.1x (10k rows) → 7.3x (50k) → 15.0x (500k) →
-18.0x (1,000,000 rows). The same pattern holds on the feature-count axis
-(more columns, not just more rows, also widens the gap).
+Extending the row axis down to 10,000 and up to 1,000,000 rows shows the
+speedup vs. scikit-learn growing steeply up to 500,000 rows and then levelling
+off: `TargetEncoder` goes from 5.8x (10k rows) → 16.0x (50k) → 36.1x (500k) →
+38.1x (1,000,000 rows), and `OrdinalEncoder` from 3.2x → 9.4x → 22.3x → 23.9x.
+`OneHotEncoder` peaks at 10.7x at 500k and is 10.2x at 1,000,000 rows. On the
+feature-count axis the encoders' gap holds or widens with more columns
+(`TargetEncoder`: 25.6x at 6 features, 31.6x at 12, 39.3x at 60, 37.1x at 80).
 
-### Headline result 2 — a controlled, thread-isolated comparison meaningfully lowers the "true" speedup
+### Headline result 2 — a controlled, thread-isolated comparison lowers the "true" speedup
 
-This is the single most important correction in this benchmark matrix. Using
-`POLARS_MAX_THREADS=1` (set before Polars' first import, via a subprocess,
-since the thread pool is fixed for the process's lifetime), we re-measured
-three transformers at 500,000 rows with Gators pinned to one thread, holding
-scikit-learn's (already single-threaded) numbers fixed:
+Using `POLARS_MAX_THREADS=1` (set before Polars' first import, via a
+subprocess, since the thread pool is fixed for the process's lifetime), we
+re-measured three transformers at 500,000 rows with Gators pinned to one
+thread, holding scikit-learn's (already single-threaded) numbers fixed:
 
-| Transformer | gators, 1 thread (s) | gators, default threads (s) | sklearn (s) | speedup, 1-thread-vs-1-thread | speedup, default-vs-1-thread (previously reported) |
+| Transformer | gators, 1 thread (s) | gators, default threads (s) | sklearn (s) | speedup, 1-thread-vs-1-thread | speedup, default-vs-1-thread |
 |---|---:|---:|---:|---:|---:|
-| NumericImputer (mean) | 0.0053 | 0.0026 | 0.0250 | **4.72x** | 9.62x |
-| OneHotEncoder | 0.0663 | 0.0362 | 0.2835 | **4.28x** | 7.83x |
-| TargetEncoder | 0.0923 | 0.0230 | 0.4415 | **4.78x** | 19.20x |
+| NumericImputer (mean) | 0.0048 | 0.0021 | 0.0201 | **4.21x** | 9.73x |
+| OneHotEncoder | 0.0562 | 0.0253 | 0.2178 | **3.87x** | 8.60x |
+| TargetEncoder | 0.0416 | 0.0111 | 0.3567 | **8.57x** | 32.15x |
 
-Once thread count is controlled for, the three transformers converge to a
-tight, consistent **~4.3–4.8x** advantage over scikit-learn — a genuinely
-measured, apples-to-apples number. The previously reported default-vs-default
-speedups (up to 19x for `TargetEncoder`) were real, but roughly half to
-two-thirds of that number was Polars using multiple cores against a
-single-threaded scikit-learn, not a 15–19x faster *implementation*. Both
-numbers are legitimate and are reported together deliberately: the
-default-vs-default number reflects realistic out-of-the-box usage (Section
-above); the thread-isolated number is the fairer algorithmic comparison. This
-directly resolves the thread-asymmetry caveat in the main methodology section
-rather than leaving it as an acknowledged-but-unquantified limitation.
+With thread count controlled for, Gators is still **~3.9–8.6x** faster than
+scikit-learn. Multi-threading accounts for roughly half of the default
+speedup for `NumericImputer` and `OneHotEncoder`, and about three-quarters
+for `TargetEncoder`. Both numbers are reported together deliberately: the
+default-vs-default number reflects realistic out-of-the-box usage (section
+above); the thread-isolated number is the fairer algorithmic comparison. The
+default-thread timings here come from a separate subprocess run, so they
+differ slightly from the main 500,000-row table.
 
-### Headline result 3 — `OneHotEncoder`'s advantage narrows as cardinality grows
+### Headline result 3 — `OneHotEncoder` falls behind scikit-learn at high cardinality
 
 The cardinality sweep (a single categorical column, cardinality 5 → 1,000,
 50,000 rows) shows that `OneHotEncoder`'s speedup over scikit-learn is
-cardinality-dependent: 3.8x faster at cardinality 5, 3.0x at cardinality 20,
-2.0x at cardinality 100, and statistically indistinguishable from parity
-(1.00x, 0.0115s vs. 0.0115s) at cardinality 1,000 — the only point anywhere
-in this matrix where a Gators transformer does not clearly outperform
-scikit-learn. `feature-engine`, by contrast, gets dramatically slower as
-cardinality grows (about 120x slower than Gators at cardinality 1,000), so
-the narrowing is specific to the scikit-learn comparison. We report this
-trend as measured, without smoothing it into a flat "always faster" claim:
-at very high cardinality, whether Gators is faster than scikit-learn is not
-a given.
+cardinality-dependent: 3.6x faster at cardinality 5, 3.6x at cardinality 20,
+2.1x at cardinality 100, and **0.90x** (0.0138s vs. 0.0123s, i.e. Gators is
+slower) at cardinality 1,000 — the only point anywhere in this matrix where a
+Gators transformer is slower than scikit-learn. The other encoders stay
+4–11x faster at every cardinality. `feature-engine`, by contrast, gets
+dramatically slower as cardinality grows (about 72x slower than Gators at
+cardinality 1,000), so the reversal is specific to the scikit-learn
+comparison. At very high cardinality, prefer scikit-learn's `OneHotEncoder`
+if raw fit+transform speed matters.
 
 ### What this still does not show
 
@@ -169,8 +165,8 @@ a given.
 A full factorial grid (to detect interaction effects between axes), rows
 beyond 1,000,000 or features beyond ~80 (memory-bound on this hardware),
 thread sweeps for the other 5 transformer cases, multi-machine variance, and
-whether `OneHotEncoder`'s narrowing advantage continues past cardinality
-1,000 or appears in other wide-output transformers.
+how `OneHotEncoder`'s deficit develops past cardinality 1,000 and whether it
+appears in other wide-output transformers.
 See `paper/gators_paper.md` Section 9 for the prioritized follow-up list.
 
 
@@ -202,9 +198,11 @@ numerically correct.
   per-call allocation count — a delta of 0 means "did not set a new peak",
   not "used no memory". Treat these numbers as directional only.
 - **ONNX Runtime configuration**: `CPUExecutionProvider`, default graph
-  optimizations (`ORT_ENABLE_ALL`), `intra_op_num_threads=0` (let ORT choose),
-  `inter_op_num_threads=1` — the defaults `create_session` ships with, tuned
-  for single-request latency rather than bulk throughput. A thread-swept
+  optimizations (`ORT_ENABLE_ALL`), `intra_op_num_threads=0` (let ORT choose;
+  the internal session `run_session` uses is then capped at 3 threads so it
+  does not contend with Polars' thread pool), `inter_op_num_threads=1` — the
+  defaults `create_session` ships with, tuned for single-request latency rather
+  than bulk throughput. A thread-swept
   comparison is listed as follow-up work, not included here.
 
 ### Reproducing
@@ -219,24 +217,23 @@ the same summary to stdout.
 
 ### Headline result
 
-Across all three pipelines, the same qualitative crossover appears: **ONNX
-Runtime is faster at small batch sizes (single-row up to ~100–1,000 rows),
-native Polars is faster at large batch sizes (10,000+ rows)** — e.g. for
-`impute_scale`, ONNX is ~1.6–1.8x faster than Polars at batch size 1–10, but
-~12x *slower* at batch size 10,000 and ~68x slower at 100,000. See
-[results/onnx_summary.md](results/onnx_summary.md) for full per-pipeline
-tables.
+ONNX Runtime (through `run_session`) is **faster than native Polars from a
+single row up to 10,000 rows** in all three pipelines — ~2–2.7x at batch size
+1–100 and ~1.3–1.7x at 10,000 — and **within ~2x of Polars at 100,000 rows**
+(`impute_encode_scale` 1.04x, i.e. on par; `impute_clip_discretize` 0.59x;
+`impute_scale` 0.77x). See [results/onnx_summary.md](results/onnx_summary.md)
+for full per-pipeline tables.
 
-This is the expected shape of the trade-off, not a surprise to be explained
-away: Polars' advantage comes from parallelizing a query plan across cores
-over a large batch, which only pays off once a batch is large enough to
-amortize scheduling overhead; ONNX Runtime's advantage at small batches comes
-from a lighter-weight, single-graph-execution call with none of the
-Python-object/query-planning overhead that `transform()` pays per call
-regardless of row count. In other words: **use the ONNX export path for
-low-latency, one-row-at-a-time serving; use native Polars for bulk/batch
-scoring** — the two paths are complementary, not "one strictly replaces the
-other".
+Earlier results showed ONNX 12–68x *slower* than Polars from 10,000 rows up.
+`run_session` closed that gap by moving string work (category → code lookups on
+the way in, bin code → label decoding on the way out) and untouched pass-through
+columns from the graph to Polars, feeding null-free columns without copying, and
+using leaner encoder and discretizer graphs. At 100,000 rows that is ~60x faster
+for `impute_scale` and ~30x / ~23x faster for `impute_clip_discretize` /
+`impute_encode_scale` than before. Native Polars still wins on pure numeric
+pipelines at large batches, where it parallelizes one query plan across cores;
+**the ONNX path is the better choice for online serving and competitive for
+batch scoring**.
 
 ### What this does *not* show
 

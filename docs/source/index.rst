@@ -67,55 +67,55 @@ equivalents (same algorithm, ``fit`` + ``transform``, best-of-3 runs) on a 500,0
      - speedup vs sklearn
      - speedup vs feature-engine
    * - NumericImputer (mean)
-     - 0.005
-     - 0.025
-     - 0.012
-     - 5.2x
-     - 2.4x
-   * - StandardScaler
      - 0.002
-     - 0.009
+     - 0.020
+     - 0.010
+     - 8.9x
+     - 4.4x
+   * - StandardScaler
+     - 0.003
+     - 0.010
      - n/a
-     - 3.8x
+     - 3.7x
      - n/a
    * - QuantileClipper
-     - 0.005
+     - 0.004
      - n/a
-     - 0.056
-     - n/a
-     - 12.3x
-   * - EqualSizeDiscretizer (5 bins)
-     - 0.025
-     - 0.112
-     - 0.182
-     - 4.5x
-     - 7.3x
-   * - OneHotEncoder
      - 0.045
-     - 0.283
-     - 0.320
-     - 6.2x
-     - 7.0x
-   * - OrdinalEncoder
-     - 0.029
-     - 0.267
-     - 0.127
-     - 9.1x
-     - 4.3x
-   * - TargetEncoder
-     - 0.029
-     - 0.442
-     - 0.163
-     - 15.0x
+     - n/a
+     - 11.6x
+   * - EqualSizeDiscretizer (5 bins)
+     - 0.016
+     - 0.086
+     - 0.143
      - 5.5x
+     - 9.1x
+   * - OneHotEncoder
+     - 0.020
+     - 0.218
+     - 0.227
+     - 10.7x
+     - 11.1x
+   * - OrdinalEncoder
+     - 0.009
+     - 0.202
+     - 0.322
+     - 22.3x
+     - 35.6x
+   * - TargetEncoder
+     - 0.010
+     - 0.357
+     - 0.245
+     - 36.1x
+     - 24.8x
    * - WOEEncoder
-     - 0.028
+     - 0.010
      - n/a
-     - 0.181
+     - 0.258
      - n/a
-     - 6.5x
+     - 27.0x
 
-``n/a`` means no equivalent implementation exists in that library. Measured on an Apple M3 Max; see
+``n/a`` means no equivalent implementation exists in that library. Measured on an Apple M4; see
 :doc:`benchmarking` for full methodology, environment details, and reproduction instructions.
 
 Quick Start

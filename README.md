@@ -44,17 +44,17 @@ runs) on a 500,000-row synthetic dataset:
 
 | Transformer | gators (s) | scikit-learn (s) | feature-engine (s) | speedup vs sklearn | speedup vs feature-engine |
 |---|---:|---:|---:|---:|---:|
-| NumericImputer (mean) | 0.005 | 0.025 | 0.012 | 5.2x | 2.4x |
-| StandardScaler | 0.002 | 0.009 | n/a | 3.8x | n/a |
-| QuantileClipper | 0.005 | n/a | 0.056 | n/a | 12.3x |
-| EqualSizeDiscretizer (5 bins) | 0.025 | 0.112 | 0.182 | 4.5x | 7.3x |
-| OneHotEncoder | 0.045 | 0.283 | 0.320 | 6.2x | 7.0x |
-| OrdinalEncoder | 0.029 | 0.267 | 0.127 | 9.1x | 4.3x |
-| TargetEncoder | 0.029 | 0.442 | 0.163 | 15.0x | 5.5x |
-| WOEEncoder | 0.028 | n/a | 0.181 | n/a | 6.5x |
+| NumericImputer (mean) | 0.002 | 0.020 | 0.010 | 8.9x | 4.4x |
+| StandardScaler | 0.003 | 0.010 | n/a | 3.7x | n/a |
+| QuantileClipper | 0.004 | n/a | 0.045 | n/a | 11.6x |
+| EqualSizeDiscretizer (5 bins) | 0.016 | 0.086 | 0.143 | 5.5x | 9.1x |
+| OneHotEncoder | 0.020 | 0.218 | 0.227 | 10.7x | 11.1x |
+| OrdinalEncoder | 0.009 | 0.202 | 0.322 | 22.3x | 35.6x |
+| TargetEncoder | 0.010 | 0.357 | 0.245 | 36.1x | 24.8x |
+| WOEEncoder | 0.010 | n/a | 0.258 | n/a | 27.0x |
 
 `n/a` = no equivalent implementation exists in that library. Measured on an
-Apple M3 Max; hardware, dataset shape, and library versions all affect
+Apple M4; hardware, dataset shape, and library versions all affect
 absolute numbers, so results are fully reproducible with one command:
 
 ```bash
@@ -272,10 +272,10 @@ Most transformers are supported. These are not:
 
 Some converters also reject particular settings: `FunctionTransformer` with a callable or
 expressions, `GroupStatisticsFeatures` with `rank`/`pct_rank`, `IterativeImputer` with
-`max_iter > 1`, `Replace` with regex patterns, and datetime components extracted in a time zone
-other than UTC. Use `check_pipeline_onnx_compatibility(pipeline)` to audit a pipeline before
-exporting - unsupported steps raise `OnnxNotSupportedError` (or pass through unchanged with
-`errors="coerce"`).
+`max_iter > 1`, `Replace` with regex patterns, `Contains` with `regex=True`, and datetime
+components extracted in a time zone other than UTC. Use
+`check_pipeline_onnx_compatibility(pipeline)` to audit a pipeline before exporting - unsupported
+steps raise `OnnxNotSupportedError` (or pass through unchanged with `errors="coerce"`).
 
 ## 🚀 Quick Start
 

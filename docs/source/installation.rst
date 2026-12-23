@@ -77,4 +77,3 @@ Optional Dependencies
 ---------------------
 
 * **onnx** >= 1.14 + **onnxruntime** >= 1.16 — ONNX export (``pip install "gators[onnx]"``)
-* **lightgbm** >= 4.0 — :class:`~gators.discretizers.TreeBasedDiscretizer` (``pip install "gators[tree]"``)

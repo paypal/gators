@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.abspath("../../"))
 project = "gators"
 copyright = "2026, Charles Poli. Licensed under the Apache License 2.0"
 author = "Charles Poli"
-release = "1.0.x"
+from gators import __version__ as release  # noqa: E402
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -54,7 +54,7 @@ ogp_description_length = 160
 ogp_type = "website"
 ogp_site_name = "Gators - High-Performance ML Preprocessing Library"
 ogp_custom_meta_tags = [
-    '<meta name="description" content="High-performance machine learning preprocessing library with 75+ transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />',
+    '<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />',
     '<meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />',
 ]
 

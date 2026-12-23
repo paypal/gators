@@ -9,7 +9,7 @@
 ## Project Overview
 
 **Gators** is a high-performance ML preprocessing and feature-engineering library built on
-**Polars**, providing 75+ transformers with a sklearn-compatible (`.fit()`/`.transform()`) API.
+**Polars**, providing 131 transformers with a sklearn-compatible (`.fit()`/`.transform()`) API.
 
 - Built on Polars DataFrames (not pandas)
 - Pydantic-based configuration and validation
