@@ -5,6 +5,7 @@ import warnings
 from pathlib import Path
 from typing import Annotated, Any, ClassVar, TypeAlias, cast
 
+import numpy as np
 import polars as pl
 import polars.selectors as cs
 from pydantic import BaseModel, ConfigDict, PlainValidator, PrivateAttr
@@ -25,6 +26,29 @@ def _validate_selector(value: Any) -> Any:
 
 Selector: TypeAlias = Annotated[Any, PlainValidator(_validate_selector)]
 """A ``polars.selectors`` selector, such as ``cs.numeric() - cs.by_name("id")``."""
+
+
+def _as_target(y: Any) -> Any:
+    """Return a 1-D array-like target as a ``pl.Series``; leave anything else unchanged.
+
+    sklearn tools such as ``GridSearchCV`` and ``cross_val_score`` pass ``y`` as a
+    NumPy array (or the pandas Series they were given), while the supervised
+    transformers compute on a ``pl.Series``.
+    """
+    if isinstance(y, (list, tuple)) or (isinstance(y, np.ndarray) and y.ndim == 1):
+        return pl.Series("y", y)
+    if type(y).__module__.partition(".")[0] == "pandas" and getattr(y, "ndim", None) == 1:
+        return pl.Series(str(y.name) if y.name is not None else "y", y.to_numpy())
+    return y
+
+
+def _with_target(args: tuple, kw: dict) -> tuple[tuple, dict]:
+    """Apply ``_as_target`` to the ``y`` argument of ``fit(X, y)`` / ``fit_transform(X, y)``."""
+    if len(args) > 1:
+        return (args[0], _as_target(args[1]), *args[2:]), kw
+    if "y" in kw:
+        return args, {**kw, "y": _as_target(kw["y"])}
+    return args, kw
 
 ColumnSelection: TypeAlias = list[str] | Selector
 """Type of ``subset``: a list of column names, or a polars selector.
@@ -67,6 +91,37 @@ def _keep_all_rows() -> pl.Expr:
 def _dtypes_match(expected: Any, actual: Any) -> bool:
     """Return True if a column fitted as ``expected`` may be transformed as ``actual``."""
     return bool(expected == actual) or expected == pl.Null or actual == pl.Null
+
+
+# Private attributes holding values derived from the fitted state. Any other attribute
+# write (a refit, ``set_params``, ``Pipeline.trim_to`` narrowing a step) clears them.
+_CACHE_ATTRS = ("_schema_cache", "_feature_names_cache")
+# Attributes whose writes never change what the caches are derived from.
+_NO_INVALIDATE = frozenset((*_CACHE_ATTRS, "_in_fit"))
+
+
+def _cached(transformer: Any, name: str) -> Any:
+    """Return a cache entry, or None if unset (also for objects unpickled from older
+    versions, whose private state lacks the cache attributes)."""
+    private = transformer.__pydantic_private__
+    return private.get(name) if private else None
+
+
+def _store(transformer: Any, name: str, value: Any) -> None:
+    """Set a cache entry without triggering cache invalidation."""
+    transformer.__pydantic_private__[name] = value
+
+
+def _frame_key(X: Any) -> tuple[Any, ...]:
+    """Return a hashable, cheap-to-build key identifying the schema of ``X``.
+
+    For a DataFrame this reads column names and dtypes directly, about twice as fast
+    as building ``X.schema``.
+    """
+    if isinstance(X, pl.LazyFrame):
+        schema = X.collect_schema()
+        return (tuple(schema.names()), tuple(schema.dtypes()))
+    return (tuple(X.columns), tuple(X.dtypes))
 
 
 def _source_columns(transformer: Any) -> list[str]:
@@ -144,6 +199,25 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
     # transformers write their auto-detected columns here.
     _subset: Any = PrivateAttr(default=None)
     _in_fit: bool = PrivateAttr(default=False)
+    # Per-fit caches, cleared by any other attribute write (see ``__setattr__``).
+    # ``_schema_cache``: (required (column, dtype) pairs, key of the last frame that
+    # passed ``_validate_schema``). ``_feature_names_cache``: tuple of output names.
+    _schema_cache: Any = PrivateAttr(default=None)
+    _feature_names_cache: Any = PrivateAttr(default=None)
+
+    # Whether ``get_feature_names_out`` may be cached per fit. Composite transformers
+    # whose output depends on mutable children (``Pipeline.steps``) set it to False.
+    _cache_feature_names: ClassVar[bool] = True
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        """Set an attribute and drop the per-fit caches derived from the old state."""
+        if name not in _NO_INVALIDATE:
+            private = self.__pydantic_private__
+            if private:
+                for attr in _CACHE_ATTRS:
+                    if private.get(attr) is not None:
+                        private[attr] = None
+        super().__setattr__(name, value)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -153,6 +227,7 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
 
             @functools.wraps(original_fit)
             def wrapped_fit(self: Any, *args: Any, **kw: Any) -> Any:
+                args, kw = _with_target(args, kw)
                 X = args[0] if args else kw.get("X")
                 if isinstance(X, pl.LazyFrame):
                     X = X.collect()
@@ -208,6 +283,7 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
 
             @functools.wraps(original_fit_transform)
             def wrapped_fit_transform(self: Any, *args: Any, **kw: Any) -> Any:
+                args, kw = _with_target(args, kw)
                 X = args[0] if args else kw.get("X")
                 if not isinstance(X, pl.LazyFrame):
                     return original_fit_transform(self, *args, **kw)
@@ -298,13 +374,25 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         SchemaError
             If a fitted column is missing from ``X`` or arrives with another dtype.
         """
-        if not self._input_dtypes or not isinstance(X, (pl.DataFrame, pl.LazyFrame)):
+        if not isinstance(X, (pl.DataFrame, pl.LazyFrame)):
             return
-        required = self._required_columns()
-        if required is None:
-            required = self._input_columns
-        schema = _schema(X)
-        missing = [c for c in dict.fromkeys(required) if c not in schema]
+        # Fast path: the required columns are computed once per fit, and a frame with
+        # the same schema as the last one that passed is accepted without re-checking.
+        cache = _cached(self, "_schema_cache")
+        key = _frame_key(X)
+        if cache is not None:
+            if cache[1] == key:
+                return
+            checks = cache[0]
+        else:
+            if not self._input_dtypes:
+                return
+            required = self._required_columns()
+            if required is None:
+                required = self._input_columns
+            checks = tuple((c, self._input_dtypes.get(c)) for c in dict.fromkeys(required))
+        schema = dict(zip(*key, strict=True))
+        missing = [c for c, _ in checks if c not in schema]
         if missing:
             raise SchemaError(
                 f"{type(self).__name__}: columns seen in fit are missing from the input "
@@ -313,15 +401,15 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
             )
         mismatched = [
             f"{c!r} (fit: {expected}, transform: {schema[c]})"
-            for c in dict.fromkeys(required)
-            if (expected := self._input_dtypes.get(c)) is not None
-            and not _dtypes_match(expected, schema[c])
+            for c, expected in checks
+            if expected is not None and not _dtypes_match(expected, schema[c])
         ]
         if mismatched:
             raise SchemaError(
                 f"{type(self).__name__}: columns have a different dtype than in fit: "
                 f"{', '.join(mismatched)}. Use `align_schema(X)` to cast them back."
             )
+        _store(self, "_schema_cache", (checks, key))
 
     def align_schema(
         self, X: pl.DataFrame | pl.LazyFrame, *, fill_missing: bool = False
@@ -461,6 +549,16 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                 f"{type(self).__name__}: input_features {list(input_features)} differ from "
                 f"the columns seen in fit {list(self._input_columns)}."
             )
+        cache_names = type(self)._cache_feature_names
+        if cache_names and (cached := _cached(self, "_feature_names_cache")) is not None:
+            return list(cached)
+        names = self._compute_feature_names_out()
+        if cache_names:
+            _store(self, "_feature_names_cache", tuple(names))
+        return names
+
+    def _compute_feature_names_out(self) -> list[str]:
+        """Return the output column names, uncached (see ``get_feature_names_out``)."""
         names = self._probe_feature_names_out()
         if names is not None:
             return names
@@ -494,8 +592,15 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         Returns None when there is no recorded schema or ``transform`` fails on the
         empty frame, so the caller can fall back to the declared column mapping.
         """
-        if not self._input_dtypes or "transform" not in dir(self):
+        if not self._input_dtypes or not hasattr(self, "transform"):
             return None
+        # sklearn's ``set_output`` wrapper names its container columns by calling
+        # ``get_feature_names_out``, which would re-enter this probe without end, so the
+        # probe runs with the output container forced to the default (no wrapping).
+        state = self.__dict__
+        had_config = "_sklearn_output_config" in state
+        saved = state.get("_sklearn_output_config")
+        state["_sklearn_output_config"] = {**(saved or {}), "transform": "default"}
         try:
             empty = pl.DataFrame(schema=self._input_dtypes)
             with warnings.catch_warnings():
@@ -503,6 +608,11 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
                 out = self.transform(empty)
         except Exception:  # noqa: BLE001 - any failure falls back to the mapping
             return None
+        finally:
+            if had_config:
+                state["_sklearn_output_config"] = saved
+            else:
+                del state["_sklearn_output_config"]
         return list(out.columns) if isinstance(out, pl.DataFrame) else None
 
     def inverse_transform(self, X: pl.DataFrame) -> pl.DataFrame:
