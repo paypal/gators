@@ -114,3 +114,20 @@ def test_two_knn_imputers_in_pipeline(X):
         ]
     ).fit(X)
     _assert_close(run_onnx(pipeline_to_onnx(pipe), X), pipe.transform(X), ["f1", "f2", "a", "b"])
+
+
+def test_knn_imputer_onnx_parity_with_null_features():
+    # Feature nulls in query rows: python and ONNX both measure distance on the
+    # features each row has.
+    rng = np.random.default_rng(3)
+    n = 60
+    X = pl.DataFrame(
+        {
+            "f1": _with_nulls(rng.normal(size=n), 6, 2),
+            "f2": _with_nulls(rng.normal(size=n), 9, 0),
+            "a": _with_nulls(rng.normal(size=n), 4, 0),
+        }
+    )
+    for weights in ["uniform", "distance"]:
+        t = KNNImputer(n_neighbors=3, subset=["a"], weights=weights).fit(X)
+        _assert_close(run_onnx(to_onnx_graph(t), X), t.transform(X), ["a"])

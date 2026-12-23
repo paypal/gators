@@ -7,6 +7,105 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `StandardScaler` divides by the population standard deviation (`ddof=0`),
+  as scikit-learn does, instead of the sample one (`ddof=1`); outputs now match
+  `sklearn.preprocessing.StandardScaler`.
+- **Breaking:** `YeoJohnson(inplace=False)` names its output columns `{col}__yeojohnson`,
+  fixing the misspelled `{col}__yeojonhson`.
+- **Breaking:** `BusinessTimeFeatures` numbers `weekend_days` from 0=Monday to 6=Sunday, as
+  documented. It used Polars' 1–7 numbering, so the default `[5, 6]` marked Friday and
+  Saturday as the weekend instead of Saturday and Sunday. If you passed custom days in the old
+  numbering, subtract 1 from each.
+- `YeoJohnson` and `BoxCox` estimate lambdas ~50× faster (25 s → 0.5 s at 1M rows × 20
+  columns) with a real-valued log-likelihood, scipy's optimizer and bounds, and columns
+  fitted in parallel; lambdas match scipy's to the likelihood's rounding floor.
+- `Normalizer.transform` computes the row norm once instead of once per column (~45× faster).
+- `QuantileTransformer.fit` sorts each column once in Polars (~14× faster, bit-identical
+  quantiles); `transform`/`inverse_transform` map columns in parallel threads (~2× faster).
+- `PCA` and `TruncatedSVD` fit 9–29× faster with a tiered exact solver: a Gram eigensolver
+  is used when an error bound shows the kept components are accurate, otherwise
+  CholeskyQR2, then Householder QR. Results match a full SVD to ~1e-11. `transform` runs one
+  batched BLAS product per chunk (eager 3×, lazy 5–18× faster; streaming-safe). Fitting on
+  NaN or infinite values now raises a clear `ValueError`.
+- `Pipeline.transform` runs a large eager frame (4M+ cells) through all Gators steps as one
+  lazy Polars query and collects it once, instead of materialising a frame after every step:
+  about 1.9× faster at 1–2M rows. Smaller frames and `verbose=True` keep the per-step path;
+  non-Gators steps get the collected frame.
+- Clipper `transform` clips float columns of large eager frames (100k+ rows) with `np.clip`
+  on the Arrow buffers, keeping nulls and NaN: about 10× faster at 1M rows × 8 columns.
+  Smaller, wide and lazy frames keep Polars' `clip`; results are unchanged.
+- `QuantileClipper`, `IQRClipper`, `MADClipper` and `OutlierTrimmer` fit 2–4× faster on
+  columns with nulls (nulls dropped before the quantile kernels; MAD in one query).
+- Discretizer `transform` builds bin indices with a tree of comparisons (up to 24 breaks) or
+  `search_sorted` instead of `cut`, and runs large eager frames (200k+ rows) on the streaming
+  engine: 5–11× faster at 1M rows × 10 columns. Integer columns without nulls skip the
+  missing-value check.
+- `QuantileDiscretizer` and `EqualSizeDiscretizer` fit all quantiles of a column in one
+  sorted pass (6–7× faster).
+- `KMeansDiscretizer` drops scikit-learn's `KMeans` for an exact 1-D solver: dynamic
+  programming up to 1024 distinct values, otherwise k-means++ with prefix-sum Lloyd
+  iterations (about 70× faster, inertia never worse than scikit-learn's in our checks).
+  Nulls and NaN are now left out of the clustering instead of being filled with the median.
+- `TreeBasedDiscretizer` grows its own best-first histogram tree (20× faster) and no longer
+  needs lightgbm; the `tree` extra is kept for compatibility. `random_state` is ignored
+  because the fit is deterministic.
+- String feature generators (`feature_generation_str`) run as one lazy Polars query, so shared
+  sub-expressions are computed once and columns are processed in parallel. At 200k rows:
+  `NGram` 25–34× faster (vectorised fit, one Aho-Corasick pass per column in transform),
+  `TfidfFeatures` up to 9× faster, `StringSimilarity` 4× (rapidfuzz `cpdist` instead of a
+  Python call per row), `CharacterStatistics` 3×, `SplitExtract` 5×, `RegexExtractFeatures` 4×.
+- `Contains` matches substrings literally, as documented and as its ONNX export does; pass
+  `regex=True` for the previous regular-expression matching (not exportable to ONNX).
+
+- Feature selectors compute their statistics in batched Polars passes and NumPy matrix
+  products instead of one expression per column or column pair (50k rows, results unchanged):
+  `MutualInformationSelector` 9–11× faster at 150 columns and 45× at 500, `PSIFilter` 14× and
+  10×, `CorrelationSelector` 4× and 30× (one correlation matrix instead of a `pl.corr` per
+  pair). `PermutationImportanceSelector` copies the data once and takes a new `n_jobs`
+  parameter to score columns in parallel threads, with identical importances.
+- `CorrelationSelector` skips Object, List and Struct columns instead of failing to cast them;
+  `MutualInformationSelector` treats NaN in numeric columns as missing, like null.
+- Encoders, imputers, data-cleaning filters and the numeric and datetime feature generators
+  build their output in fewer Polars passes. `IterativeImputer` fits each column with the
+  normal equations, falling back to `lstsq` when they are ill-conditioned. `NumericImputer`
+  finds every mode in one pass, with ties going to the smallest value. `HighCardinalityFilter`
+  counts distinct values with a HyperLogLog estimate and makes an exact count only near the
+  threshold. `DropNearConstantColumns` counts majority values without hashing. Results are
+  unchanged.
+- `KNNImputer` measures each row's distance on the features it has, as its ONNX export
+  does, and shares one KD-tree among rows with the same available features. Before, distances
+  used complete rows only. A row with no feature available gets the column median.
+- `TimeWindowFeatures` accepts data that is not sorted by `time_column` and keeps each row in
+  place, instead of raising. Without groups, all aggregations share one rolling window.
+- Transformers cache their schema check and `get_feature_names_out` for each fit, and clear
+  the cache on any refit or `set_params`. Repeated `transform` calls on frames with the same
+  schema skip the check.
+- `run_session` precomputes a plan for each ONNX session: string lookups at the graph's edges
+  run in Polars, pass-through columns are not fed to ONNX Runtime, and inputs are converted in
+  one `select`. The session it creates uses a fixed number of intra-op threads unless
+  `intra_op_num_threads` is given. In the ONNX benchmarks this is 15–23× faster at 10,000
+  rows. One-hot and discretizer graphs are smaller (one code lookup per column, one
+  `ReduceSum` for bin indices).
+
+### Fixed
+
+- `NGram` and `TfidfFeatures` no longer fail with a duplicate-column error when two terms map
+  to the same column name (e.g. `error` and `error!`); later ones get a `__2`, `__3` suffix.
+- `DiffFeatures` refitted with fewer `reference_dates` no longer keeps the dropped columns'
+  outputs.
+- Supervised transformers accept a NumPy array, list or pandas Series as `y`, as passed by
+  `GridSearchCV` and `cross_val_score`, and give the same result as with a Polars Series.
+- `get_feature_names_out` no longer recurses without end under sklearn's `set_output`.
+- ONNX export: a scaler placed after an encoder keeps the encoder's FLOAT output type instead
+  of declaring DOUBLE.
+- `handle_unknown="error"` no longer triggers Polars' `is_in` deprecation warning.
+
+- `TreeBasedDiscretizer` now creates at most `num_bins` bins (it made up to 16 for
+  `num_bins=8`, and 28 for a multiclass target).
+- `QuantileDiscretizer` with `num_bins=1` now fits one bin instead of leaving no bins.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added

@@ -11,11 +11,12 @@ _BaseEncoder subclasses (OrdinalEncoder, TargetEncoder, WOEEncoder, CountEncoder
     raise in ONNX and exports as the "value" encoding, "null" exports as NaN.
     A non-float ``dtype`` adds a Cast to INT64 (integer types) or BOOL.
 OneHotEncoder:
-    One ai.onnx.ml.LabelEncoder node per category: cat→1.0, others→0.0.
+    Indicators cat→1.0, others→0.0. One ai.onnx.ml.LabelEncoder (string→int64 row code)
+    per source column, then one Gather per indicator from a float32 table.
 BinaryEncoder, BaseNEncoder, SumEncoder, HelmertEncoder, BackwardDifferenceEncoder,
 PolynomialEncoder (_TableEncoder):
-    One ai.onnx.ml.LabelEncoder per output column mapping the string category to its code
-    (bit, base-N digit or contrast value).
+    One ai.onnx.ml.LabelEncoder (string→int64 row code) per source column, then one Gather
+    per output column from a float32 table of its code (bit, base-N digit or contrast value).
 RareCategoryEncoder:
     ai.onnx.ml.LabelEncoder (string→int64) indicator + Cast to bool + Constant default
     string + Where node to replace rare categories and pass through all others unchanged.
@@ -32,6 +33,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 import polars as pl
 
 from ..encoders._base_encoder import _BaseEncoder
@@ -51,6 +53,7 @@ from ._output_columns import get_output_columns  # noqa: F401
 try:
     import onnx
     import onnx.helper as oh
+    import onnx.numpy_helper  # noqa: F401  (registers onnx.numpy_helper)
     from onnx import TensorProto
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
@@ -85,6 +88,78 @@ def _float_then_cast(out_name: str, dtype: str) -> tuple[str, list]:
 def _nan_if_none(value: float | None) -> float:
     """Return ``value`` as a float, with ``None`` (a Polars null) as NaN."""
     return float("nan") if value is None else float(value)
+
+
+def _string_table_nodes(
+    in_name: str, outputs: list[tuple[str, dict[str, float], float]]
+) -> tuple[list, list]:
+    """Return nodes and initializers that look up several float columns from one string input.
+
+    ``outputs`` holds ``(out_name, mapping, default)`` triples: each output takes
+    ``mapping[x]`` for a listed key and ``default`` otherwise. A single output is one
+    LabelEncoder. Several outputs share one LabelEncoder (string -> int64 row code, unknown
+    -> the last row), so each string is hashed once rather than once per output column.
+    Each output is then ``Cast(Equal(codes, k))`` when it is an indicator (one row 1.0,
+    every other row and the default 0.0), else a Gather from a float32 table.
+    """
+    keys = list(dict.fromkeys(key for _, mapping, _ in outputs for key in mapping))
+    if len(outputs) == 1 or not keys:
+        return [
+            oh.make_node(
+                "LabelEncoder",
+                inputs=[in_name],
+                outputs=[out_name],
+                domain="ai.onnx.ml",
+                keys_strings=list(mapping),
+                values_floats=list(mapping.values()),
+                default_float=default,
+            )
+            for out_name, mapping, default in outputs
+        ], []
+    # Keys with the same value in every output share a row code (e.g. a null "" and the
+    # MISSING__ category), so an indicator column is one row of 1.0 among 0.0s.
+    rows: dict[tuple[float, ...], int] = {}
+    key_codes = [
+        rows.setdefault(
+            tuple(mapping.get(key, default) for _, mapping, default in outputs), len(rows)
+        )
+        for key in keys
+    ]
+    unknown = len(rows)
+    codes = f"{in_name}__codes"
+    nodes = [
+        oh.make_node(
+            "LabelEncoder",
+            inputs=[in_name],
+            outputs=[codes],
+            domain="ai.onnx.ml",
+            keys_strings=keys,
+            values_int64s=key_codes,
+            default_int64=unknown,
+        )
+    ]
+    initializers = []
+    for i, (out_name, _, default) in enumerate(outputs):
+        values = [row[i] for row in rows] + [default]
+        ones = [j for j, v in enumerate(values) if v == 1.0]
+        table = f"{codes}__t{i}"
+        if len(ones) == 1 and all(v == 0.0 for j, v in enumerate(values) if j != ones[0]):
+            # Indicator: Equal + Cast is several times faster than a Gather.
+            initializers.append(
+                onnx.numpy_helper.from_array(np.array([ones[0]], dtype=np.int64), name=table)
+            )
+            nodes.append(oh.make_node("Equal", inputs=[codes, table], outputs=[f"{table}__eq"]))
+            nodes.append(
+                oh.make_node(
+                    "Cast", inputs=[f"{table}__eq"], outputs=[out_name], to=TensorProto.FLOAT
+                )
+            )
+        else:
+            initializers.append(
+                onnx.numpy_helper.from_array(np.asarray(values, dtype=np.float32), name=table)
+            )
+            nodes.append(oh.make_node("Gather", inputs=[table, codes], outputs=[out_name], axis=0))
+    return nodes, initializers
 
 
 # ── _BaseEncoder: input/output type hooks ─────────────────────────────────────
@@ -297,8 +372,13 @@ def _ohe_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """One LabelEncoder per category: keys_strings=[cat], values_floats=[1.0], default=0.0."""
+    """Indicator lookup per category: the category -> 1.0, other categories -> 0.0.
+
+    Several indicators of one column share a single string lookup (see
+    ``_string_table_nodes``).
+    """
     nodes: list[onnx.NodeProto] = []
+    initializers: list[onnx.TensorProto] = []
     subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
@@ -325,6 +405,8 @@ def _ohe_to_onnx_nodes(
         kept = transformer._indicator_categories(col)
         # Null strings are fed to ONNX as "": they belong to the MISSING__ category.
         aliases = {c: [c, ""] if missing_as_category and c == _MISSING else [c] for c in cats}
+        default = _nan_if_none(unknown_fill) if override_unknown else 0.0
+        outputs, casts = [], []
         for cat, ohe_col in zip(kept, ohe_cols, strict=True):
             out_name, cast_nodes = _float_then_cast(
                 output_names.get(ohe_col, ohe_col), transformer.dtype
@@ -336,20 +418,13 @@ def _ohe_to_onnx_nodes(
             values = {key: 1.0 if c == cat else 0.0 for c in listed for key in aliases[c]}
             if override_missing:
                 values[""] = _nan_if_none(transformer._missing_fill())
-            nodes.append(
-                oh.make_node(
-                    "LabelEncoder",
-                    inputs=[in_name],
-                    outputs=[out_name],
-                    domain="ai.onnx.ml",
-                    keys_strings=list(values),
-                    values_floats=list(values.values()),
-                    default_float=_nan_if_none(unknown_fill) if override_unknown else 0.0,
-                )
-            )
-            nodes.extend(cast_nodes)
+            outputs.append((out_name, values, default))
+            casts.extend(cast_nodes)
+        table_nodes, table_inits = _string_table_nodes(in_name, outputs)
+        nodes.extend(table_nodes + casts)
+        initializers.extend(table_inits)
 
-    return nodes, []
+    return nodes, initializers
 
 
 # ── RareCategoryEncoder: schema hooks ─────────────────────────────────────────
@@ -547,8 +622,13 @@ def _binary_encoder_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """One LabelEncoder per output column: maps string categories to their code value."""
+    """Map string categories to each output column's code value.
+
+    The output columns of one source column share a single string lookup (see
+    ``_string_table_nodes``).
+    """
     nodes: list[onnx.NodeProto] = []
+    initializers: list[onnx.TensorProto] = []
     subset = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
@@ -563,25 +643,22 @@ def _binary_encoder_to_onnx_nodes(
         if not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
+        default = _nan_if_none(transformer._unknown_fill())
+        outputs, casts = [], []
         for bit_col in transformer._column_mapping.get(col, []):
             mapping = transformer._effective_mapping(transformer.mapping_.get(bit_col, {}))
             out_name, cast_nodes = _float_then_cast(
                 output_names.get(bit_col, bit_col), transformer.dtype
             )
-            nodes.append(
-                oh.make_node(
-                    "LabelEncoder",
-                    domain="ai.onnx.ml",
-                    inputs=[in_name],
-                    outputs=[out_name],
-                    keys_strings=["" if k is None else str(k) for k in mapping],
-                    values_floats=[_nan_if_none(v) for v in mapping.values()],
-                    default_float=_nan_if_none(transformer._unknown_fill()),
-                )
-            )
-            nodes.extend(cast_nodes)
+            values = {"" if k is None else str(k): _nan_if_none(v) for k, v in mapping.items()}
+            outputs.append((out_name, values, default))
+            casts.extend(cast_nodes)
+        if outputs:
+            table_nodes, table_inits = _string_table_nodes(in_name, outputs)
+            nodes.extend(table_nodes + casts)
+            initializers.extend(table_inits)
 
-    return nodes, []
+    return nodes, initializers
 
 
 # ── TargetEncoder ─────────────────────────────────────────────────────────────

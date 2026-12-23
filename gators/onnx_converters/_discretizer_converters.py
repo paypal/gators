@@ -24,6 +24,7 @@ as_numerics=True  → float bin indices (0.0, 1.0, …)
 as_numerics=False → string bin labels via ai.onnx.ml.LabelEncoder
                     (INT64 index → label string from _labels[col])
 """
+
 from __future__ import annotations
 
 import polars as pl
@@ -46,8 +47,7 @@ try:
     from onnx import TensorProto
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "The 'onnx' package is required for ONNX export. "
-        "Install it with: pip install gators[onnx]"
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     ) from exc
 
 
@@ -55,6 +55,7 @@ except ImportError as exc:  # pragma: no cover
 
 
 # ── ONNX nodes ────────────────────────────────────────────────────────────────
+
 
 @get_output_onnx_type.register(_BaseDiscretizer)
 def _discretizer_output_onnx_type(transformer: _BaseDiscretizer, col: str) -> int:
@@ -85,7 +86,10 @@ def _base_discretizer_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """Bin assignment: bin_idx = sum(Greater(X, edge_i) for edge_i in edges).
+    """Bin assignment: bin_idx = ReduceSum(Greater(X[None, :], edges[:, None]), axis=0).
+
+    The count runs in int64 over an [E, N] mask (edges outermost), so the reduction
+    adds whole rows instead of striding over a short inner axis.
 
     as_numerics=True  → float bin indices (0.0, 1.0, 2.0, …)
     as_numerics=False → string bin labels via ai.onnx.ml.LabelEncoder
@@ -111,54 +115,75 @@ def _base_discretizer_to_onnx_nodes(
         if not transformer.inplace and not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
         p = f"{in_name}__Disc"
-        # Route float index to a temp tensor when a label-map step follows
-        float_out = out_name if as_numerics else f"{p}__floatidx"
+        in_type = get_input_onnx_type(transformer, col)
+        in_dtype = _onnx_type_to_numpy(in_type)
+        # String labels are looked up from an int64 bin index; numerics get the input type.
+        idx_out = out_name if as_numerics else f"{p}__intidx"
 
         if not edges:
             zero_init = f"{p}__zero"
             zero_mul = f"{p}__zmul"
+            float_out = out_name if as_numerics else f"{p}__floatidx"
             initializers.append(
-                onnx.numpy_helper.from_array(
-                    np.array([0.0], dtype=_onnx_type_to_numpy(get_input_onnx_type(transformer, col))),
-                    name=zero_init,
-                )
+                onnx.numpy_helper.from_array(np.array([0.0], dtype=in_dtype), name=zero_init)
             )
             nodes.append(oh.make_node("Mul", inputs=[in_name, zero_init], outputs=[zero_mul]))
             nodes.append(oh.make_node("Add", inputs=[zero_mul, zero_init], outputs=[float_out]))
-        else:
-            term_names: list[str] = []
-            for i, edge in enumerate(edges):
-                edge_init = f"{p}__e{i}"
-                gt_out = f"{p}__gt{i}"
-                cast_out = f"{p}__c{i}"
-                initializers.append(
-                    onnx.numpy_helper.from_array(
-                        np.array([edge], dtype=_onnx_type_to_numpy(get_input_onnx_type(transformer, col))),
-                        name=edge_init,
+            if not as_numerics:
+                nodes.append(
+                    oh.make_node(
+                        "Cast", inputs=[float_out], outputs=[idx_out], to=TensorProto.INT64
                     )
                 )
-                nodes.append(oh.make_node("Greater", inputs=[in_name, edge_init], outputs=[gt_out]))
-                nodes.append(oh.make_node("Cast", inputs=[gt_out], outputs=[cast_out], to=get_input_onnx_type(transformer, col)))
-                term_names.append(cast_out)
-
-            running = term_names[0]
-            for j, term in enumerate(term_names[1:]):
-                add_out = float_out if j == len(term_names) - 2 else f"{p}__s{j}"
-                nodes.append(oh.make_node("Add", inputs=[running, term], outputs=[add_out]))
-                running = add_out
-
-            if len(term_names) == 1:
-                nodes.append(oh.make_node("Identity", inputs=[term_names[0]], outputs=[float_out]))
+        elif len(edges) == 1:
+            edge_init = f"{p}__e0"
+            initializers.append(
+                onnx.numpy_helper.from_array(np.array([edges[0]], dtype=in_dtype), name=edge_init)
+            )
+            nodes.append(oh.make_node("Greater", inputs=[in_name, edge_init], outputs=[f"{p}__gt"]))
+            nodes.append(
+                oh.make_node(
+                    "Cast",
+                    inputs=[f"{p}__gt"],
+                    outputs=[idx_out],
+                    to=in_type if as_numerics else TensorProto.INT64,
+                )
+            )
+        else:
+            # Greater([1,N], [E,1]) -> [E,N] -> Cast(int64) -> ReduceSum(axis=0).
+            # Summing 0/1 values is exact, and NaN compares False everywhere -> bin 0.
+            edges_init, axes_init = f"{p}__edges", f"{p}__axis0"
+            count = f"{p}__count" if as_numerics else idx_out
+            initializers.append(
+                onnx.numpy_helper.from_array(
+                    np.asarray(edges, dtype=in_dtype).reshape(-1, 1), name=edges_init
+                )
+            )
+            initializers.append(
+                onnx.numpy_helper.from_array(np.array([0], dtype=np.int64), name=axes_init)
+            )
+            nodes.extend(
+                [
+                    oh.make_node("Unsqueeze", inputs=[in_name, axes_init], outputs=[f"{p}__row"]),
+                    oh.make_node("Greater", inputs=[f"{p}__row", edges_init], outputs=[f"{p}__gt"]),
+                    oh.make_node(
+                        "Cast", inputs=[f"{p}__gt"], outputs=[f"{p}__gti"], to=TensorProto.INT64
+                    ),
+                    oh.make_node(
+                        "ReduceSum", inputs=[f"{p}__gti", axes_init], outputs=[count], keepdims=0
+                    ),
+                ]
+            )
+            if as_numerics:
+                nodes.append(oh.make_node("Cast", inputs=[count], outputs=[out_name], to=in_type))
 
         if not as_numerics:
             labels = transformer._labels.get(col, [])
-            int_out = f"{p}__intidx"
-            nodes.append(oh.make_node("Cast", inputs=[float_out], outputs=[int_out], to=TensorProto.INT64))
             nodes.append(
                 oh.make_node(
                     "LabelEncoder",
                     domain="ai.onnx.ml",
-                    inputs=[int_out],
+                    inputs=[idx_out],
                     outputs=[out_name],
                     keys_int64s=list(range(len(labels))),
                     values_strings=labels,

@@ -221,3 +221,27 @@ def test_normalizer_without_numeric_column_passes_through():
     X = pl.DataFrame({"A": ["a", "b"]})
     out = run_onnx(to_onnx_graph(Normalizer().fit(X)), X)
     assert out["A"].tolist() == ["a", "b"]
+
+
+@pytest.mark.parametrize("inplace", [True, False])
+@pytest.mark.parametrize("scaler_name", [
+    "StandardScaler", "MinmaxScaler", "MaxAbsScaler", "RobustScaler", "Log1pScaler",
+    "ArcSinhScaler", "ArcSinSquareRootScaler", "YeoJohnson", "PowerScaler",
+    "QuantileTransformer", "Normalizer",
+])
+def test_scaler_after_target_encoder(scaler_name, inplace):
+    """A scaler on an encoder's FLOAT output keeps FLOAT, even though it declares Float64."""
+    import gators.scalers
+    from gators.encoders import TargetEncoder
+    from gators.onnx_converters import create_session, pipeline_to_onnx, run_session
+    from gators.pipeline import Pipeline
+
+    X = pl.DataFrame({"a": [1.0, 2.0, 3.0, 4.0] * 5, "c": ["x", "y", "x", "z"] * 5})
+    y = pl.Series("y", [0, 1, 1, 0] * 5)
+    kwargs = {"n_quantiles": 10} if scaler_name == "QuantileTransformer" else {}
+    scaler = getattr(gators.scalers, scaler_name)(inplace=inplace, **kwargs)
+    pipe = Pipeline(steps=[("enc", TargetEncoder(subset=["c"])), ("scale", scaler)]).fit(X, y)
+    out = run_session(create_session(pipeline_to_onnx(pipe)), X)
+    expected = pipe.transform(X)
+    for col in expected.columns:
+        assert np.allclose(out[col].cast(pl.Float64).to_numpy(), expected[col].to_numpy(), atol=1e-5, equal_nan=True)

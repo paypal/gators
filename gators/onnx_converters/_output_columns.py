@@ -690,9 +690,9 @@ def _if_output_columns(transformer: InteractionFeatures, input_columns: list[str
 
 def _tfidf_generated_cols(transformer: TfidfFeatures) -> list[str]:
     return [
-        transformer._feature_name(col, term)
+        name
         for col in (transformer._subset or [])
-        for term in transformer._vocabulary.get(col, [])
+        for name in transformer._column_mapping.get(col, [])
     ]
 
 

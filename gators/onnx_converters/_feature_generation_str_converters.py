@@ -850,8 +850,7 @@ def _tfidf_to_onnx_nodes(
                 nodes.append(oh.make_node("Mul", inputs=[tf, idf_name], outputs=[values]))
 
         # Step 7: Gather + Squeeze to extract each term's column [N]
-        for i, term in enumerate(vocab):
-            out_col = transformer._feature_name(col, term)
+        for i, out_col in enumerate(transformer._column_mapping[col]):
             out_name = output_names.get(out_col, out_col)
             idx_c = f"{p}__idx{i}"
             gathered = f"{p}__g{i}"
@@ -900,6 +899,8 @@ def _co_to_onnx_nodes(
     If the substring is present, splitting by it produces > 1 part (_sz > 1).
     Empty/null strings (arriving as '' from ORT) correctly produce False.
     """
+    if transformer.regex:
+        raise NotImplementedError("Contains(regex=True) cannot be exported to ONNX; use literal substrings.")
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
     generated_set = {f"{col}__contains_{sub}" for col, subs in transformer.contains_dict.items() for sub in subs}

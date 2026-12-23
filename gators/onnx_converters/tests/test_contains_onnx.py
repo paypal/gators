@@ -73,3 +73,18 @@ def test_contains_pipeline_string_passthrough(X):
     out = run_onnx(pipeline_to_onnx(pipe), X_extra)
     exp = pipe.transform(X_extra)
     assert out["text__contains_sub1"].tolist() == exp["text__contains_sub1"].fill_null(False).to_list()
+
+
+def test_contains_literal_metacharacters_match_polars():
+    X = pl.DataFrame({"text": ["a.b", "axb", "(x)", ""]})
+    t = Contains(contains_dict={"text": ["a.b", "("]}).fit(X)
+    out = run_onnx(to_onnx_graph(t), X)
+    exp = t.transform(X)
+    for col in ["text__contains_a.b", "text__contains_("]:
+        assert out[col].tolist() == exp[col].cast(pl.Boolean).to_list()
+
+
+def test_contains_regex_not_exportable(X):
+    t = Contains(contains_dict={"text": ["sub."]}, regex=True).fit(X)
+    with pytest.raises(NotImplementedError, match="regex=True"):
+        to_onnx_graph(t)

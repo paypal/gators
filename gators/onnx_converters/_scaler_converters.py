@@ -35,7 +35,13 @@ from ..scalers.quantile_transformer import BOUNDS_THRESHOLD, QuantileTransformer
 from ..scalers.robust_scaler import RobustScaler
 from ..scalers.standard_scaler import StandardScaler
 from ..scalers.yeo_johnson import YeoJohnson
-from ._converters import _onnx_type_to_numpy, col_out_name, get_input_onnx_type, to_onnx_nodes
+from ._converters import (
+    _onnx_type_to_numpy,
+    col_out_name,
+    get_input_onnx_type,
+    get_output_onnx_type,
+    to_onnx_nodes,
+)
 
 try:
     import numpy as np
@@ -116,6 +122,47 @@ def _col_passthrough_and_targeted(
         if k not in targeted
     ]
     return nodes, targeted
+
+
+# ── Output types ──────────────────────────────────────────────────────────────
+
+_SCALERS = (
+    ArcSinSquareRootScaler, ArcSinhScaler, BoxCox, Log1pScaler, MaxAbsScaler, MinmaxScaler,
+    PowerScaler, QuantileTransformer, RobustScaler, StandardScaler, YeoJohnson,
+)
+
+
+def _scaled_source(transformer: Any, col: str) -> str | None:
+    """Return the targeted input column that ``col`` is computed from, if any."""
+    reverse = {v: k for k, values in transformer._column_mapping.items() for v in values}
+    src = reverse.get(col, col)
+    return src if src in (transformer._subset or []) else None
+
+
+def _scaler_output_onnx_type(transformer: Any, col: str) -> int:
+    # The converters compute a FLOAT or DOUBLE input in its own type, so the output
+    # follows the source tensor (FLOAT after an encoder), not the declared Float64.
+    src = _scaled_source(transformer, col)
+    if src is not None:
+        in_t = get_input_onnx_type(transformer, src)
+        if in_t in (TensorProto.FLOAT, TensorProto.DOUBLE):
+            return in_t
+    return get_output_onnx_type.dispatch(object)(transformer, col)
+
+
+for _cls in _SCALERS:
+    get_output_onnx_type.register(_cls)(_scaler_output_onnx_type)
+
+
+@get_output_onnx_type.register(Normalizer)
+def _normalizer_output_onnx_type(transformer: Normalizer, col: str) -> int:
+    # Mirrors the converter: a single shared FLOAT/DOUBLE input type, otherwise DOUBLE.
+    if _scaled_source(transformer, col) is None:
+        return get_output_onnx_type.dispatch(object)(transformer, col)
+    types = {get_input_onnx_type(transformer, c) for c in transformer._subset or []}
+    if len(types) == 1 and types <= {TensorProto.FLOAT, TensorProto.DOUBLE}:
+        return types.pop()
+    return TensorProto.DOUBLE
 
 
 # ── MinmaxScaler ──────────────────────────────────────────────────────────────
