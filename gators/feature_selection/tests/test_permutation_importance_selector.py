@@ -87,3 +87,10 @@ class TestPermutationImportanceSelector:
         selector.fit(X, y)
         result = selector.transform(X)
         assert result.shape == X.shape
+
+    def test_n_jobs_gives_same_importances(self, sample_data, estimator):
+        X, y = sample_data
+        serial = PermutationImportanceSelector(estimator=estimator, n_repeats=3).fit(X, y)
+        parallel = PermutationImportanceSelector(estimator=estimator, n_repeats=3, n_jobs=2)
+        parallel.fit(X, y)
+        assert parallel.importances_ == serial.importances_

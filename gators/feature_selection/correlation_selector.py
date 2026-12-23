@@ -1,10 +1,71 @@
 # SPDX-License-Identifier: Apache-2.0
-import math
-
+import numpy as np
 import polars as pl
 from pydantic import field_validator
 
 from ._base_selector import _BaseSelector
+
+
+def _pairwise_corr(X: pl.DataFrame) -> np.ndarray:
+    """Pearson correlation matrix of the Float64 columns of ``X``, like ``pl.corr``.
+
+    Each pair uses the rows where both columns are non-null; a NaN value or a
+    constant column gives a NaN correlation. Computed with matrix products
+    instead of one ``pl.corr`` expression per pair: one product for the
+    null-free columns, and masked products only for the rows and columns of
+    the columns that hold nulls.
+    """
+    arr = X.to_numpy()  # nulls become NaN
+    null_cols = [k for k, n in enumerate(X.null_count().row(0)) if n]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        centred = arr - arr.mean(axis=0)  # NaN for columns with nulls; recomputed below
+        norm = np.sqrt(np.einsum("ij,ij->j", centred, centred))
+        corr = (centred.T @ centred) / np.outer(norm, norm)
+        if null_cols:
+            corr[null_cols, :] = _masked_corr(X, arr, null_cols)
+            corr[:, null_cols] = corr[null_cols, :].T
+    return np.clip(corr, -1.0, 1.0)
+
+
+def _masked_corr(X: pl.DataFrame, arr: np.ndarray, rows: list[int]) -> np.ndarray:
+    """Pairwise-complete correlations of the columns ``rows`` with every column of ``arr``."""
+    nan_counts = X.select(pl.all().is_nan().sum()).row(0)
+    nan_cols = [k for k, n in enumerate(nan_counts) if n]
+    # Only the columns with nulls or NaN need masks; the others are all valid.
+    special = sorted(set(rows) | set(nan_cols))
+    valid_s = ~X.select(pl.nth(special).is_null()).to_numpy()
+    finite_s = valid_s & ~np.isnan(arr[:, special])
+    # Shift by each column's mean (does not change the correlation) for accuracy.
+    mean = arr.mean(axis=0)
+    mean[special] = np.where(finite_s, arr[:, special], 0.0).sum(axis=0) / np.maximum(
+        finite_s.sum(axis=0), 1
+    )
+    c_all = arr - mean
+    c_all[:, special] = np.where(finite_s, c_all[:, special], 0.0)
+    m_all = np.ones_like(arr)
+    m_all[:, special] = valid_s
+    c_row, m_row = c_all[:, rows], m_all[:, rows]
+    count = m_row.T @ m_all  # [i, j]: rows where both i and j are non-null
+    sum_i = c_row.T @ m_all  # sum of x_i on those rows
+    sum_j = m_row.T @ c_all  # sum of x_j on those rows
+    sum_ii = (c_row * c_row).T @ m_all
+    sum_jj = m_row.T @ (c_all * c_all)
+    cov = c_row.T @ c_all - sum_i * sum_j / count
+    corr = cov / np.sqrt((sum_ii - sum_i**2 / count) * (sum_jj - sum_j**2 / count))
+    if nan_cols:
+        # A NaN on a row where the other column is non-null makes the pair NaN.
+        pos = {c: k for k, c in enumerate(special)}
+        nan_f = np.column_stack(
+            [valid_s[:, pos[c]] & ~finite_s[:, pos[c]] for c in nan_cols]
+        ).astype(np.float64)
+        hit = np.zeros(corr.shape, dtype=bool)
+        hit[:, nan_cols] = (m_row.T @ nan_f) > 0  # x_j NaN where x_i is non-null
+        own = [(i, nan_cols.index(r)) for i, r in enumerate(rows) if r in pos and r in nan_cols]
+        if own:
+            idx, cols = zip(*own, strict=True)
+            hit[list(idx)] |= (nan_f[:, list(cols)].T @ m_all) > 0  # x_i NaN where x_j non-null
+        corr[hit] = np.nan
+    return corr
 
 
 class CorrelationSelector(_BaseSelector):
@@ -115,42 +176,35 @@ class CorrelationSelector(_BaseSelector):
         CorrelationSelector
             The fitted transformer instance.
         """
-        _non_numeric = {pl.String, pl.Boolean, pl.Categorical, pl.Enum}
+        # Numeric and temporal columns cast to Float64; String, Boolean, Categorical,
+        # Enum and nested/Object columns are never candidates.
         candidates = [
             col
-            for col, dtype in zip(X.columns, X.dtypes, strict=True)
-            if type(dtype) not in _non_numeric and col in self.importance
+            for col, dtype in X.schema.items()
+            if (dtype.is_numeric() or dtype.is_temporal()) and col in self.importance
         ]
 
         columns_to_drop: set[str] = set()
 
         if len(candidates) > 1:
-            pairs = [(i, j) for i in range(len(candidates)) for j in range(i + 1, len(candidates))]
-            corr_exprs = [
-                pl.corr(candidates[i], candidates[j]).alias(f"_{i}_{j}") for i, j in pairs
-            ]
-            sub = X.select(candidates).cast(pl.Float64)
-            corr_map: dict[tuple[int, int], float | None] = dict(
-                zip(pairs, sub.select(corr_exprs).row(0), strict=True)
-            )
-
-            for i, col_i in enumerate(candidates):
-                if col_i in columns_to_drop:
+            corr = _pairwise_corr(X.select(candidates).cast(pl.Float64))
+            with np.errstate(invalid="ignore"):
+                high = (np.abs(corr) if self.use_abs else corr) > self.max_corr  # NaN -> False
+            importance = [self.importance[c] for c in candidates]
+            dropped = np.zeros(len(candidates), dtype=bool)
+            # Greedy pass in column order, visiting only the pairs above the threshold.
+            for i in np.flatnonzero(np.triu(high, k=1).any(axis=1)):
+                if dropped[i]:
                     continue
-                for j in range(i + 1, len(candidates)):
-                    col_j = candidates[j]
-                    if col_j in columns_to_drop:
+                for j in np.flatnonzero(high[i, i + 1 :]) + i + 1:
+                    if dropped[j]:
                         continue
-                    corr = corr_map[(i, j)]
-                    if corr is None or math.isnan(corr):
-                        continue
-                    corr_value = abs(corr) if self.use_abs else corr
-                    if corr_value > self.max_corr:
-                        if self.importance[col_i] >= self.importance[col_j]:
-                            columns_to_drop.add(col_j)
-                        else:
-                            columns_to_drop.add(col_i)
-                            break  # col_i is removed; skip remaining pairs with it
+                    if importance[i] >= importance[j]:
+                        dropped[j] = True
+                    else:
+                        dropped[i] = True
+                        break  # col_i is removed; skip remaining pairs with it
+            columns_to_drop = {c for c, d in zip(candidates, dropped, strict=True) if d}
 
         self._columns_to_drop = [col for col in X.columns if col in columns_to_drop]
         self._selected_features = [col for col in X.columns if col not in columns_to_drop]

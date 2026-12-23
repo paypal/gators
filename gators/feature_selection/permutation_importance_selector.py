@@ -1,11 +1,29 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Annotated
+from typing import Annotated, Any
 
 import numpy as np
 import polars as pl
+from joblib import Parallel, delayed
 from pydantic import Field, PrivateAttr
 
 from ._base_selector import _BaseSelector
+
+
+def _permuted_scores(
+    estimator: Any, X: np.ndarray, y: np.ndarray, col_idx: int, perms: list[np.ndarray]
+) -> list[float]:
+    """Score ``estimator`` once per permutation of column ``col_idx`` of ``X``.
+
+    Works on one private copy of ``X``, shuffling only the one column, instead
+    of copying the whole matrix for every permutation.
+    """
+    X_permuted = X.copy()
+    column = X[:, col_idx]
+    scores = []
+    for perm in perms:
+        X_permuted[:, col_idx] = column[perm]
+        scores.append(float(estimator.score(X_permuted, y)))
+    return scores
 
 
 class PermutationImportanceSelector(_BaseSelector):
@@ -32,6 +50,10 @@ class PermutationImportanceSelector(_BaseSelector):
         with mean permutation importance strictly below this value are
         dropped.  A value of ``0.0`` keeps all features that contribute
         at least marginally.
+    n_jobs : int or None, default=None
+        Number of threads scoring the permuted columns in parallel (``-1``
+        uses every core).  The permutations are drawn before scoring, so the
+        importances do not depend on ``n_jobs``.
 
     Attributes
     ----------
@@ -64,6 +86,7 @@ class PermutationImportanceSelector(_BaseSelector):
     estimator: object
     n_repeats: Annotated[int, Field(ge=1)] = 5
     threshold: float = 0.0
+    n_jobs: int | None = None
 
     _importances: dict[str, float] = PrivateAttr(default_factory=dict)
 
@@ -95,16 +118,18 @@ class PermutationImportanceSelector(_BaseSelector):
         self.estimator.fit(X_array, y_array)  # type: ignore[attr-defined]
         baseline_score = self.estimator.score(X_array, y_array)  # type: ignore[attr-defined]
 
+        # Draw every permutation up front, in the same order as a sequential loop,
+        # so the result does not depend on n_jobs.
         rng = np.random.default_rng(0)
-        mean_importances = np.zeros(X_array.shape[1])
-
-        for col_idx in range(X_array.shape[1]):
-            scores = np.empty(self.n_repeats)
-            for repeat in range(self.n_repeats):
-                X_permuted = X_array.copy()
-                X_permuted[:, col_idx] = rng.permutation(X_permuted[:, col_idx])
-                scores[repeat] = self.estimator.score(X_permuted, y_array)  # type: ignore[attr-defined]
-            mean_importances[col_idx] = baseline_score - scores.mean()
+        perms = [
+            [rng.permutation(X_array.shape[0]) for _ in range(self.n_repeats)]
+            for _ in range(X_array.shape[1])
+        ]
+        scores = Parallel(n_jobs=self.n_jobs, prefer="threads")(
+            delayed(_permuted_scores)(self.estimator, X_array, y_array, col_idx, perms[col_idx])
+            for col_idx in range(X_array.shape[1])
+        )
+        mean_importances = baseline_score - np.array([np.mean(s) for s in scores])
 
         self._importances = {col: float(mean_importances[i]) for i, col in enumerate(X.columns)}
         self._selected_features = [
