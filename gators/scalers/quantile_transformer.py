@@ -98,9 +98,12 @@ class QuantileTransformer(_BaseTransformer):
     which gives values in [0, 1] (``output_distribution="uniform"``), then optionally
     applies the inverse normal CDF (``output_distribution="normal"``). The mapping is
     monotonic, robust to outliers and spreads out the most frequent values. Values
-    outside the fitted range map to the bounds. Equivalent to
-    ``sklearn.preprocessing.QuantileTransformer`` without subsampling: the quantiles
-    are computed from all rows.
+    outside the fitted range map to the bounds.
+
+    The quantiles are those of ``np.nanpercentile`` (linear interpolation), computed
+    from all rows. This matches ``sklearn.preprocessing.QuantileTransformer`` without
+    subsampling up to scikit-learn 1.9; later versions compute the quantiles with
+    another method and don't cap their number at the number of rows.
 
     Parameters
     ----------
