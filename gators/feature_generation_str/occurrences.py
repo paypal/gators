@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import apply_lazily
 
 
 def _safe_substring_name(substring: str) -> str:
@@ -218,9 +219,4 @@ class Occurrences(_BaseTransformer):
 
                 new_columns.append(count_expr)
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and self._subset is not None:
-            X = X.drop(self._subset)
-
-        return X
+        return apply_lazily(X, new_columns, self._subset if self.drop_columns else ())

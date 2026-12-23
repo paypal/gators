@@ -3,12 +3,23 @@ import polars as pl
 from pydantic import PrivateAttr
 
 from ..transformer._base_transformer import _BaseTransformer
+from ._utils import apply_lazily
 
 
 class Contains(_BaseTransformer):
     """
     Generates Boolean columns indicating if substrings are
     contained within the original column values.
+
+    Parameters
+    ----------
+    contains_dict : dict[str, list[str]]
+        Mapping of column name to the substrings to look for. Each pair adds a
+        ``'{col}__contains_{substring}'`` column: ``1.0`` if present, ``0.0`` if
+        not and ``null`` for a null value.
+    regex : bool, default=False
+        Treat the substrings as regular expressions instead of literal text.
+        ONNX export supports literal substrings only.
 
     Examples
     --------
@@ -42,6 +53,7 @@ class Contains(_BaseTransformer):
     """
 
     contains_dict: dict[str, list[str]]
+    regex: bool = False
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "Contains":
@@ -82,8 +94,8 @@ class Contains(_BaseTransformer):
             Transformed DataFrame.
         """
         transformations = [
-            pl.col(col).str.contains(substring).cast(pl.Float64).alias(f"{col}__contains_{substring}")
+            pl.col(col).str.contains(substring, literal=not self.regex).cast(pl.Float64).alias(f"{col}__contains_{substring}")
             for col, substrings in self.contains_dict.items()
             for substring in substrings
         ]
-        return X.with_columns(transformations)
+        return apply_lazily(X, transformations)

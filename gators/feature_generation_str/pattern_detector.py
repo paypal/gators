@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import apply_lazily
 
 _ALL_PATTERNS_ORDER = [
     "is_numeric",
@@ -237,9 +238,4 @@ class PatternDetector(_BaseTransformer):
                 has_at = col_expr.str.contains(r"@").fill_null(False).cast(pl.Float64).alias(f"{col}__has_at")
                 new_columns.append(has_at)
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and self._subset is not None:
-            X = X.drop(self._subset)
-
-        return X
+        return apply_lazily(X, new_columns, self._subset if self.drop_columns else ())

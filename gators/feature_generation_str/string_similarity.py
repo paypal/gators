@@ -6,11 +6,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Literal
 
+import numpy as np
 import polars as pl
 from pydantic import PrivateAttr, field_validator
+from rapidfuzz import process
 from rapidfuzz.distance import JaroWinkler, Levenshtein
 
 from ..transformer._base_transformer import _BaseTransformer
+from ._utils import apply_lazily
 
 _SIMILARITY_FUNCTIONS: dict[str, Callable[..., float]] = {
     "levenshtein": Levenshtein.normalized_similarity,
@@ -161,32 +164,34 @@ class StringSimilarity(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame with similarity features appended.
         """
-        sim_func: Callable[..., float] = _SIMILARITY_FUNCTIONS[self.method]
-        case_sensitive = self.case_sensitive
+        scorer: Callable[..., float] = _SIMILARITY_FUNCTIONS[self.method]
 
-        def _similarity(pair: dict) -> float | None:
-            a, b = pair["a"], pair["b"]
-            if a is None or b is None:
-                return None
-            if not case_sensitive:
-                a, b = a.lower(), b.lower()
-            return float(sim_func(a, b))
+        def _similarity(pairs: pl.Series) -> pl.Series:
+            # Element-wise scores computed in C++ across all cores; null in -> null out.
+            a, b = pairs.struct.field("a"), pairs.struct.field("b")
+            scores = process.cpdist(
+                a.fill_null("").to_list(),
+                b.fill_null("").to_list(),
+                scorer=scorer,
+                dtype=np.float64,
+                workers=-1,
+            )
+            missing = np.flatnonzero((a.is_null() | b.is_null()).to_numpy())
+            return pl.Series(scores, dtype=pl.Float64).scatter(missing, None)
+
+        def lower(col: str) -> pl.Expr:
+            return pl.col(col) if self.case_sensitive else pl.col(col).str.to_lowercase()
 
         new_columns = []
         for col_a, col_b in zip(self.subset_a, self.subset_b, strict=False):
             default_name = self._default_name(col_a, col_b, self.method)
             new_col_name = self._column_mapping[default_name][0]
             expr = (
-                pl.struct([pl.col(col_a).alias("a"), pl.col(col_b).alias("b")])
-                .map_elements(_similarity, return_dtype=pl.Float64)
+                pl.struct([lower(col_a).alias("a"), lower(col_b).alias("b")])
+                .map_batches(_similarity, return_dtype=pl.Float64, is_elementwise=True)
                 .alias(new_col_name)
             )
             new_columns.append(expr)
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns:
-            columns_to_drop = list(set(self.subset_a + self.subset_b))
-            X = X.drop(columns_to_drop)
-
-        return X
+        drop = list(dict.fromkeys(self.subset_a + self.subset_b)) if self.drop_columns else []
+        return apply_lazily(X, new_columns, drop)

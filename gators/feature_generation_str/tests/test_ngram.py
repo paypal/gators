@@ -350,3 +350,22 @@ class TestNGramRange:
     def test_invalid_ngram_range(self, bad):
         with pytest.raises(ValueError):
             NGram(ngram_range=bad)
+
+
+def test_colliding_ngram_names_are_deduplicated():
+    # " a" and "_a" both become "_a" in a column name.
+    X = pl.DataFrame({"text": ["b a_a", "b a_a"]})
+    t = NGram(subset=["text"], n=2, ngram_type="char", max_features=10)
+    out = t.fit_transform(X)
+    names = t._column_mapping["text"]
+    assert len(names) == len(set(names)) == len(t._top_ngrams["text"])
+    by_ngram = dict(zip(t._top_ngrams["text"], names))
+    assert out[by_ngram[" a"]].to_list() == [1.0, 1.0]
+    assert out[by_ngram["_a"]].to_list() == [1.0, 1.0]
+
+
+def test_overlapping_occurrences_are_counted():
+    X = pl.DataFrame({"text": ["aaaa", "abab", None]})
+    out = NGram(subset=["text"], n=2, ngram_type="char").fit_transform(X)
+    assert out["text__ng_aa"].to_list() == [3.0, 0.0, 0.0]
+    assert out["text__ng_ab"].to_list() == [0.0, 2.0, 0.0]

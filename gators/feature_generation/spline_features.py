@@ -263,42 +263,71 @@ class SplineFeatures(_BaseTransformer):
         self._output_dtypes = {n: pl.Float64 for names in self._column_mapping.values() for n in names}
         return self
 
-    @staticmethod
-    def _poly(coef: np.ndarray, u: pl.Expr) -> pl.Expr:
-        """Horner evaluation of ``sum_p coef[p] * u ** p``."""
-        expr: pl.Expr = pl.lit(float(coef[-1]))
-        for c in coef[-2::-1]:
-            expr = expr * u + float(c)
-        return expr
+    def _helper_names(self, col: str) -> tuple[str, str]:
+        return f"__spline__{col}__interval", f"__spline__{col}__offset"
 
-    def _column_exprs(self, col: str) -> list[pl.Expr]:
+    def _segments(self, col: str) -> tuple[np.ndarray, np.ndarray, list[float]]:
+        """Knot and polynomial coefficients of every segment, and the segment boundaries.
+
+        Segments are the knot intervals, plus one segment on each side for the
+        ``constant``/``linear`` extrapolation (a degree-1 polynomial from the boundary knot).
+        Values below the first boundary fall in segment 0, as do values in the first
+        interval when there is no extrapolation segment; the last segment likewise.
+        """
         base, coef = self._knots[col], self._coef[col]
+        boundaries = [float(b) for b in base[1:-1]]
+        if col not in self._extrapolation_values:
+            return base[:-1], coef, boundaries
+        lo, lo_slope, hi, hi_slope = self._extrapolation_values[col]
+        if coef.shape[2] < 2:  # degree 0: room for the extrapolation slope
+            coef = np.concatenate([coef, np.zeros_like(coef)], axis=2)
+        edge = np.zeros((2, *coef.shape[1:]))
+        edge[0, :, 0], edge[0, :, 1] = lo, lo_slope
+        edge[1, :, 0], edge[1, :, 1] = hi, hi_slope
+        knots = np.concatenate([[base[0]], base[:-1], [base[-1]]])
+        return knots, np.concatenate([edge[:1], coef, edge[1:]]), boundaries
+
+    def _helper_exprs(self, col: str) -> list[pl.Expr]:
+        """Segment index and offset from the segment's knot, shared by all basis columns."""
+        base = self._knots[col]
         x = pl.col(col).cast(pl.Float64).fill_nan(None)
         if self.extrapolation == "periodic":
             x = base[0] + (x - base[0]) % (base[-1] - base[0])
+        knots, _, boundaries = self._segments(col)
+        above = [x >= b for b in boundaries]
+        if col in self._extrapolation_values:
+            above = [x >= float(base[0]), *above, x > float(base[-1])]
+        segment = pl.sum_horizontal(above).cast(pl.UInt32) if above else pl.lit(0, pl.UInt32)
+        interval_name, offset_name = self._helper_names(col)
+        return [
+            segment.alias(interval_name),
+            (x - pl.lit(pl.Series(knots, dtype=pl.Float64)).gather(segment)).alias(offset_name),
+        ]
+
+    def _column_exprs(self, col: str) -> list[pl.Expr]:
+        """Basis columns: Horner evaluation with each coefficient gathered by segment.
+
+        The offset is null where the input is null or NaN, so the output is too.
+        """
+        _, coef, _ = self._segments(col)
+        interval_name, offset_name = self._helper_names(col)
+        segment, u = pl.col(interval_name), pl.col(offset_name)
+
+        def table(values: np.ndarray) -> pl.Expr:
+            if not values.any():
+                return pl.lit(0.0)
+            if np.all(values == values[0]):
+                return pl.lit(float(values[0]))
+            return pl.lit(pl.Series(values, dtype=pl.Float64)).gather(segment)
+
         exprs = []
         for i, name in enumerate(self._column_mapping[col]):
-            pieces = [
-                self._poly(coef[j, i], x - base[j]) if coef[j, i].any() else pl.lit(0.0)
-                for j in range(len(base) - 1)
-            ]
-            if len(pieces) == 1:
-                inner = pieces[0]
-            else:
-                chain: Any = pl.when(x < base[1]).then(pieces[0])
-                for j in range(1, len(pieces) - 1):
-                    chain = chain.when(x < base[j + 1]).then(pieces[j])
-                inner = chain.otherwise(pieces[-1])
-            if col in self._extrapolation_values:
-                lo, lo_slope, hi, hi_slope = self._extrapolation_values[col][:, i]
-                inner = (
-                    pl.when(x < base[0])
-                    .then(lo + lo_slope * (x - base[0]))
-                    .when(x > base[-1])
-                    .then(hi + hi_slope * (x - base[-1]))
-                    .otherwise(inner)
-                )
-            exprs.append(pl.when(x.is_not_null()).then(inner).alias(name))
+            expr = table(coef[:, i, -1])
+            for p in range(coef.shape[2] - 2, -1, -1):
+                expr = expr * u + table(coef[:, i, p])
+            if coef.shape[2] == 1:  # degree 0: the offset does not enter the expression
+                expr = pl.when(u.is_not_null()).then(expr)
+            exprs.append(expr.alias(name))
         return exprs
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -332,7 +361,12 @@ class SplineFeatures(_BaseTransformer):
                 raise ValueError(
                     f"SplineFeatures: columns {bad} contain values beyond the limits of the knots."
                 )
-        result = X.with_columns([e for c in self._subset for e in self._column_exprs(c)])
+        # Two batched steps: per-column segment index and offset, then every basis column.
+        helpers = [e for c in self._subset for e in self._helper_exprs(c)]
+        result = X.with_columns(helpers).with_columns(
+            [e for c in self._subset for e in self._column_exprs(c)]
+        )
+        result = result.drop([n for c in self._subset for n in self._helper_names(c)])
         if self.drop_columns:
             result = result.drop(self._subset)
         return result

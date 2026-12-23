@@ -296,3 +296,14 @@ def test_fit_invalid_reference_date_type_raises():
     X = pl.DataFrame({"start": [datetime(2024, 1, 1)], "end": [datetime(2024, 1, 2)]})
     with pytest.raises(ValueError, match="must be string or datetime"):
         transformer.fit(X)
+
+
+def test_refit_drops_stale_reference_dates(sample_diff_data):
+    transformer = DiffFeatures(
+        reference_dates={"created_at": "2023-01-01", "updated_at": "2023-01-01"}, units=["d"]
+    )
+    transformer.fit(sample_diff_data)
+    transformer.set_params(reference_dates={"created_at": "2023-01-01"})
+    result = transformer.fit(sample_diff_data).transform(sample_diff_data)
+    assert "created_at_since_ref__days" in result.columns
+    assert "updated_at_since_ref__days" not in result.columns

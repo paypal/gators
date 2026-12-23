@@ -6,6 +6,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import _add_columns
 
 
 class DurationToDatetime(_BaseTransformer):
@@ -120,15 +121,15 @@ class DurationToDatetime(_BaseTransformer):
     reference_date: datetime | str
     unit: Literal["s", "m", "h", "d", "ms", "us"] = "s"
     drop_columns: bool = False
-    _reference_expr: pl.Expr | None = None
-    _is_column_reference: bool = False
+    _reference_expr: pl.Expr | None = PrivateAttr(default=None)
+    _is_column_reference: bool = PrivateAttr(default=False)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     @field_validator("unit")
     def check_unit(cls, unit):
         valid_units = ["s", "m", "h", "d", "ms", "us"]
         if unit not in valid_units:
-            raise ValueError(f"Unit '{unit}' is not supported. " f"Supported units: {valid_units}")
+            raise ValueError(f"Unit '{unit}' is not supported. Supported units: {valid_units}")
         return unit
 
     @field_validator("reference_date")
@@ -233,9 +234,4 @@ class DurationToDatetime(_BaseTransformer):
             new_col_name = f"{col}__datetime"
             new_columns.append(datetime_expr.alias(new_col_name))
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns:
-            X = X.drop(self._subset)
-
-        return X
+        return _add_columns(X, new_columns, self._subset if self.drop_columns else ())

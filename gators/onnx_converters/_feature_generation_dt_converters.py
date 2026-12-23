@@ -214,25 +214,20 @@ def _btf_to_onnx_nodes(
         # ── Extract weekday ───────────────────────────────────────────────────
         days_raw = f"{p}__days_raw"
         days_off = f"{p}__days_off"
-        wkd0     = f"{p}__wkd0"
-        weekday  = f"{p}__weekday"
+        wkd0     = f"{p}__wkd0"  # 0=Monday … 6=Sunday, as weekend_days counts
 
         if unit == "date":
             epo  = i64(f"{p}__epo", _EPOCH_WEEKDAY_OFFSET)
-            one  = i64(f"{p}__one", _WEEKDAY_ONE_BASE)
             w7   = i64(f"{p}__w7",  7)
             nodes.append(oh.make_node("Add", inputs=[ts_in, epo], outputs=[days_off]))
             nodes.append(oh.make_node("Mod", inputs=[days_off, w7], outputs=[wkd0]))
-            nodes.append(oh.make_node("Add", inputs=[wkd0, one], outputs=[weekday]))
         else:
             upd  = i64(f"{p}__upd", per_day)
             epo  = i64(f"{p}__epo", _EPOCH_WEEKDAY_OFFSET)
-            one  = i64(f"{p}__one", _WEEKDAY_ONE_BASE)
             w7   = i64(f"{p}__w7",  7)
             nodes.append(oh.make_node("Div", inputs=[ts_in, upd], outputs=[days_raw]))
             nodes.append(oh.make_node("Add", inputs=[days_raw, epo], outputs=[days_off]))
             nodes.append(oh.make_node("Mod", inputs=[days_off, w7], outputs=[wkd0]))
-            nodes.append(oh.make_node("Add", inputs=[wkd0, one], outputs=[weekday]))
 
         # ── Extract hour ──────────────────────────────────────────────────────
         hour = f"{p}__hour"
@@ -253,7 +248,7 @@ def _btf_to_onnx_nodes(
         for wd in transformer.weekend_days:
             wd_c  = i64(f"{p}__wd_{wd}", wd)
             eq_out = f"{p}__eq_wd_{wd}"
-            nodes.append(oh.make_node("Equal", inputs=[weekday, wd_c], outputs=[eq_out]))
+            nodes.append(oh.make_node("Equal", inputs=[wkd0, wd_c], outputs=[eq_out]))
             eq_outs.append(eq_out)
 
         is_weekend = f"{p}__is_weekend"

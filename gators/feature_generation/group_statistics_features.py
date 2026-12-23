@@ -254,15 +254,23 @@ class GroupStatisticsFeatures(_BaseTransformer):
             "count": lambda c: pl.col(c).count().cast(pl.Float64),
             "count_null": lambda c: pl.col(c).is_null().sum().cast(pl.Float64),
         }
-        for num_col in self._subset:
-            for groupby_col in self.by:
-                needed = {s for f in self.func for s in _NEEDED[f]}
-                aggs = [_POLARS_AGG[s](num_col).alias(s) for s in needed]
-                gdf = X.group_by(groupby_col).agg(aggs)
+        # One group_by per groupby column aggregates every subset column at once.
+        needed = sorted({s for f in self.func for s in _NEEDED[f]})
+        for groupby_col in self.by:
+            aggs = [
+                _POLARS_AGG[s](num_col).alias(f"{num_col}\x00{s}")
+                for num_col in self._subset
+                for s in needed
+            ]
+            gdf = X.group_by(groupby_col).agg(aggs)
+            if isinstance(gdf, pl.LazyFrame):
+                gdf = gdf.collect()
+            keys = [str(k) for k in gdf[groupby_col].to_list()]
+            for num_col in self._subset:
                 self._group_stats[(num_col, groupby_col)] = {
                     s: {
-                        str(row[groupby_col]): float(row[s]) if row[s] is not None else float("nan")
-                        for row in gdf.iter_rows(named=True)
+                        k: float(v) if v is not None else float("nan")
+                        for k, v in zip(keys, gdf[f"{num_col}\x00{s}"].to_list(), strict=True)
                     }
                     for s in needed
                 }
@@ -305,33 +313,43 @@ class GroupStatisticsFeatures(_BaseTransformer):
         # order, which a join on a LazyFrame does not. A null group, or one unseen during
         # fit(), gets a null statistic. 'rank'/'pct_rank' need no lookup (they're computed
         # live below), so pairs whose func list only contains those are skipped entirely.
-        join_columns: list[str] = []
-        stat_col_name: dict[tuple[str, str, str], str] = {}
+        # Map each groupby key to its row in the fitted tables once per groupby column
+        # (one hash lookup), then gather every statistic by that index. A lookup keeps the
+        # row order, which a join on a LazyFrame does not. A null group, or one unseen during
+        # fit(), gets a null index and so a null statistic. 'rank'/'pct_rank' need no lookup.
+        needed = sorted({s for f in self.func for s in _NEEDED[f]})
+        index_columns: dict[str, str] = {}
         lookups: list[pl.Expr] = []
-        for num_col in self._subset:
+        gathers: list[pl.Expr] = []
+        stat_expr: dict[tuple[str, str, str], pl.Expr] = {}
+        if needed:
             for groupby_col in self.by:
-                needed = sorted({s for f in self.func for s in _NEEDED[f]})
-                if not needed:
-                    continue
-                stats = self._group_stats.get((num_col, groupby_col), {})
-                keys = [k for k in next(iter(stats.values()), {}) if k is not None]
-                key = pl.col(groupby_col).cast(pl.String)
-                for s in needed:
-                    helper_col = f"__gsf__{num_col}__{groupby_col}__{s}"
-                    stat_col_name[(num_col, groupby_col, s)] = helper_col
-                    mapping = stats.get(s, {})
-                    values = [mapping.get(k, float("nan")) for k in keys]
-                    lookups.append(
-                        key.replace_strict(
-                            pl.Series(keys, dtype=pl.String),
-                            pl.Series(values, dtype=pl.Float64),
-                            default=None,
-                            return_dtype=pl.Float64,
-                        ).alias(helper_col)
+                tables = [self._group_stats.get((c, groupby_col), {}) for c in self._subset]
+                keys = list(dict.fromkeys(k for t in tables for k in next(iter(t.values()), {})))
+                index_col = f"__gsf__index__{groupby_col}"
+                index_columns[groupby_col] = index_col
+                lookups.append(
+                    pl.col(groupby_col)
+                    .cast(pl.String)
+                    .replace_strict(
+                        pl.Series(keys, dtype=pl.String),
+                        pl.Series(range(len(keys)), dtype=pl.UInt32),
+                        default=None,
+                        return_dtype=pl.UInt32,
                     )
-                    join_columns.append(helper_col)
-        if lookups:
-            X = X.with_columns(lookups)
+                    .alias(index_col)
+                )
+                for num_col in self._subset:
+                    stats = self._group_stats.get((num_col, groupby_col), {})
+                    for s in needed:
+                        mapping = stats.get(s, {})
+                        values = pl.Series([mapping.get(k) for k in keys], dtype=pl.Float64)
+                        stat_col = f"__gsf__{num_col}\x00{groupby_col}\x00{s}"
+                        gathers.append(pl.lit(values).gather(pl.col(index_col)).alias(stat_col))
+                        stat_expr[(num_col, groupby_col, s)] = pl.col(stat_col)
+            # Gather each statistic once into a helper column, so the outputs below only
+            # reference it (a plain statistic output becomes a zero-copy alias).
+            X = X.with_columns(lookups).with_columns(gathers)
 
         new_columns = []
 
@@ -342,7 +360,7 @@ class GroupStatisticsFeatures(_BaseTransformer):
                     new_col_name = self._column_mapping[default_name][0]
 
                     if fun == "mean_ratio":
-                        denominator = pl.col(stat_col_name[(num_col, groupby_col, "mean")])
+                        denominator = stat_expr[(num_col, groupby_col, "mean")]
                         expr = (
                             pl.when((denominator == 0) | denominator.is_null())
                             .then(self.fill_value)
@@ -350,7 +368,7 @@ class GroupStatisticsFeatures(_BaseTransformer):
                             .alias(new_col_name)
                         )
                     elif fun == "median_ratio":
-                        denominator = pl.col(stat_col_name[(num_col, groupby_col, "median")])
+                        denominator = stat_expr[(num_col, groupby_col, "median")]
                         expr = (
                             pl.when((denominator == 0) | denominator.is_null())
                             .then(self.fill_value)
@@ -358,8 +376,8 @@ class GroupStatisticsFeatures(_BaseTransformer):
                             .alias(new_col_name)
                         )
                     elif fun == "zscore":
-                        group_mean = pl.col(stat_col_name[(num_col, groupby_col, "mean")])
-                        group_std = pl.col(stat_col_name[(num_col, groupby_col, "std")])
+                        group_mean = stat_expr[(num_col, groupby_col, "mean")]
+                        group_std = stat_expr[(num_col, groupby_col, "std")]
                         expr = (
                             pl.when((group_std == 0) | group_std.is_null())
                             .then(self.fill_value)
@@ -367,8 +385,8 @@ class GroupStatisticsFeatures(_BaseTransformer):
                             .alias(new_col_name)
                         )
                     elif fun == "minmax":
-                        group_min = pl.col(stat_col_name[(num_col, groupby_col, "min")])
-                        group_max = pl.col(stat_col_name[(num_col, groupby_col, "max")])
+                        group_min = stat_expr[(num_col, groupby_col, "min")]
+                        group_max = stat_expr[(num_col, groupby_col, "max")]
                         range_val = group_max - group_min
                         expr = (
                             pl.when((range_val == 0) | range_val.is_null())
@@ -396,16 +414,16 @@ class GroupStatisticsFeatures(_BaseTransformer):
                     else:
                         if fun == "range":
                             expr = (
-                                pl.col(stat_col_name[(num_col, groupby_col, "max")])
-                                - pl.col(stat_col_name[(num_col, groupby_col, "min")])
+                                stat_expr[(num_col, groupby_col, "max")]
+                                - stat_expr[(num_col, groupby_col, "min")]
                             ).alias(new_col_name)
                         else:
-                            expr = pl.col(stat_col_name[(num_col, groupby_col, fun)]).alias(new_col_name)
+                            expr = stat_expr[(num_col, groupby_col, fun)].alias(new_col_name)
 
                     new_columns.append(expr)
 
         X = X.with_columns(new_columns)
-        X = X.drop(join_columns)
+        X = X.drop([*index_columns.values(), *(e.meta.output_name() for e in gathers)])
 
         if self.drop_columns:
             X = X.drop(self._subset)

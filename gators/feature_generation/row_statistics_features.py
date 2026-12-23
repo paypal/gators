@@ -3,6 +3,20 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import _BaseTransformer
+from ._row_utils import row_count, row_median, row_std
+
+# Horizontal expressions: far faster than ``pl.concat_list(cols).list.<agg>()``, same results
+# (nulls ignored, ``ddof=1`` std, ``None`` for rows without enough values).
+_ROW_FUNCTIONS = {
+    "mean": lambda cols: pl.mean_horizontal(cols),
+    "std": row_std,
+    "median": row_median,
+    "min": lambda cols: pl.min_horizontal(cols),
+    "max": lambda cols: pl.max_horizontal(cols),
+    "range": lambda cols: pl.max_horizontal(cols) - pl.min_horizontal(cols),
+    "sum": lambda cols: pl.sum_horizontal(cols),
+    "count": lambda cols: row_count(cols).cast(pl.Float64),
+}
 
 AGGREGATION_FUNCTIONS = ["min", "max", "mean", "median", "std", "range", "sum", "count"]
 
@@ -196,33 +210,17 @@ class RowStatisticsFeatures(_BaseTransformer):
         new_columns = []
         columns_to_drop = set()
 
+        schema = X.collect_schema()
         for group_name, cols in self.column_groups.items():
+            all_f32 = all(schema[c] == pl.Float32 for c in cols)
             for f in self.func:
                 default_name = f"{group_name}__{f}"
                 new_col_name = self._column_mapping[default_name][0]
 
-                if f == "mean":
-                    expr = pl.concat_list(cols).list.mean().alias(new_col_name)
-                elif f == "std":
-                    expr = pl.concat_list(cols).list.std().alias(new_col_name)
-                elif f == "median":
-                    expr = pl.concat_list(cols).list.median().alias(new_col_name)
-                elif f == "min":
-                    expr = pl.concat_list(cols).list.min().alias(new_col_name)
-                elif f == "max":
-                    expr = pl.concat_list(cols).list.max().alias(new_col_name)
-                elif f == "range":
-                    expr = (
-                        pl.concat_list(cols).list.max() - pl.concat_list(cols).list.min()
-                    ).alias(new_col_name)
-                elif f == "sum":
-                    expr = pl.concat_list(cols).list.sum().alias(new_col_name)
-                elif f == "count":
-                    expr = (
-                        pl.concat_list(cols).list.drop_nulls().list.len().cast(pl.Float64)
-                    ).alias(new_col_name)
-
-                new_columns.append(expr)
+                expr = _ROW_FUNCTIONS[f](cols)
+                if f in ("std", "median") and all_f32:
+                    expr = expr.cast(pl.Float32)  # list.std/median keep Float32
+                new_columns.append(expr.alias(new_col_name))
 
             if self.drop_columns:
                 columns_to_drop.update(cols)

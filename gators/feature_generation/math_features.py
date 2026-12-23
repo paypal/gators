@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import _BaseTransformer
+from ._row_utils import row_median, row_std, row_var
 
 OPERATION_FUNCTIONS = {
     "sum": lambda cols: pl.sum_horizontal(*cols),
@@ -12,23 +13,14 @@ OPERATION_FUNCTIONS = {
     "div": lambda cols: pl.reduce(lambda x, y: x / y, cols),
     "min": lambda cols: pl.min_horizontal(*cols),
     "max": lambda cols: pl.max_horizontal(*cols),
-    "std": lambda cols: pl.concat_list(*cols).list.eval(pl.element().std()).list.first(),
-    "var": lambda cols: pl.concat_list(*cols).list.eval(pl.element().var()).list.first(),
-    "median": lambda cols: pl.concat_list(*cols).list.eval(pl.element().median()).list.first(),
+    "std": row_std,
+    "var": row_var,
+    "median": row_median,
     "range": lambda cols: pl.max_horizontal(*cols) - pl.min_horizontal(*cols),
     "abs_diff": lambda cols: pl.reduce(lambda x, y: (x - y).abs(), cols),
-    "count_null": lambda cols: pl.concat_list(*cols)
-    .list.eval(pl.element().is_null().sum())
-    .list.first()
-    .cast(pl.Float64),
-    "count_zero": lambda cols: pl.concat_list(*cols)
-    .list.eval((pl.element() == 0).sum())
-    .list.first()
-    .cast(pl.Float64),
-    "count_nonzero": lambda cols: pl.concat_list(*cols)
-    .list.eval((pl.element() != 0).sum())
-    .list.first()
-    .cast(pl.Float64),
+    "count_null": lambda cols: pl.sum_horizontal([c.is_null() for c in cols]),
+    "count_zero": lambda cols: pl.sum_horizontal([c == 0 for c in cols]),
+    "count_nonzero": lambda cols: pl.sum_horizontal([c != 0 for c in cols]),
 }
 
 

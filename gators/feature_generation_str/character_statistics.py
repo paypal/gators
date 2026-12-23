@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import apply_lazily
 
 _ALL_FEATURES_ORDER = [
     "n_digits",
@@ -205,9 +206,12 @@ class CharacterStatistics(_BaseTransformer):
 
             if "n_unique_chars" in self.features:
                 # Count unique characters by exploding into chars and counting unique
-                n_unique = col_expr.map_elements(
-                    lambda x: float(len(set(x))) if x else 0.0, return_dtype=pl.Float64
-                ).cast(pl.Float64).alias(f"{col}__n_unique_chars")
+                n_unique = (
+                    col_expr.str.split("")
+                    .list.n_unique()
+                    .cast(pl.Float64)
+                    .alias(f"{col}__n_unique_chars")
+                )
                 new_columns.append(n_unique)
 
             # Ratio features
@@ -234,9 +238,4 @@ class CharacterStatistics(_BaseTransformer):
                 ).alias(f"{col}__ratio_special")
                 new_columns.append(ratio_spec)
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and self._subset is not None:
-            X = X.drop(self._subset)
-
-        return X
+        return apply_lazily(X, new_columns, self._subset if self.drop_columns else ())
