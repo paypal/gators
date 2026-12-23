@@ -543,6 +543,62 @@ class _GraphBuilder:
         return acc
 
 
+def _count_below_nodes(g: _GraphBuilder, x2d: str, thresholds: np.ndarray, strict: bool) -> str:
+    """Number of sorted ``thresholds`` ``<= x`` (``< x`` when ``strict``), by binary search.
+
+    A balanced decision tree over the distinct thresholds, whose leaves hold the counts.
+    """
+    values, repeats = np.unique(thresholds, return_counts=True)
+    counts = np.concatenate([[0], np.cumsum(repeats)])
+    split: list[float] = []
+    children: list[tuple[int, int]] = []  # (true, false) node ids, (0, 0) for a leaf
+    leaves: list[tuple[int, int]] = []  # (node id, count)
+    ranges = [(0, len(values))]  # leaves [lo, hi] below each node, breadth first
+    for node, (lo, hi) in enumerate(ranges):
+        if lo == hi:
+            split.append(0.0)
+            children.append((0, 0))
+            leaves.append((node, int(counts[lo])))
+            continue
+        mid = (lo + hi) // 2
+        split.append(values[mid])
+        children.append((len(ranges), len(ranges) + 1))
+        ranges += [(lo, mid), (mid + 1, hi)]  # the list grows while it is walked
+    branch = "BRANCH_LEQ" if strict else "BRANCH_LT"
+    size = len(ranges)
+    double = g.np_dtype == np.float64
+    thresholds_attr: dict[str, Any] = (
+        {"nodes_values_as_tensor": onnx.numpy_helper.from_array(np.asarray(split, dtype=np.float64))}
+        if double
+        else {"nodes_values": np.asarray(split, dtype=np.float32).tolist()}
+    )
+    weights = [float(count) for _, count in leaves]
+    weights_attr: dict[str, Any] = (
+        {"target_weights_as_tensor": onnx.numpy_helper.from_array(np.asarray(weights))}
+        if double
+        else {"target_weights": weights}
+    )
+    found = g.op(
+        "TreeEnsembleRegressor",
+        x2d,
+        domain="ai.onnx.ml",
+        n_targets=1,
+        nodes_treeids=[0] * size,
+        nodes_nodeids=list(range(size)),
+        nodes_featureids=[0] * size,
+        nodes_modes=["LEAF" if pair == (0, 0) else branch for pair in children],
+        nodes_truenodeids=[pair[0] for pair in children],
+        nodes_falsenodeids=[pair[1] for pair in children],
+        target_treeids=[0] * len(leaves),
+        target_nodeids=[node for node, _ in leaves],
+        target_ids=[0] * len(leaves),
+        **thresholds_attr,
+        **weights_attr,
+    )
+    flat = g.op("Squeeze", found, g.const([1], dtype=np.int64))
+    return g.op("Cast", flat, to=TensorProto.INT64)
+
+
 def _quantile_uniform_nodes(g: _GraphBuilder, x: str, transformer: QuantileTransformer, col: str) -> str:
     """Map ``x`` to [0, 1] by interpolating over the fitted quantiles.
 
@@ -557,24 +613,22 @@ def _quantile_uniform_nodes(g: _GraphBuilder, x: str, transformer: QuantileTrans
     if n >= 2:
         dq = np.diff(q)
         slope = np.divide(np.diff(r), dq, out=np.zeros(n - 1), where=dq > 0)
-        q_init, q_lo, r_lo, slope_init = g.const(q), g.const(q[:-1]), g.const(r[:-1]), g.const(slope)
+        q_lo, r_lo, slope_init = g.const(q[:-1]), g.const(r[:-1]), g.const(slope)
         x2d = g.op("Unsqueeze", x, g.const([1], dtype=np.int64))
-        axis1 = g.const([1], dtype=np.int64)
         minus1 = g.const([-1], dtype=np.int64)
         lo_idx, hi_idx = g.const([0], dtype=np.int64), g.const([n - 2], dtype=np.int64)
 
-        def _interp(cmp: str) -> str:
-            # segment index = (number of quantiles q with cmp(q, x)) - 1, clamped
-            hits = g.op("Cast", g.op(cmp, q_init, x2d), to=TensorProto.INT64)
-            count = g.op("ReduceSum", hits, axis1, keepdims=0)
+        def _interp(strict: bool) -> str:
+            # segment index = (number of quantiles q <= x, or < x) - 1, clamped
+            count = _count_below_nodes(g, x2d, q.astype(g.np_dtype), strict)
             idx = g.op("Max", g.op("Min", g.op("Add", count, minus1), hi_idx), lo_idx)
             q_k = g.op("Gather", q_lo, idx, axis=0)
             r_k = g.op("Gather", r_lo, idx, axis=0)
             s_k = g.op("Gather", slope_init, idx, axis=0)
             return g.op("Add", r_k, g.op("Mul", g.op("Sub", x, q_k), s_k))
 
-        forward = _interp("LessOrEqual")   # last q <= x, as np.interp ascending
-        backward = _interp("Less")         # first q >= x, as np.interp descending
+        forward = _interp(strict=False)   # last q <= x, as np.interp ascending
+        backward = _interp(strict=True)  # first q >= x, as np.interp descending
         mid = g.op("Mul", g.op("Add", forward, backward), g.const([0.5]))
     else:
         mid = g.const([r[0]])
@@ -628,10 +682,8 @@ def _quantile_transformer_to_onnx_nodes(
 ) -> tuple[list, list]:
     """Piecewise-linear interpolation over the stored quantiles, then optionally the normal ppf.
 
-    The segment of each value is found by counting quantiles below it (a broadcast
-    comparison with all ``n_quantiles`` quantiles, so memory grows with rows times
-    ``n_quantiles``). The normal ppf uses Acklam's approximation (relative error
-    below 1.2e-9). Integer inputs are cast to double.
+    The segment of each value is found by binary search over the quantiles. The normal
+    ppf uses Acklam's approximation (relative error below 1.2e-9). Integer inputs are cast to double.
     """
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []

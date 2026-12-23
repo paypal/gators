@@ -88,6 +88,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `intra_op_num_threads` is given. In the ONNX benchmarks this is 15–23× faster at 10,000
   rows. One-hot and discretizer graphs are smaller (one code lookup per column, one
   `ReduceSum` for bin indices).
+- `run_session` runs the string parts of a graph once per distinct value and looks the results
+  up for each row, when values repeat. Repeated lookups in a graph are merged. ONNX graphs of
+  `QuantileTransformer` find each value's position with a balanced tree, and those of
+  `KNNImputer` only search the rows with a value to fill. Over all exportable transformers at
+  100,000 rows this is about 15× faster in total. Single rows, mostly distinct strings and
+  graphs already on par with Polars do not gain. Models must be exported again to get the new
+  `QuantileTransformer` and `KNNImputer` graphs.
 
 ### Fixed
 
@@ -101,6 +108,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ONNX export: a scaler placed after an encoder keeps the encoder's FLOAT output type instead
   of declaring DOUBLE.
 - `handle_unknown="error"` no longer triggers Polars' `is_in` deprecation warning.
+- ONNX export: `Endswith` returned 0 for a suffix overlapping itself (`"aaa"` ending in
+  `"aa"`), and `Startswith` and `Endswith` graphs failed on a batch with no rows or only empty
+  strings. Export these models again to get the fix.
+- `run_session` no longer fails on an empty frame for `Lower`, `Upper` and `TfidfFeatures`.
 
 - `TreeBasedDiscretizer` now creates at most `num_bins` bins (it made up to 16 for
   `num_bins=8`, and 28 for a multiclass target).

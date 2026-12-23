@@ -563,10 +563,10 @@ def _knn_imputer_to_onnx_nodes(
                      w = 1 / (dist + 1e-10)                    ('distance')
         col_out    = Where(IsNaN(col), estimate, col)
 
-    A row with no available feature (or an empty pool) gets the fitted median.
-    Integer-typed source columns are rounded, as in ``transform``. Ties in
-    distance keep the earlier pool row, matching the ordinal ranking of
-    ``transform``.
+    Only the rows with a value to fill are searched. A row with no available feature
+    (or an empty pool) gets the fitted median. Integer-typed source columns are rounded,
+    as in ``transform``. Ties in distance keep the earlier pool row, matching the ordinal
+    ranking of ``transform``.
 
     Accuracy note: ``transform`` groups rows by their missing pattern in the
     subset columns and uses the feature columns that are non-null in the whole
@@ -612,14 +612,29 @@ def _knn_imputer_to_onnx_nodes(
     zero = _const(f"{p}__zero", 0.0)
 
     if use_knn:
-        # Feature matrix [N, f] (double), NaN mask, and NaN-zeroed copy
+        # The M rows with a NaN in a filled column
+        need = ""
+        for c in fill_cols:
+            mask = f"{input_names[c]}{p}__need"
+            nodes.append(oh.make_node("IsNaN", [input_names[c]], [mask]))
+            if need:
+                nodes.append(oh.make_node("Or", [need, mask], [f"{mask}_any"]))
+                mask = f"{mask}_any"
+            need = mask
+        nodes += [
+            oh.make_node("NonZero", [need], [f"{p}__rows2d"]),  # [1, M]
+            oh.make_node("Squeeze", [f"{p}__rows2d", _const(f"{p}__axis0", [0], np.int64)], [f"{p}__rows"]),
+        ]
+        # Feature matrix [M, f] (double), NaN mask, and NaN-zeroed copy
         unsq = []
         for c in features:
             cast = f"{input_names[c]}{p}__f64"
-            nodes.append(oh.make_node("Cast", [input_names[c]], [cast], to=TensorProto.DOUBLE))
+            nodes.append(oh.make_node("Gather", [input_names[c], f"{p}__rows"], [f"{cast}__raw"], axis=0))
+            nodes.append(oh.make_node("Cast", [f"{cast}__raw"], [cast], to=TensorProto.DOUBLE))
             nodes.append(oh.make_node("Unsqueeze", [cast, one_axis], [f"{cast}__2d"]))
             unsq.append(f"{cast}__2d")
-        pool_feats = _const(f"{p}__pool_features", pool.select(features).to_numpy().astype(np.float64))
+        pool_array = pool.select(features).to_numpy().astype(np.float64)
+        pool_feats = _const(f"{p}__pool_features", pool_array)
         axis2 = _const(f"{p}__axis2", [2], np.int64)
         k = min(transformer.n_neighbors, n_pool)
         k_init = _const(f"{p}__k", [k], np.int64)
@@ -628,14 +643,24 @@ def _knn_imputer_to_onnx_nodes(
             oh.make_node("Concat", unsq, [f"{p}__X"], axis=1),
             oh.make_node("IsNaN", [f"{p}__X"], [f"{p}__nan"]),
             oh.make_node("Where", [f"{p}__nan", zero, f"{p}__X"], [f"{p}__Xz"]),
-            oh.make_node("Unsqueeze", [f"{p}__Xz", one_axis], [f"{p}__X3"]),  # [N, 1, f]
-            oh.make_node("Sub", [f"{p}__X3", pool_feats], [f"{p}__diff"]),  # [N, n_pool, f]
+            oh.make_node("Unsqueeze", [f"{p}__Xz", one_axis], [f"{p}__X3"]),  # [M, 1, f]
+            oh.make_node("Sub", [f"{p}__X3", pool_feats], [f"{p}__diff"]),  # [M, n_pool, f]
             oh.make_node("Mul", [f"{p}__diff", f"{p}__diff"], [f"{p}__sq"]),
-            oh.make_node("Unsqueeze", [f"{p}__nan", one_axis], [f"{p}__nan3"]),
-            oh.make_node("Where", [f"{p}__nan3", zero, f"{p}__sq"], [f"{p}__sq_masked"]),
-            oh.make_node("ReduceSum", [f"{p}__sq_masked", axis2], [f"{p}__ssum"], keepdims=0),
             oh.make_node("Not", [f"{p}__nan"], [f"{p}__avail"]),
             oh.make_node("Cast", [f"{p}__avail"], [f"{p}__avail_f"], to=TensorProto.DOUBLE),
+        ]
+        if np.isfinite(pool_array).all():  # a product is far faster than Where here
+            nodes += [
+                oh.make_node("Unsqueeze", [f"{p}__avail_f", one_axis], [f"{p}__avail3"]),
+                oh.make_node("Mul", [f"{p}__sq", f"{p}__avail3"], [f"{p}__sq_masked"]),
+            ]
+        else:
+            nodes += [
+                oh.make_node("Unsqueeze", [f"{p}__nan", one_axis], [f"{p}__nan3"]),
+                oh.make_node("Where", [f"{p}__nan3", zero, f"{p}__sq"], [f"{p}__sq_masked"]),
+            ]
+        nodes += [
+            oh.make_node("ReduceSum", [f"{p}__sq_masked", axis2], [f"{p}__ssum"], keepdims=0),
             oh.make_node("ReduceSum", [f"{p}__avail_f", one_axis], [f"{p}__n_avail"], keepdims=1),
             oh.make_node("Max", [f"{p}__n_avail", one], [f"{p}__denom"]),
             oh.make_node("Div", [f"{p}__ssum", f"{p}__denom"], [f"{p}__msq"]),
@@ -684,7 +709,12 @@ def _knn_imputer_to_onnx_nodes(
             if transformer._orig_dtypes_.get(col) in _INT_DTYPES:
                 nodes.append(oh.make_node("Round", [est], [f"{c}__est_round"]))
                 est = f"{c}__est_round"
-            nodes.append(oh.make_node("Where", [f"{p}__no_feature", median, est], [f"{c}__est"]))
+            nodes.append(oh.make_node("Where", [f"{p}__no_feature", median, est], [f"{c}__est_rows"]))
+            nodes.append(
+                oh.make_node(
+                    "ScatterElements", [f"{c}__f64", f"{p}__rows", f"{c}__est_rows"], [f"{c}__est"], axis=0
+                )
+            )
             fill = f"{c}__est"
         else:
             fill = median

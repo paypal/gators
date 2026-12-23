@@ -56,6 +56,18 @@ def test_knn_imputer_onnx_more_neighbors_than_pool(X):
     _assert_close(run_onnx(to_onnx_graph(t), X), t.transform(X), ["a", "b"])
 
 
+def test_knn_imputer_onnx_nothing_to_fill(X):
+    t = KNNImputer(n_neighbors=3).fit(X)
+    full = X.drop_nulls()
+    _assert_close(run_onnx(to_onnx_graph(t), full), full, ["f1", "f2", "a", "b"])
+
+
+def test_knn_imputer_onnx_infinite_value_in_pool(X):
+    fit = X.with_columns(f1=pl.Series([np.inf, *X["f1"][1:]]), f2=X["f2"].scatter([3], None))
+    t = KNNImputer(n_neighbors=3).fit(fit)
+    _assert_close(run_onnx(to_onnx_graph(t), X), t.transform(X), ["f1", "f2", "a", "b"])
+
+
 def test_knn_imputer_onnx_integer_target_rounded():
     X = pl.DataFrame(
         {

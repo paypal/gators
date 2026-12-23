@@ -18,7 +18,7 @@ from gators.onnx_converters._export import (
     _Fill,
     _Lookup,
     _make_feed,
-    _offload_lookups,
+    _offload,
 )
 from gators.pipeline import Pipeline
 from gators.scalers import StandardScaler
@@ -112,21 +112,27 @@ def test_run_session_single_row(fitted):
 
 def test_offload_plan_contents(fitted):
     enc = create_session(pipeline_to_onnx(fitted["onehot"]))._gators_plan
-    assert {lk.source for lk in enc.lookups} == {"c__in", "d__in"}
+    assert {
+        name
+        for name, found in enc.lookups_by_source.items()
+        if any(isinstance(lookup, _Lookup) for lookup in found)
+    } == {"c", "d"}
     disc = create_session(pipeline_to_onnx(fitted["discretize_str"]))._gators_plan
     assert set(disc.decoders) == {"a", "b"}
     scale = create_session(pipeline_to_onnx(fitted["scale"]))._gators_plan
-    assert {(f.source, f.target) for f in scale.lookups if isinstance(f, _Fill)} == {
+    assert {(f.source, f.target) for fs in scale.lookups_by_source.values() for f in fs} == {
         ("a__in", "a__step0"),
         ("b__in", "b__step0"),
     }
+    assert all(isinstance(f, _Fill) for fs in scale.lookups_by_source.values() for f in fs)
     assert not scale.decoders
 
 
 def test_imputer_fill_leaves_graph(fitted):
     """The imputers' IsNaN/Where pairs and their fill constants leave the fast graph."""
     model = pipeline_to_onnx(fitted["scale"])
-    fast, fills, _ = _offload_lookups(model)
+    offload = _offload(model)
+    fast, fills = offload.model, offload.lookups
     ops = {node.op_type for node in fast.graph.node}
     assert "IsNaN" not in ops and "Where" not in ops
     read = {name for node in fast.graph.node for name in node.input}

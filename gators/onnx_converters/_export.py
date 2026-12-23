@@ -15,6 +15,16 @@ from ._converters import (
     get_output_onnx_type,
     to_onnx_nodes,
 )
+from ._dictionary import (
+    BlockGroup,
+    BlockRunner,
+    is_static_lookup,
+    live_nodes,
+    node_attrs,
+    split_blocks,
+    subgraph_reads,
+    tensor_info,
+)
 from ._output_columns import _flatten_steps, get_output_columns
 
 # ORT intra-op threads for run_session's private session when the caller leaves the
@@ -44,10 +54,10 @@ _ML_OPSET = 3  # ai.onnx.ml opset for LabelEncoder
 def _opsets(nodes: list[onnx.NodeProto]) -> list[onnx.OperatorSetIdProto]:
     """Return the opset list needed for ``nodes`` (adds ai.onnx.ml when required).
 
-    Bumps to opset 20 when StringSplit/StringConcat or ReduceMin/ReduceMax are
+    Bumps to opset 20 when StringSplit/StringConcat/RegexFullMatch or ReduceMin/ReduceMax are
     present (ReduceMin/ReduceMax moved axes from attribute to input at opset 18).
     """
-    _V20_OPS = {"StringSplit", "StringConcat", "ReduceMin", "ReduceMax"}
+    _V20_OPS = {"StringSplit", "StringConcat", "RegexFullMatch", "ReduceMin", "ReduceMax"}
     needs_v20 = any(getattr(n, "op_type", "") in _V20_OPS for n in nodes)
     base = [oh.make_opsetid("", _OPSET_V20 if needs_v20 else _OPSET)]
     if any(getattr(n, "domain", "") == "ai.onnx.ml" for n in nodes):
@@ -555,14 +565,6 @@ def _make_feed(input_meta: dict, df: pl.DataFrame) -> dict:
     }
 
 
-_EMPTY_FEED = {
-    "tensor(string)": np.dtype(object),
-    "tensor(bool)": np.dtype(np.bool_),
-    "tensor(int64)": np.dtype(np.int64),
-    "tensor(double)": np.dtype(np.float64),
-}
-
-
 class _Lookup(NamedTuple):
     """A LabelEncoder that ``run_session`` applies in Polars instead of ONNX Runtime."""
 
@@ -619,17 +621,13 @@ class _Fill(NamedTuple):
 class _SessionPlan:
     """What ``run_session`` needs to know about a session, computed once at creation.
 
-    ``passthrough`` maps each graph output that is only an ``Identity`` chain of a graph
-    input to that input's column name. When such an input feeds nothing else, ONNX
-    Runtime would copy it in and out unchanged (for strings that means building a
-    ``std::string`` per row, the costliest part of a typical run), so ``run_session``
-    feeds it an empty tensor, does not fetch those outputs, and builds them in Polars.
-
-    String lookups at the edges of the graph move to Polars too (see
-    :func:`_offload_lookups`): ``lookups`` are applied to string inputs before the run
-    and ``decoders`` turn int64 codes the run returns into string outputs. They run on
-    a private rewritten session, created on first use, so the public session keeps the
-    graph's own inputs and outputs.
+    Strings are the costliest tensors ONNX Runtime handles, so whatever only copies,
+    looks up or transforms strings row by row leaves the graph (see :func:`_offload`):
+    ``lookups`` are applied in Polars before the run, ``blocks`` runs the string parts
+    once per distinct value, ``decoders`` turn int64 codes into string outputs and
+    ``copies`` are the outputs equal to an input or to one of these results. The rest
+    runs on a private rewritten session, created on first use, so the public session
+    keeps the graph's own inputs and outputs.
     """
 
     def __init__(
@@ -640,45 +638,35 @@ class _SessionPlan:
     ) -> None:
         self.input_meta = {inp.name: inp.type for inp in session.get_inputs()}
         self.output_names = [out.name for out in session.get_outputs()]
-        self.lookups: list[_Lookup | _Fill] = []
-        self.decoders: dict[str, _Lookup] = {}
         self.lookups_by_source: dict[str, list[_Lookup | _Fill]] = {}
-        self.decoder_exprs: dict[str, pl.Expr] = {}
+        self.decoders: dict[str, _Lookup] = {}
+        self.copies: dict[str, str] = {}
+        self.blocks: BlockRunner | None = None
+        self.fed_inputs = list(self.input_meta)  # tensors the session reads
+        self.fetched = self.output_names  # tensors the session computes
         self._lookup_exprs: dict[tuple, pl.Expr] = {}
-        self.passthrough: dict[str, str] = {}
-        self.fed_inputs = set(self.input_meta)
         self._session = session
         self._factory: Callable[[], ort.InferenceSession] | None = None
-        if model is not None:
-            if factory is not None:
-                fast, self.lookups, self.decoders = _offload_lookups(model)
-                for lk in self.lookups:
-                    col = lk.source.removesuffix("__in")
-                    self.lookups_by_source.setdefault(col, []).append(lk)
-                self.decoder_exprs = {
-                    name: lk.expr(pl.col(name)).alias(name) for name, lk in self.decoders.items()
-                }
-                if fast is not model:
-                    fast_bytes = fast.SerializeToString()
-                    self._factory = lambda: factory(fast_bytes)
-                    self.fed_inputs = {inp.name for inp in fast.graph.input}
-                    model = fast
-            self.passthrough = {
-                out: in_name.removesuffix("__in")
-                for out, in_name in _passthrough_outputs(model.graph).items()
-                if in_name.endswith("__in")
-                and in_name in self.input_meta
-                and out in self.output_names
-            }
-        # Columns fed to the session as they are (the rest only feed Polars lookups).
-        self.feed_cols = {
-            name.removesuffix("__in") for name in self.fed_inputs if name in self.input_meta
-        } | set(self.passthrough.values())
-        skipped_inputs = {f"{col}__in" for col in self.passthrough.values()}
-        self.empty_feeds = {
-            name: np.empty(0, dtype=_EMPTY_FEED.get(self.input_meta[name], np.float32))
-            for name in skipped_inputs
+        moved = None if model is None or factory is None else _offload(model)
+        if moved is not None and factory is not None:
+            for lookup in moved.lookups:
+                col = lookup.source.removesuffix("__in")
+                self.lookups_by_source.setdefault(col, []).append(lookup)
+            self.decoders, self.copies = moved.decoders, moved.copies
+            if moved.groups:
+                self.blocks = BlockRunner(moved.groups, factory)
+            fast_bytes = moved.model.SerializeToString()
+            self._factory = lambda: factory(fast_bytes)
+            self.fed_inputs = [inp.name for inp in moved.model.graph.input]
+            self.fetched = [out.name for out in moved.model.graph.output]
+        self.decoder_exprs = {
+            name: lookup.expr(pl.col(name)).alias(name) for name, lookup in self.decoders.items()
         }
+        # Columns converted to what the session would receive (the rest only feed lookups).
+        needed = {*self.fed_inputs, *self.copies.values()}
+        needed.update(lookup.source for lookup in self.decoders.values())
+        needed.update(self.blocks.sources if self.blocks else ())
+        self.feed_cols = {name.removesuffix("__in") for name in needed if name in self.input_meta}
 
     def lookup_expr(self, lookup: _Lookup | _Fill, dtype: Any, native: bool) -> pl.Expr:
         """``lookup`` applied to its source column of Polars ``dtype``, cached per dtype.
@@ -700,8 +688,8 @@ class _SessionPlan:
             expr = self._lookup_exprs[key] = lookup.expr(base).alias(lookup.target)
         return expr
 
-    def prepare(self, df: pl.DataFrame) -> tuple[dict[str, pl.Series], list[pl.Series]]:
-        """Feed values per column and Polars lookup results, from one ``select`` on ``df``.
+    def prepare(self, df: pl.DataFrame) -> dict[str, pl.Series]:
+        """Converted inputs and Polars lookup results by tensor name, from one ``select``.
 
         Null-free columns already of the fed dtype are used as they are. Conversions and
         lookups run together, so a string column read only by lookups is hashed once and
@@ -709,50 +697,37 @@ class _SessionPlan:
         """
         ready: dict[str, pl.Series] = {}
         exprs: list[pl.Expr] = []
+        missing = self.feed_cols | self.lookups_by_source.keys()
         for series in df.get_columns():
             name = series.name
-            tensor_type = self.input_meta.get(f"{name}__in")
+            tensor = f"{name}__in"
+            tensor_type = self.input_meta.get(tensor)
             if tensor_type is None:
                 continue
+            missing.discard(name)
             native = series.dtype == _NATIVE_FEED_DTYPE.get(tensor_type) and not series.null_count()
             if name in self.feed_cols:
                 if native:
-                    ready[name] = series
+                    ready[tensor] = series
                 else:
-                    exprs.append(_feed_expr(name, series.dtype, tensor_type))
+                    exprs.append(_feed_expr(name, series.dtype, tensor_type).alias(tensor))
             for lookup in self.lookups_by_source.get(name, ()):
                 exprs.append(self.lookup_expr(lookup, series.dtype, native))
-        looked_up: list[pl.Series] = []
+        if missing:
+            raise ValueError(f"Columns missing from X: {sorted(missing)}")
         if exprs:
-            for col in df.select(exprs).get_columns():
-                if col.name in ready or col.name in self.feed_cols:
-                    ready[col.name] = col
-                else:
-                    looked_up.append(col)
-        return ready, looked_up
+            ready.update((col.name, col) for col in df.select(exprs).get_columns())
+        return ready
 
     @property
     def session(self) -> ort.InferenceSession:
-        """The session ``run_session`` runs: the rewritten one when lookups were offloaded."""
+        """The session ``run_session`` runs: the rewritten one when nodes were offloaded."""
         if self._factory is not None:
             self._session, self._factory = self._factory(), None
         return self._session
 
 
 _ML_DOMAIN = "ai.onnx.ml"
-
-
-def _node_attrs(node: onnx.NodeProto) -> dict[str, Any]:
-    """Return a node's attributes as Python values, with byte strings decoded."""
-
-    def decode(value: Any) -> Any:
-        if isinstance(value, bytes):
-            return value.decode("utf-8")
-        if isinstance(value, list):
-            return [decode(v) for v in value]
-        return value
-
-    return {attr.name: decode(oh.get_attribute_value(attr)) for attr in node.attribute}
 
 
 def _set_repeated(field: Any, items: list) -> None:
@@ -822,139 +797,156 @@ def _collapse_identities(graph: onnx.GraphProto, keep: set[str]) -> None:
     _set_repeated(graph.node, final)
 
 
-def _offload_lookups(
-    model: onnx.ModelProto,
-) -> tuple[onnx.ModelProto, list[_Lookup | _Fill], dict[str, _Lookup]]:
-    """Move LabelEncoders and NaN fills at the edges of the graph out of ONNX Runtime.
+def _merge_lookups(graph: onnx.GraphProto, keep: set[str]) -> None:
+    """Drop each LabelEncoder repeating an earlier one, unless its output is in ``keep``.
+
+    Converters emit one per output column, often with the same input and table. ONNX
+    Runtime merges them, so they must not become separate lookups in Polars.
+    """
+    first: dict[tuple, str] = {}
+    renamed: dict[str, str] = {}
+    kept = []
+    for node in graph.node:
+        node.input[:] = [renamed.get(name, name) for name in node.input]
+        if node.op_type == "LabelEncoder" and node.domain == _ML_DOMAIN:
+            table = tuple(sorted(attr.SerializeToString() for attr in node.attribute))
+            known = first.setdefault((node.input[0], table), node.output[0])
+            if known != node.output[0] and node.output[0] not in keep:
+                renamed[node.output[0]] = known
+                continue
+        kept.append(node)
+    _set_repeated(graph.node, kept)
+
+
+class _Offload(NamedTuple):
+    """What :func:`_offload` moved out of a graph, and the graph left for ONNX Runtime."""
+
+    model: onnx.ModelProto  # may be left with no output to compute
+    lookups: list[_Lookup | _Fill]
+    decoders: dict[str, _Lookup]  # by graph output
+    copies: dict[str, str]  # graph output -> graph input or offloaded tensor it equals
+    groups: list[BlockGroup]  # the string blocks
+
+
+def _offload(model: onnx.ModelProto) -> _Offload | None:
+    """Move string work and NaN fills out of ONNX Runtime; None when there is none.
 
     Strings are the costliest tensors ORT handles: each one is copied in or out as a
-    ``std::string`` / Python ``str`` per row. Polars ``replace_strict`` does the same
-    exact-match lookup on its own string columns far faster, so:
+    ``std::string`` / Python ``str`` per row. Polars does the same exact-match lookups on
+    its own string columns far faster, so:
 
-    * a string→int64/float LabelEncoder reading a graph input becomes a new graph input
-      (its output tensor), filled by ``run_session`` in Polars; the string input is
-      dropped once nothing else reads it;
+    * the nodes that transform strings row by row become *blocks*, run once per distinct
+      value (see ``_dictionary.py``);
+    * a string→int64/float LabelEncoder reading a graph input is applied in Polars;
     * an int64→string LabelEncoder writing a graph output is removed and its int64 input
       is returned instead, decoded to strings by ``run_session``;
     * a ``Where(IsNaN(x), c, x)`` on a float graph input ``x`` with a one-element constant
-      ``c`` (what the numeric imputers emit) becomes a new graph input, filled by
-      ``run_session`` in the Polars pass that already converts nulls; the IsNaN goes too
-      once nothing else reads it.
+      ``c`` (what the numeric imputers emit) joins the Polars pass that already converts
+      nulls;
+    * an Identity from an input, or from any result above, to a graph output is dropped.
 
-    Returns the rewritten model (``model`` itself when nothing applies), the input
-    lookups and fills, and the output decoders keyed by graph output name.
+    Results the rest of the graph still reads become new graph inputs.
     """
-    sub_reads: set[str] = set()
-    for node in model.graph.node:
-        for attr in node.attribute:
-            for sub in [attr.g, *attr.graphs] if attr.HasField("g") else attr.graphs:
-                sub_reads |= _subgraph_names(sub)
     collapsed = onnx.ModelProto()
     collapsed.CopyFrom(model)
     graph = collapsed.graph
+    sub_reads = {name for node in graph.node for name in subgraph_reads(node)}
     _collapse_identities(graph, sub_reads)
+    _merge_lookups(graph, sub_reads | {out.name for out in graph.output})
+    groups, targets, textual = split_blocks(collapsed)
+    _set_repeated(graph.node, [node for i, node in enumerate(graph.node) if i not in textual])
+
     inputs = {inp.name: inp for inp in graph.input}
     outputs = {out.name: out for out in graph.output}
-    reads = set(sub_reads)
-    for node in graph.node:
-        reads.update(node.input)
+    sub_reads = {name for node in graph.node for name in subgraph_reads(node)}
+    reads = sub_reads | {name for node in graph.node for name in node.input}
 
     lookups: list[_Lookup | _Fill] = []
     decoders: dict[str, _Lookup] = {}
     removed: set[int] = set()
-    dtype: Any
     _offload_fills(graph, inputs, outputs, sub_reads, lookups, removed)
     for i, node in enumerate(graph.node):
-        if (
-            node.op_type != "LabelEncoder"
-            or node.domain != _ML_DOMAIN
-            or len(node.input) != 1
-            or len(node.output) != 1
-        ):
+        if node.op_type != "LabelEncoder" or node.domain != _ML_DOMAIN:
             continue
-        attrs = _node_attrs(node)
         src, dst = node.input[0], node.output[0]
-        keys = attrs.get("keys_strings") or attrs.get("keys_int64s")
-        if not keys or len(set(keys)) != len(keys):
-            continue
+        attrs = node_attrs(node)
         if (
             src in inputs
             and src.endswith("__in")
             and inputs[src].type.tensor_type.elem_type == TensorProto.STRING
-            and src not in sub_reads
-            and "keys_strings" in attrs
-            and dst not in outputs
+            and is_static_lookup(node)
         ):
             if "values_int64s" in attrs:
-                values, default, dtype = (
-                    attrs["values_int64s"],
-                    attrs.get("default_int64", -1),
-                    pl.Int64,
-                )
-            elif "values_floats" in attrs:
-                values, default, dtype = (
-                    attrs["values_floats"],
-                    attrs.get("default_float", -0.0),
-                    pl.Float32,
-                )
+                values, default = attrs["values_int64s"], attrs.get("default_int64", -1)
+                dtype: Any = pl.Int64
             else:
-                continue
-            if len(values) == len(keys):
-                lookups.append(_Lookup(src, dst, keys, values, default, dtype))
-                removed.add(i)
-        elif (
-            dst in outputs
+                values, default = attrs["values_floats"], attrs.get("default_float", -0.0)
+                dtype = pl.Float32
+            lookups.append(_Lookup(src, dst, attrs["keys_strings"], values, default, dtype))
+            removed.add(i)
+            continue
+        keys = attrs.get("keys_int64s")
+        if (
+            keys
+            and len(set(keys)) == len(keys) == len(attrs.get("values_strings", []))
+            and dst in outputs
             and dst not in reads
             and src not in inputs
-            and "keys_int64s" in attrs
-            and len(attrs.get("values_strings", [])) == len(keys)
         ):
             default = attrs.get("default_string", "_Unused")
             decoders[dst] = _Lookup(src, dst, keys, attrs["values_strings"], default, pl.String)
             removed.add(i)
-    if not removed:
-        return model, [], {}
 
-    fast = collapsed
-    g = fast.graph
-    kept = [node for i, node in enumerate(graph.node) if i not in removed]
-    _set_repeated(g.node, kept)
-    still_read = sub_reads | {name for node in kept for name in node.input} | set(outputs)
-
-    new_inputs = [inp for inp in graph.input if inp.name in still_read]
-    for lookup in lookups:
-        info = onnx.ValueInfoProto()
-        info.CopyFrom(inputs[lookup.source])
-        info.name = lookup.target
-        if isinstance(lookup, _Lookup):
-            info.type.tensor_type.elem_type = (
-                TensorProto.INT64 if lookup.dtype == pl.Int64 else TensorProto.FLOAT
-            )
-        new_inputs.append(info)
-    _set_repeated(g.input, new_inputs)
-
-    new_outputs: list[onnx.ValueInfoProto] = []
-    fetched = set(outputs)
-    for out in graph.output:
-        if out.name not in decoders:
-            new_outputs.append(out)
+    supplied = {lookup.target: lookup.source for lookup in lookups} | dict.fromkeys(targets, "")
+    copies: dict[str, str] = {}
+    kept: list[onnx.NodeProto] = []
+    for i, node in enumerate(graph.node):
+        if i in removed:
             continue
-        code = decoders[out.name].source
-        if code not in fetched:
-            fetched.add(code)
-            info = onnx.ValueInfoProto()
-            info.CopyFrom(out)
-            info.name = code
-            info.type.tensor_type.elem_type = TensorProto.INT64
-            new_outputs.append(info)
-    _set_repeated(g.output, new_outputs)
+        node.input[:] = [copies.get(name, name) for name in node.input]
+        if node.op_type == "Identity" and node.domain in ("", "ai.onnx"):
+            src, dst = node.input[0], node.output[0]
+            known = src in supplied or src in inputs and src.endswith("__in")
+            if known and dst in outputs and dst not in sub_reads:
+                copies[dst] = src
+                continue
+        kept.append(node)
+    if not (removed or textual or copies):
+        return None
+    decoders = {
+        dst: lookup._replace(source=copies.get(lookup.source, lookup.source))
+        for dst, lookup in decoders.items()
+    }
 
-    moved = {lookup.target for lookup in lookups} | set(decoders)
-    kept_info = [info for info in graph.value_info if info.name not in moved]
-    _set_repeated(g.value_info, kept_info)
-    # Constants only the removed nodes read (the fill values) would draw ORT warnings.
-    _set_repeated(g.initializer, [init for init in graph.initializer if init.name in still_read])
-    return fast, lookups, decoders
+    outside = supplied.keys() | decoders.keys() | copies.keys()
+    new_outputs = [out for out in graph.output if out.name not in outside]
+    fetched = {out.name for out in new_outputs}
+    for code in dict.fromkeys(lookup.source for lookup in decoders.values()):
+        if code not in fetched and code not in supplied and code not in inputs:
+            new_outputs.append(tensor_info(code, TensorProto.INT64, 1))
+    kept = live_nodes(kept, [out.name for out in new_outputs])
+    reads = {name for node in kept for name in (*node.input, *subgraph_reads(node))}
+
+    new_inputs = [inp for inp in graph.input if inp.name in reads]
+    for lookup in lookups:
+        if lookup.target in reads:
+            info = onnx.ValueInfoProto()
+            info.CopyFrom(inputs[lookup.source])
+            info.name = lookup.target
+            if isinstance(lookup, _Lookup):
+                info.type.tensor_type.elem_type = (
+                    TensorProto.INT64 if lookup.dtype == pl.Int64 else TensorProto.FLOAT
+                )
+            new_inputs.append(info)
+    new_inputs += [tensor_info(n, *targets[n]) for n in targets if n in reads]
+    produced = {name for node in kept for name in node.output}
+    _set_repeated(graph.input, new_inputs)
+    _set_repeated(graph.output, new_outputs)
+    _set_repeated(graph.value_info, [info for info in graph.value_info if info.name in produced])
+    # Constants only the removed nodes read would draw ORT warnings.
+    _set_repeated(graph.initializer, [init for init in graph.initializer if init.name in reads])
+    _set_repeated(graph.node, kept)
+    return _Offload(collapsed, lookups, decoders, copies, groups)
 
 
 def _offload_fills(
@@ -989,7 +981,6 @@ def _offload_fills(
             or src not in inputs
             or not src.endswith("__in")
             or src in sub_reads
-            or dst in outputs
             or dst in sub_reads
             or fill not in constants
         ):
@@ -1004,53 +995,6 @@ def _offload_fills(
         removed.add(i)
         if read_count[cond] == 1 and cond not in outputs and cond not in sub_reads:
             removed.add(isnan_of[cond][0])
-
-
-def _subgraph_names(graph: onnx.GraphProto) -> set[str]:
-    """Every tensor name read by a node of ``graph`` or of its nested subgraphs."""
-    names: set[str] = set()
-    for node in graph.node:
-        names.update(node.input)
-        for attr in node.attribute:
-            for sub in [attr.g, *attr.graphs] if attr.HasField("g") else attr.graphs:
-                names |= _subgraph_names(sub)
-    return names
-
-
-def _passthrough_outputs(graph: onnx.GraphProto) -> dict[str, str]:
-    """Map each graph output reached from a graph input only through Identity nodes to that input.
-
-    An input qualifies only when nothing but Identity nodes reads it or any tensor of
-    its Identity chain (subgraph reads count as other readers), so it can be fed empty.
-    """
-    graph_outputs = {out.name for out in graph.output}
-    identity_src: dict[str, str] = {}
-    other_reads: set[str] = set()
-    for node in graph.node:
-        if node.op_type == "Identity" and node.domain in ("", "ai.onnx") and len(node.input) == 1:
-            identity_src[node.output[0]] = node.input[0]
-        else:
-            other_reads.update(node.input)
-            for attr in node.attribute:
-                for sub in [attr.g, *attr.graphs] if attr.HasField("g") else attr.graphs:
-                    other_reads |= _subgraph_names(sub)
-
-    def root(name: str) -> str:
-        seen: set[str] = set()
-        while name in identity_src and name not in seen:
-            seen.add(name)
-            name = identity_src[name]
-        return name
-
-    # Group every tensor of an Identity chain under its root, to find roots read elsewhere.
-    tainted = {root(name) for name in other_reads}
-    input_names = {inp.name for inp in graph.input}
-    result: dict[str, str] = {}
-    for out in graph_outputs:
-        src = root(out)
-        if src != out and src in input_names and src not in tainted:
-            result[out] = src
-    return result
 
 
 def create_session(
@@ -1202,51 +1146,30 @@ def run_session(
     if not isinstance(plan, _SessionPlan):
         plan = _SessionPlan(session, None)
 
-    feed_cols, looked_up = plan.prepare(X)
-    # Pass-through outputs come straight from the converted inputs; ORT gets them empty.
-    passthrough = {out: col for out, col in plan.passthrough.items() if col in feed_cols}
-    skipped = {f"{col}__in" for col in passthrough.values()}
-    run_cols = [
-        series.alias(f"{col}__in")
-        for col, series in feed_cols.items()
-        if f"{col}__in" in plan.fed_inputs and f"{col}__in" not in skipped
-    ]
-    run_cols += looked_up
-    fetched = {
-        name: plan.decoders[name].source if name in plan.decoders else name
-        for name in plan.output_names
-        if name not in passthrough
-    }
-    fetch = list(dict.fromkeys(fetched.values()))
-    empty_feeds = {name: plan.empty_feeds[name] for name in skipped}
-    session = plan.session
-
-    def run(cols: list[pl.Series]) -> list:
-        if not fetch:
-            return []
-        feed = {s.name: s.to_numpy(allow_copy=True) for s in cols}
-        return session.run(fetch, feed | empty_feeds)
-
     n = len(X)
-    effective_batch = batch_size if 0 < batch_size < n else n
-    if effective_batch >= n:
-        computed = dict(zip(fetch, run(run_cols), strict=True))
-    else:
+    batch = batch_size if 0 < batch_size < n else n
+    values = plan.prepare(X)
+    if plan.blocks is not None:
+        values |= plan.blocks.run({name: values[name] for name in plan.blocks.sources}, batch)
+    if plan.fetched:
+        session = plan.session
         parts = [
-            run([s.slice(start, effective_batch) for s in run_cols])
-            for start in range(0, n, effective_batch)
+            session.run(
+                plan.fetched,
+                {
+                    name: values[name].slice(start, batch).to_numpy(allow_copy=True)
+                    for name in plan.fed_inputs
+                },
+            )
+            for start in range(0, max(n, 1), max(batch, 1))
         ]
-        computed = {
-            name: np.concatenate([part[i] for part in parts]) for i, name in enumerate(fetch)
-        }
+        for i, name in enumerate(plan.fetched):
+            array = parts[0][i] if len(parts) == 1 else np.concatenate([part[i] for part in parts])
+            values[name] = pl.Series(name, array)
 
-    result = pl.DataFrame(
-        [
-            feed_cols[passthrough[name]].alias(name)
-            if name in passthrough
-            else pl.Series(name, computed[fetched[name]])
-            for name in plan.output_names
-        ]
-    )
-    decoded = [plan.decoder_exprs[name] for name in fetched if name in plan.decoder_exprs]
-    return result.with_columns(decoded) if decoded else result
+    columns = []
+    for name in plan.output_names:
+        source = plan.decoders[name].source if name in plan.decoders else name
+        columns.append(values[plan.copies.get(source, source)].alias(name))
+    result = pl.DataFrame(columns)
+    return result.with_columns(plan.decoder_exprs.values()) if plan.decoders else result

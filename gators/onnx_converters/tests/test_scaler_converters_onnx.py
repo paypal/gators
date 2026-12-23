@@ -179,6 +179,30 @@ def test_quantile_transformer_float32_and_not_inplace(quantile_data):
     assert_onnx_close(onnx_out, t.transform(new.cast(pl.Float32)), atol=1e-5)
 
 
+@pytest.mark.parametrize(
+    ("output_distribution", "float_datatype"),
+    [("uniform", "float64"), ("uniform", "float32"), ("normal", "float64")],
+)
+def test_quantile_transformer_repeated_quantiles(output_distribution, float_datatype):
+    """On a repeated quantile the result is halfway between its first and last rank."""
+    from gators.scalers import QuantileTransformer
+
+    dtype = pl.Float64 if float_datatype == "float64" else pl.Float32
+    X = pl.DataFrame({"A": [0.1] * 5 + [1.1] * 9 + [2.2, 3.3, 3.3]}, schema={"A": dtype})
+    t = QuantileTransformer(n_quantiles=9, output_distribution=output_distribution).fit(X)
+    new = pl.DataFrame({"A": [0.0, 0.1, 0.7, 1.1, 1.2, 3.3, 9.0]}, schema={"A": dtype})
+    out = run_onnx(to_onnx_graph(t, float_datatype=float_datatype), new)
+    assert_onnx_close(out, t.transform(new), atol=1e-5)
+
+
+def test_quantile_transformer_nan_stays_nan():
+    from gators.scalers import QuantileTransformer
+
+    t = QuantileTransformer(n_quantiles=3).fit(pl.DataFrame({"A": [1.0, 2.0, 4.0]}))
+    out = run_onnx(to_onnx_graph(t), pl.DataFrame({"A": [float("nan"), 2.0]}))
+    np.testing.assert_allclose(out["A"], [np.nan, 0.5])
+
+
 def test_quantile_transformer_int_input():
     from gators.scalers import QuantileTransformer
 

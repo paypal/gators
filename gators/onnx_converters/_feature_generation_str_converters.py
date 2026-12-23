@@ -13,8 +13,8 @@ CombineFeatures : chained StringConcat (opset 20) with a constant separator
 InteractionFeatures : chained StringConcat (opset 20) with '_' separator for every combination
 TfidfFeatures   : StringNormalizer → StringSplit → stop-word mask (+ TopK compaction for n-grams)
                   → TfIdfVectorizer(TF) → count / binary / TF / TF-IDF → Gather per term
-Startswith      : StringSplit(delimiter=prefix) → Gather first part → Equal('') → And(not_empty)
-Endswith        : StringSplit(delimiter=suffix) → GatherND last part → Equal('') → And(not_empty)
+Startswith      : RegexFullMatch (opset 20) on the escaped prefix followed by anything
+Endswith        : RegexFullMatch (opset 20) on anything followed by the escaped suffix
 Contains        : StringSplit(delimiter=substring) → Greater(_sz, 1)
 
 Not supported (no ONNX string-length operator)
@@ -41,6 +41,8 @@ string ``""`` in ONNX (the tensor is padded with ``""``), whereas the Polars
 transformer returns ``null``.
 """
 from __future__ import annotations
+
+import re
 
 import numpy as np
 import onnx.numpy_helper
@@ -945,6 +947,42 @@ def _sw_ew_input_type(source_cols: set[str], transformer, col: str) -> int:
     return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
 
 
+def _affix_nodes(
+    affixes: dict[str, list[str]],
+    generated: set[str],
+    input_names: dict[str, str],
+    output_names: dict[str, str],
+    kind: str,
+    pattern: str,
+) -> tuple[list, list]:
+    """One RegexFullMatch per column and prefix or suffix, put escaped in ``pattern``."""
+    nodes: list[onnx.NodeProto] = []
+    for col, in_name in input_names.items():
+        if col not in generated and col in output_names:
+            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+    for col, texts in affixes.items():
+        if col not in input_names:  # pragma: no cover
+            continue
+        for text in texts:
+            name = f"{col}__{kind}_{text}"
+            matched = f"__{kind}_{col}_{text}__matched"
+            nodes += [
+                oh.make_node(
+                    "RegexFullMatch",
+                    inputs=[input_names[col]],
+                    outputs=[matched],
+                    pattern=pattern.format(re.escape(text)),
+                ),
+                oh.make_node(
+                    "Cast",
+                    inputs=[matched],
+                    outputs=[output_names.get(name, name)],
+                    to=TensorProto.FLOAT,
+                ),
+            ]
+    return nodes, []
+
+
 # ── Startswith ──
 
 
@@ -967,65 +1005,19 @@ def _sw_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """StringSplit(delimiter=prefix) → Gather first part → Equal('') → And(not_empty).
+    """RegexFullMatch(prefix followed by anything) → Cast.
 
-    Algorithm: split the text by the prefix string. If the text starts with the
-    prefix, the first resulting part is '' (empty). Guard against empty/null
-    inputs (which arrive as '' in ORT) by requiring the original string ≠ ''.
-
-    Note: null values in the source column arrive as '' from ORT and produce
-    False — matching common inference semantics (vs. Polars which propagates null).
+    Note: null values arrive as '' from ORT and do not match, whereas Polars
+    propagates null.
     """
-    nodes: list[onnx.NodeProto] = []
-    initializers: list[onnx.TensorProto] = []
-    generated_set = set(_sw_generated_cols(transformer))
-
-    for col, in_name in input_names.items():
-        if col not in generated_set and col in output_names:
-            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
-
-    for col, prefixes in transformer.startswith_dict.items():
-        if col not in input_names:  # pragma: no cover
-            continue
-        in_name = input_names[col]
-
-        # Shared per-column constants
-        p = f"__sw_{col}"
-        empty_c = f"{p}__empty"
-        idx0_c  = f"{p}__idx0"
-        ax1_c   = f"{p}__ax1"
-        initializers += [
-            onnx.numpy_helper.from_array(np.array([""],  dtype=object),   name=empty_c),
-            onnx.numpy_helper.from_array(np.array([0],   dtype=np.int64), name=idx0_c),
-            onnx.numpy_helper.from_array(np.array([1],   dtype=np.int64), name=ax1_c),
-        ]
-        # is_empty_orig: guard for null/empty strings
-        is_empty_orig = f"{p}__is_empty_orig"
-        not_empty     = f"{p}__not_empty"
-        nodes += [
-            oh.make_node("Equal", inputs=[in_name, empty_c], outputs=[is_empty_orig]),
-            oh.make_node("Not",   inputs=[is_empty_orig],    outputs=[not_empty]),
-        ]
-
-        for prefix in prefixes:
-            pp = f"{p}_{prefix}"
-            split_out = f"{pp}__split"
-            sz_out    = f"{pp}__sz"
-            first_2d  = f"{pp}__first2d"
-            first     = f"{pp}__first"
-            sw_raw    = f"{pp}__sw_raw"
-            raw_out   = f"{pp}__raw"
-            out_name = output_names.get(f"{col}__startswith_{prefix}", f"{col}__startswith_{prefix}")
-            nodes += [
-                oh.make_node("StringSplit", inputs=[in_name],   outputs=[split_out, sz_out], delimiter=prefix),
-                oh.make_node("Gather",      inputs=[split_out, idx0_c], outputs=[first_2d], axis=1),
-                oh.make_node("Squeeze",     inputs=[first_2d, ax1_c],   outputs=[first]),
-                oh.make_node("Equal",       inputs=[first, empty_c],    outputs=[sw_raw]),
-                oh.make_node("And",         inputs=[sw_raw, not_empty], outputs=[raw_out]),
-                oh.make_node("Cast",        inputs=[raw_out], outputs=[out_name], to=TensorProto.FLOAT),
-            ]
-
-    return nodes, initializers
+    return _affix_nodes(
+        transformer.startswith_dict,
+        set(_sw_generated_cols(transformer)),
+        input_names,
+        output_names,
+        "startswith",
+        "(?s){}.*",
+    )
 
 
 # ── Endswith ──
@@ -1050,77 +1042,19 @@ def _ew_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """StringSplit(delimiter=suffix) → GatherND last part → Equal('') → And(not_empty).
+    """RegexFullMatch(anything followed by suffix) → Cast.
 
-    Algorithm: split the text by the suffix string. If the text ends with the
-    suffix, the LAST non-padded split part is '' (empty). The last part index
-    per row is (_sz - 1), retrieved via GatherND with [N, 2] row+col indices
-    built from Range(0, N, 1) and _sz - 1.
-
-    Note: null values arrive as '' from ORT and produce False.
+    Note: null values arrive as '' from ORT and do not match, whereas Polars
+    propagates null.
     """
-    nodes: list[onnx.NodeProto] = []
-    initializers: list[onnx.TensorProto] = []
-    generated_set = set(_ew_generated_cols(transformer))
-
-    for col, in_name in input_names.items():
-        if col not in generated_set and col in output_names:
-            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
-
-    for col, suffixes in transformer.endswith_dict.items():
-        if col not in input_names:  # pragma: no cover
-            continue
-        in_name = input_names[col]
-
-        p = f"__ew_{col}"
-        empty_c  = f"{p}__empty"
-        zero_c   = f"{p}__zero"
-        one_c    = f"{p}__one"
-        ax1_c    = f"{p}__ax1"
-        initializers += [
-            onnx.numpy_helper.from_array(np.array([""],  dtype=object),   name=empty_c),
-            onnx.numpy_helper.from_array(np.array([0],   dtype=np.int64), name=zero_c),
-            onnx.numpy_helper.from_array(np.array([1],   dtype=np.int64), name=one_c),
-            onnx.numpy_helper.from_array(np.array([1],   dtype=np.int64), name=ax1_c),
-        ]
-        is_empty_orig = f"{p}__is_empty_orig"
-        not_empty     = f"{p}__not_empty"
-        nodes += [
-            oh.make_node("Equal", inputs=[in_name, empty_c], outputs=[is_empty_orig]),
-            oh.make_node("Not",   inputs=[is_empty_orig],    outputs=[not_empty]),
-        ]
-
-        for suffix in suffixes:
-            pp = f"{p}_{suffix}"
-            split_out  = f"{pp}__split"
-            sz_out     = f"{pp}__sz"
-            col_idx    = f"{pp}__col_idx"
-            shp        = f"{pp}__shp"
-            N_scalar   = f"{pp}__N"
-            row_idx    = f"{pp}__row_idx"
-            row_2d     = f"{pp}__row_2d"
-            col_2d     = f"{pp}__col_2d"
-            idx_pairs  = f"{pp}__idx_pairs"
-            last_part  = f"{pp}__last_part"
-            ew_raw     = f"{pp}__ew_raw"
-            raw_out    = f"{pp}__raw"
-            out_name = output_names.get(f"{col}__endswith_{suffix}", f"{col}__endswith_{suffix}")
-            nodes += [
-                oh.make_node("StringSplit", inputs=[in_name],                   outputs=[split_out, sz_out], delimiter=suffix),
-                oh.make_node("Sub",         inputs=[sz_out, one_c],             outputs=[col_idx]),
-                oh.make_node("Shape",       inputs=[split_out],                 outputs=[shp]),
-                oh.make_node("Gather",      inputs=[shp, zero_c],               outputs=[N_scalar], axis=0),
-                oh.make_node("Range",       inputs=[zero_c, N_scalar, one_c],   outputs=[row_idx]),
-                oh.make_node("Unsqueeze",   inputs=[row_idx, ax1_c],            outputs=[row_2d]),
-                oh.make_node("Unsqueeze",   inputs=[col_idx, ax1_c],            outputs=[col_2d]),
-                oh.make_node("Concat",      inputs=[row_2d, col_2d],            outputs=[idx_pairs], axis=1),
-                oh.make_node("GatherND",    inputs=[split_out, idx_pairs],      outputs=[last_part]),
-                oh.make_node("Equal",       inputs=[last_part, empty_c],        outputs=[ew_raw]),
-                oh.make_node("And",         inputs=[ew_raw, not_empty],         outputs=[raw_out]),
-                oh.make_node("Cast",        inputs=[raw_out], outputs=[out_name], to=TensorProto.FLOAT),
-            ]
-
-    return nodes, initializers
+    return _affix_nodes(
+        transformer.endswith_dict,
+        set(_ew_generated_cols(transformer)),
+        input_names,
+        output_names,
+        "endswith",
+        "(?s).*{}",
+    )
 
 
 # ── Length (not supported) ────────────────────────────────────────────────────
