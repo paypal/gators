@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._base_encoder import COUNT, _category_counts
 
 
 class RareCategoryEncoder(_BaseTransformer):
@@ -120,9 +121,9 @@ class RareCategoryEncoder(_BaseTransformer):
             ]
 
         self.mapping_ = {
-            col: dict(zip(d[col].to_list(), d["count"].to_list(), strict=False))
-            for col in self._subset
-            if not (d := X[col].value_counts()).is_empty()
+            col: dict(zip(d[col].to_list(), d[COUNT].to_list(), strict=False))
+            for col, d in zip(self._subset, _category_counts(X, self._subset), strict=True)
+            if not d.is_empty()
         }
 
         min_threshold_count = self.min_count if self.min_count >= 1 else self.min_count * len(X)

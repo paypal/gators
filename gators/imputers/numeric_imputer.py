@@ -238,7 +238,9 @@ class NumericImputer(_BaseTransformer):
             )
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         # Only compute statistics for strategies that need them
         if self.strategy == "constant":
@@ -266,13 +268,19 @@ class NumericImputer(_BaseTransformer):
         elif self.strategy in _DEFAULT_FOLD:
             self._statistics = self._tail_statistics(X)
         elif self.strategy == "most_frequent":
+            # All modes in one pass; ties go to the smallest value.
+            def _observed(c: str) -> pl.Expr:
+                expr = pl.col(c).drop_nulls()
+                return expr.drop_nans() if X.schema[c].is_float() else expr
+
+            modes = (
+                X.select([_observed(c).mode().min().alias(c) for c in self._subset]).row(0)
+                if self._subset
+                else ()
+            )
             self._statistics = {
-                col: (
-                    X[col].drop_nulls().drop_nans().mode().sort()[0]
-                    if X[col].drop_nulls().drop_nans().len() > 0
-                    else _clean_stat(None, X.schema[col])
-                )
-                for col in self._subset
+                col: val if val is not None else _clean_stat(None, X.schema[col])
+                for col, val in zip(self._subset, modes, strict=True)
             }
         # No statistics needed for forward, backward, zero, one
 
@@ -351,20 +359,42 @@ class NumericImputer(_BaseTransformer):
         elif self.strategy in ["forward", "backward", "zero", "one"]:
             if self.inplace:
                 transformations = [
-                    (pl.col(col).fill_nan(None) if schema[col] in _float_dtypes else pl.col(col)).fill_null(strategy=self.strategy)  # type: ignore[arg-type]
+                    (
+                        pl.col(col).fill_nan(None) if schema[col] in _float_dtypes else pl.col(col)
+                    ).fill_null(strategy=self.strategy)  # type: ignore[arg-type]
                     for col in self._subset
                 ]
             else:
                 transformations = [
-                    (pl.col(col).fill_nan(None) if schema[col] in _float_dtypes else pl.col(col)).fill_null(strategy=self.strategy).alias(new)  # type: ignore[arg-type]
+                    (pl.col(col).fill_nan(None) if schema[col] in _float_dtypes else pl.col(col))
+                    .fill_null(strategy=self.strategy)
+                    .alias(new)  # type: ignore[arg-type]
                     for col, [new] in self._column_mapping.items()
                 ]
         else:
             # Use pre-computed statistics (constant, median, most_frequent, mean, min, max).
             # For integer columns: round the stat to an int so the original dtype is preserved
             # (median/mean always compute a Float64 result even for integer input).
-            _int_dtypes = {pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
-            _round_for_int = {"mean", "min", "max", "constant", "most_frequent", "median", "gaussian_tail", "iqr_tail"}
+            _int_dtypes = {
+                pl.Int8,
+                pl.Int16,
+                pl.Int32,
+                pl.Int64,
+                pl.UInt8,
+                pl.UInt16,
+                pl.UInt32,
+                pl.UInt64,
+            }
+            _round_for_int = {
+                "mean",
+                "min",
+                "max",
+                "constant",
+                "most_frequent",
+                "median",
+                "gaussian_tail",
+                "iqr_tail",
+            }
 
             def _stat_expr(col: str) -> pl.Expr:
                 stat = self._statistics[col]
@@ -383,7 +413,9 @@ class NumericImputer(_BaseTransformer):
             if self.inplace:
                 transformations = [_stat_expr(col) for col in self._subset]
             else:
-                transformations = [_stat_expr(col).alias(new) for col, [new] in self._column_mapping.items()]
+                transformations = [
+                    _stat_expr(col).alias(new) for col, [new] in self._column_mapping.items()
+                ]
 
         X = X.with_columns(transformations)
 

@@ -105,20 +105,29 @@ class StringImputer(_BaseTransformer):
             ]
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         if self.strategy == "constant":
             self._statistics = dict.fromkeys(self._subset, self.value)
         else:  # most_frequent
             # Handle ties by taking the smallest value (alphabetically); Categorical and
             # Enum columns are compared as strings, not by their physical encoding.
+            # All modes are computed in one pass.
+            modes = (
+                X.select(
+                    [
+                        pl.col(c).drop_nulls().cast(pl.String).mode().min().alias(c)
+                        for c in self._subset
+                    ]
+                ).row(0)
+                if self._subset
+                else ()
+            )
             self._statistics = {
-                col: (
-                    X[col].drop_nulls().cast(pl.String).mode().sort()[0]
-                    if X[col].drop_nulls().len() > 0
-                    else self.value
-                )
-                for col in self._subset
+                col: val if val is not None else self.value
+                for col, val in zip(self._subset, modes, strict=True)
             }
         for col in self._subset:
             dtype = X.schema[col]

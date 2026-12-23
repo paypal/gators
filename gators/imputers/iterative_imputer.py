@@ -27,6 +27,37 @@ _NUMERIC_DTYPES = frozenset(
 )
 
 
+# Above this condition number the normal equations lose too many digits; fall back to lstsq.
+_MAX_GRAM_COND = 1e8
+
+
+def _fit_linear(A: np.ndarray, j: int) -> np.ndarray:
+    """Least-squares fit of column ``j`` of ``A`` on its other columns plus an intercept.
+
+    Returns ``[intercept, *coefs]`` with the coefficients in column order, ``j`` left out.
+    The fit solves the small centered normal equations (``p x p``) instead of factorising
+    the tall ``n x p`` matrix; an ill-conditioned system falls back to ``lstsq``, whose
+    minimum-norm solution handles collinear columns.
+    """
+    feat = np.arange(A.shape[1]) != j
+    mean = A.mean(axis=0)
+    Ac = A - mean
+    gram = Ac.T @ Ac
+    g_ff = gram[np.ix_(feat, feat)]
+    if np.linalg.cond(g_ff) < _MAX_GRAM_COND:
+        w = np.linalg.solve(g_ff, gram[feat, j])
+        return np.concatenate([[mean[j] - mean[feat] @ w], w])
+    X_b = np.column_stack([np.ones(len(A)), A[:, feat]])
+    coefs, _, _, _ = np.linalg.lstsq(X_b, A[:, j], rcond=None)
+    return coefs
+
+
+def _predict(A: np.ndarray, j: int, coefs: np.ndarray) -> np.ndarray:
+    """Predict column ``j`` of ``A`` from its other columns with ``[intercept, *coefs]``."""
+    w = np.insert(coefs[1:], j, 0.0)
+    return A @ w + coefs[0]
+
+
 class IterativeImputer(_BaseTransformer):
     """Impute missing numeric values using a MICE-style iterative algorithm.
 
@@ -44,8 +75,9 @@ class IterativeImputer(_BaseTransformer):
        statistics.
     3. For each of ``max_iter`` rounds, process every column in ``subset``
        (ascending order of null count): select rows where the column was
-       *originally* non-null as the training set, fit OLS
-       (``numpy.linalg.lstsq``) using all other numeric columns as features,
+       *originally* non-null as the training set, fit OLS (centered normal
+       equations, or ``numpy.linalg.lstsq`` when they are ill-conditioned)
+       using all other numeric columns as features,
        then predict the imputed values and update those rows in the working
        copy of the data.
     4. Store the final regression coefficients.
@@ -181,26 +213,26 @@ class IterativeImputer(_BaseTransformer):
         for j, col in enumerate(self._feature_cols):
             X_np[null_mask[:, j], j] = self._statistics[col]
 
+        # Row indices are fixed for the whole fit: gather them once per column.
+        n_feat = len(self._feature_cols)
+        train_idx = {
+            c: np.flatnonzero(~null_mask[:, self._feat_col_idx[c]]) for c in self._imputation_order
+        }
+        pred_idx = {
+            c: np.flatnonzero(null_mask[:, self._feat_col_idx[c]]) for c in self._imputation_order
+        }
+
         # MICE iterations
         for _ in range(self.max_iter):
             for col in self._imputation_order:
                 j = self._feat_col_idx[col]
-                train_rows = ~null_mask[:, j]
-                feat_idx = [k for k in range(len(self._feature_cols)) if k != j]
-
-                if feat_idx and train_rows.any():
-                    X_feat = X_np[train_rows][:, feat_idx]
-                    y_col = X_np[train_rows, j]
-                    X_b = np.column_stack([np.ones(len(X_feat)), X_feat])
-                    coefs, _, _, _ = np.linalg.lstsq(X_b, y_col, rcond=None)
+                rows = train_idx[col]
+                if n_feat > 1 and len(rows):
+                    coefs = _fit_linear(X_np[rows], j)
                     self._coefs[col] = coefs
-
                     # Update imputed values in working copy
-                    pred_rows = null_mask[:, j]
-                    if pred_rows.any():
-                        X_pred = X_np[pred_rows][:, feat_idx]
-                        X_b_pred = np.column_stack([np.ones(pred_rows.sum()), X_pred])
-                        X_np[pred_rows, j] = X_b_pred @ coefs
+                    if len(pred_idx[col]):
+                        X_np[pred_idx[col], j] = _predict(X_np[pred_idx[col]], j, coefs)
                 else:
                     # Fall back to global statistic
                     self._coefs[col] = np.array([self._statistics[col]])
@@ -231,37 +263,43 @@ class IterativeImputer(_BaseTransformer):
             X_np[null_mask[:, j], j] = self._statistics[col]
 
         # Apply regression models iteratively
+        pred_idx = {
+            c: np.flatnonzero(null_mask[:, self._feat_col_idx[c]]) for c in self._imputation_order
+        }
         for _ in range(self.max_iter):
             for col in self._imputation_order:
-                if col not in self._coefs:
+                rows = pred_idx[col]
+                if col not in self._coefs or not len(rows):
                     continue
                 j = self._feat_col_idx[col]
-                pred_rows = null_mask[:, j]
-                if not pred_rows.any():
-                    continue
-
                 coefs = self._coefs[col]
-                feat_idx = [k for k in range(len(self._feature_cols)) if k != j]
-
-                if feat_idx and len(coefs) > 1:
-                    X_pred = X_np[pred_rows][:, feat_idx]
-                    X_b_pred = np.column_stack([np.ones(pred_rows.sum()), X_pred])
-                    X_np[pred_rows, j] = X_b_pred @ coefs
+                if len(self._feature_cols) > 1 and len(coefs) > 1:
+                    X_np[rows, j] = _predict(X_np[rows], j, coefs)
                 else:
-                    X_np[pred_rows, j] = coefs[0]
+                    X_np[rows, j] = coefs[0]
 
-        # Write imputed columns back — only columns that were in subset,
+        # Write imputed columns back in one pass — only columns that were in subset,
         # restoring each column's original dtype (regression predictions are float64).
-        _int_dtypes = {pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
+        _int_dtypes = {
+            pl.Int8,
+            pl.Int16,
+            pl.Int32,
+            pl.Int64,
+            pl.UInt8,
+            pl.UInt16,
+            pl.UInt32,
+            pl.UInt64,
+        }
         subset_set = set(self._subset if self._subset else [])
-        result = X
+        updates = []
         for j, col in enumerate(self._feature_cols):
             if col in subset_set and null_mask[:, j].any():
                 orig_dtype = self._orig_dtypes.get(col, pl.Float64)
                 values = X_np[:, j]
                 if orig_dtype in _int_dtypes:
                     values = np.round(values)
-                result = result.with_columns(pl.Series(col, values, dtype=pl.Float64).cast(orig_dtype))
+                updates.append(pl.Series(col, values, dtype=pl.Float64).cast(orig_dtype))
+        result = X.with_columns(updates) if updates else X
 
         return result
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-import re
-
 import polars as pl
 
 
@@ -49,24 +47,25 @@ def map_substring_replacements(X: pl.DataFrame, old: str, new: str) -> dict:
     - Common use case: After one-hot encoding, column names like "color__light blue"
       should be changed to "color__light_blue" for LightGBM compatibility
     """
+    columns = [
+        col
+        for col, dtype in X.schema.items()
+        if dtype == pl.String or isinstance(dtype, (pl.Categorical, pl.Enum))
+    ]
+    if not columns:
+        return {}
+
+    # Deduplicate first, then search only the distinct values, for all columns in one
+    # parallel pass (each column's matches gathered into a single list value).
+    def _matching_values(column: str) -> pl.Expr:
+        # maintain_order: the value list and the contains() mask must align row for row.
+        values = pl.col(column).unique(maintain_order=True).cast(pl.String)
+        return values.filter(values.str.contains(old, literal=True)).implode()
+
+    matches = X.select([_matching_values(c) for c in columns]).row(0)
+
     mapping = {}
-    # Escape special regex characters in the old substring
-    escaped_old = re.escape(old)
-
-    for column in X.columns:
-        # Support both Categorical and Enum types
-        if X[column].dtype not in [pl.String, pl.Categorical, pl.Enum]:
-            continue
-
-        # Cast categorical/enum to string for str operations
-        needs_cast = X[column].dtype in [pl.Categorical, pl.Enum]
-        col_expr = X[column].cast(pl.String) if needs_cast else X[column]
-
-        filtered_series = col_expr.filter(col_expr.str.contains(escaped_old))
-        categories = filtered_series.unique()
-        if categories.is_empty():
-            continue
-        new_categories = [cat.replace(old, new) for cat in categories]
-        mapping[column] = dict(zip(categories, new_categories, strict=False))
-
+    for column, categories in zip(columns, matches, strict=True):
+        if categories:
+            mapping[column] = {cat: cat.replace(old, new) for cat in categories}
     return mapping

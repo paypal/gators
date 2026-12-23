@@ -384,3 +384,28 @@ class TestDropNearConstantColumns:
         remover.set_params(max_ratio=0.05, include_na=False)
         assert remover.max_ratio == 0.05
         assert remover.include_na is False
+
+
+@pytest.mark.parametrize("max_ratio", [0.3, 0.6, 0.99])
+@pytest.mark.parametrize("include_na", [True, False])
+def test_majority_path_matches_value_counts(max_ratio: float, include_na: bool) -> None:
+    big = 2**62
+    nan = float("nan")
+    X = pl.DataFrame(
+        {
+            "big_int": [big, big + 1, big + 1, big + 1, None],
+            "nan_major": [nan, nan, nan, 1.0, None],
+            "zeros": [0.0, -0.0, 0.0, 2.0, None],
+            "str": ["a", "b", "b", "b", None],
+            "uniq": [1, 2, 3, 4, 5],
+            "all_null": pl.Series([None] * 5, dtype=pl.Int64),
+        }
+    )
+    drop = set(DropNearConstantColumns(max_ratio=max_ratio, include_na=include_na).fit(X)._to_drop)
+    expected = set()
+    for col in X.columns:
+        s = X[col] if include_na else X[col].drop_nulls()
+        top = s.value_counts()["count"].max() if s.len() else 0
+        if s.len() == 0 or top / s.len() >= max_ratio:
+            expected.add(col)
+    assert drop == expected

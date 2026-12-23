@@ -408,3 +408,15 @@ class TestHighCardinalityFilter:
 
         with pytest.raises(Exception):  # Could be KeyError or ColumnNotFoundError
             filter.fit(X)
+
+
+@pytest.mark.parametrize("ignore_na", [True, False])
+def test_threshold_at_exact_distinct_count(ignore_na: bool) -> None:
+    # 5000 distinct floats + nulls: the estimate is near the threshold, so the exact count decides.
+    values = [i * 0.5 for i in range(5000)] * 3 + [None] * 100
+    X = pl.DataFrame({"x": values, "y": [1] * len(values)})
+    n_distinct = 5000 if ignore_na else 5001
+    keep = HighCardinalityFilter(max_unique=n_distinct, ignore_na=ignore_na).fit(X)
+    drop = HighCardinalityFilter(max_unique=n_distinct - 1, ignore_na=ignore_na).fit(X)
+    assert keep._to_drop == []
+    assert drop._to_drop == ["x"]

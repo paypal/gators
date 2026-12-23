@@ -121,19 +121,30 @@ class BooleanImputer(_BaseTransformer):
             The fitted transformer instance.
         """
         if not self._subset:
-            self._subset = [col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype in [pl.Boolean]]
+            self._subset = [
+                col
+                for col, dtype in zip(X.columns, X.dtypes, strict=False)
+                if dtype in [pl.Boolean]
+            ]
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__impute_{self.strategy}"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
-        strategies = {
-            "most_frequent": lambda col: (
-                bool(X[col].drop_nulls().mode()[0])
-                if X[col].drop_nulls().len() > 0
-                else False
-            ),
-            "constant": lambda col: bool(self.value),
-        }
-        self._statistics = {col: strategies[self.strategy](col) for col in self._subset}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
+        if self.strategy == "constant":
+            self._statistics = dict.fromkeys(self._subset, bool(self.value))
+        else:  # most_frequent: all modes in one pass; a tie or an all-null column gives False
+            modes = (
+                X.select([pl.col(c).drop_nulls().mode().min().alias(c) for c in self._subset]).row(
+                    0
+                )
+                if self._subset
+                else ()
+            )
+            self._statistics = {
+                col: bool(val) if val is not None else False
+                for col, val in zip(self._subset, modes, strict=True)
+            }
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:

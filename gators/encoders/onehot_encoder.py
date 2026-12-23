@@ -7,12 +7,14 @@ from pydantic import PositiveFloat, PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
 from ._base_encoder import (
+    COUNT,
     OUTPUT_DTYPES,
     HandleMissing,
     HandleUnknown,
     InverseTables,
     OutputDType,
     _inverse_encoding,
+    _per_column,
     _validate_categories,
 )
 
@@ -227,23 +229,34 @@ class OneHotEncoder(_BaseTransformer):
             ]
 
         missing_as_category = self.handle_missing == "category"
-        if missing_as_category:
-            X = X.with_columns([pl.col(col).fill_null(_MISSING) for col in self._subset])
-
-        self._column_categories = {}
         n = len(X)
         threshold = self.min_count if self.min_count >= 1 else self.min_count * n
 
-        for col in self._subset:
-            counts = X[col].value_counts(sort=True)
-            valid_categories = counts.filter(pl.col("count") >= threshold)
+        def query(lf: pl.LazyFrame, col: str) -> pl.LazyFrame:
+            key = pl.col(col)
+            if missing_as_category:
+                # Categorical/Enum columns cannot hold the placeholder: fill as strings.
+                if X.schema[col].base_type() in (pl.Categorical, pl.Enum):
+                    key = key.cast(pl.String)
+                key = key.fill_null(_MISSING)
+            out = (
+                lf.group_by(key, maintain_order=True)
+                .len(name=COUNT)
+                .filter(pl.col(COUNT) >= threshold)
+            )
             if not missing_as_category:
-                valid_categories = valid_categories.filter(pl.col(col).is_not_null())
-            if self.max_categories is not None:
-                valid_categories = valid_categories.sort(
-                    ["count", col], descending=[True, False], nulls_last=True
-                ).head(self.max_categories)
-            self._column_categories[col] = valid_categories[col].to_list()
+                out = out.drop_nulls(col)
+            if self.max_categories is None:
+                # Most frequent first; ties keep their order of first appearance.
+                return out.sort(COUNT, descending=True, maintain_order=True)
+            return out.sort([COUNT, col], descending=[True, False], nulls_last=True).head(
+                self.max_categories
+            )
+
+        self._column_categories = {
+            col: d[col].to_list()
+            for col, d in zip(self._subset, _per_column(X, self._subset, query), strict=True)
+        }
 
         self._set_column_mapping()
         return self

@@ -39,6 +39,52 @@ OUTPUT_DTYPES: dict[str, Any] = {
 }
 
 
+COUNT = "__count__"
+"""Name of the row-count column in the frames ``_category_counts`` returns."""
+
+
+def _per_column(X: pl.DataFrame, columns: Collection[str], query: Any) -> list[pl.DataFrame]:
+    """Run ``query(lazy_X, column)`` for every column as one parallel Polars query.
+
+    A per-column ``group_by`` is already multithreaded, but running the columns one
+    after another leaves cores idle on low-cardinality columns; ``collect_all`` lets
+    Polars schedule all of them at once over the same (uncopied) data.
+    """
+    lf = X.lazy()
+    return pl.collect_all([query(lf, col) for col in columns])
+
+
+def _category_counts(
+    X: pl.DataFrame, columns: Collection[str], *, maintain_order: bool = False
+) -> list[pl.DataFrame]:
+    """Return the row count of every category (null included) of each column.
+
+    One frame per column, with the column and ``COUNT``; with ``maintain_order`` the
+    categories are in order of first appearance.
+    """
+    return _per_column(
+        X,
+        columns,
+        lambda lf, col: lf.group_by(col, maintain_order=maintain_order).len(name=COUNT),
+    )
+
+
+def _replace_expr(
+    expr: pl.Expr, mapping: Mapping[Any, Any], default: Any, return_dtype: Any
+) -> pl.Expr:
+    """Return ``expr.replace_strict(mapping)`` with the mapping passed as two Series.
+
+    Polars turns a dict into list literals first, which costs more than the lookup
+    itself on high-cardinality columns.
+    """
+    return expr.replace_strict(
+        pl.Series(list(mapping.keys()), strict=False),
+        pl.Series(list(mapping.values()), strict=False),
+        default=default,
+        return_dtype=return_dtype,
+    )
+
+
 def _validate_categories(
     name: str,
     X: pl.DataFrame,
@@ -84,8 +130,8 @@ def _validate_categories(
             exprs.append(expr.is_null().any().alias(str(len(exprs))))
             labels.append(("missing", col))
         if handle_unknown == "error":
-            keys = [c for c in cats if c is not None]
-            unseen = expr.is_not_null() & ~expr.is_in(keys)
+            keys = pl.Series([c for c in cats if c is not None], strict=False)
+            unseen = expr.is_not_null() & ~expr.is_in(keys.implode())
             if handle_missing == "category" and None not in cats:
                 unseen = unseen | expr.is_null()
             exprs.append(unseen.any().alias(str(len(exprs))))
@@ -302,10 +348,11 @@ class _BaseEncoder(_BaseTransformer, metaclass=ABCMeta):
         self, col: str, mapping: dict[Any, float], default: float | None = None
     ) -> pl.Expr:
         """Return the expression encoding ``col`` with ``mapping``."""
-        return pl.col(col).replace_strict(
+        return _replace_expr(
+            pl.col(col),
             self._effective_mapping(mapping, default),
-            default=self._unknown_fill(default),
-            return_dtype=OUTPUT_DTYPES[self.dtype],
+            self._unknown_fill(default),
+            OUTPUT_DTYPES[self.dtype],
         )
 
     def _declare_output_dtypes(self, columns: Collection[str]) -> None:

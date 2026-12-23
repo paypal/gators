@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 from pydantic import Field, NonNegativeFloat, PrivateAttr
 
-from ._base_encoder import InverseTables, _BaseEncoder
+from ._base_encoder import COUNT, InverseTables, _BaseEncoder, _per_column
 
 TargetType = Literal["auto", "continuous", "binary", "multiclass"]
 
@@ -224,46 +224,46 @@ class TargetEncoder(_BaseEncoder):
         priors = [0.0 if p is None else float(p) for p in stats_row[: len(names)]]
         variances = [0.0 if v is None else float(v) for v in stats_row[len(names) :]]
 
-        aggs = [pl.col(names[0]).count().alias("N")]
+        aggs = [pl.col(names[0]).count().alias(COUNT)]
         for i, n in enumerate(names):
-            aggs.append(pl.col(n).mean().alias(f"m{i}"))
+            aggs.append(pl.col(n).mean().alias(f"__mean_{i}__"))
             if self.smooth == "auto":
-                aggs.append(pl.col(n).var(ddof=0).alias(f"v{i}"))
+                aggs.append(pl.col(n).var(ddof=0).alias(f"__var_{i}__"))
         threshold = self.min_count if self.min_count >= 1 else len(X) * self.min_count
-        stats = (
-            frame.unpivot(index=names)
-            .group_by(["variable", "value"])
-            .agg(aggs)
-            .filter(pl.col("N") >= threshold)
-        )
-        count = pl.col("N").cast(pl.Float64)
+        count = pl.col(COUNT).cast(pl.Float64)
         encodings = []
         for i, (prior, variance) in enumerate(zip(priors, variances, strict=True)):
-            mean = pl.col(f"m{i}")
+            mean = pl.col(f"__mean_{i}__")
             if self.smooth is None:
                 enc = mean
             elif self.smooth == "auto":
-                denom = variance * count + pl.col(f"v{i}")
+                denom = variance * count + pl.col(f"__var_{i}__")
                 lam = variance * count / denom
                 enc = pl.when(denom > 0).then(lam * mean + (1 - lam) * prior).otherwise(prior)
             else:
                 m = float(self.smooth)
                 enc = (mean * count + m * prior) / (count + m)
-            encodings.append(enc.alias(f"e{i}"))
-        stats = stats.select(["variable", "value", *encodings])
+            encodings.append(enc.alias(f"__enc_{i}__"))
+        groups = _per_column(
+            frame,
+            X.columns,
+            lambda lf, col: (
+                lf.group_by(col)
+                .agg(aggs)
+                .filter(pl.col(COUNT) >= threshold)
+                .select(pl.col(col), *encodings)
+            ),
+        )
 
         mapping: dict[str, dict[Any, float]] = {}
         prior_of: dict[str, float] = {}
-        groups = stats.partition_by("variable", as_dict=True)
-        for col in X.columns:
+        for col, group in zip(X.columns, groups, strict=True):
             # A column whose categories ``min_count`` all dropped keeps an empty
             # mapping, so every value is encoded as an unknown category.
-            group = groups.get((col,))
-            values = [] if group is None else group["value"].to_list()
+            values = group[col].to_list()
             keys = self._output_names(col) if self._multiclass else [col]
             for i, key in enumerate(keys):
-                encoded = [] if group is None else group[f"e{i}"].to_list()
-                mapping[key] = dict(zip(values, encoded, strict=True))
+                mapping[key] = dict(zip(values, group[f"__enc_{i}__"].to_list(), strict=True))
                 prior_of[key] = priors[i]
         return mapping, prior_of
 

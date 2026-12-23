@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 from typing import ClassVar, Literal
 
+import numpy as np
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
+from scipy.spatial import cKDTree
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
@@ -35,15 +37,17 @@ class KNNImputer(_BaseTransformer):
     or inverse-distance-weighted mean (``weights='distance'``) of those
     neighbors' values.
 
-    The algorithm is implemented entirely in Polars:
-
-    1. **Fit**: retain all training rows that are complete in both ``subset``
-       and the feature columns; store them in ``_train_df_`` as the reference
-       pool.  Compute per-column medians as a global fallback.
-    2. **Transform**: rows with no nulls pass through unchanged.  Rows with
-       nulls are grouped by their *missing pattern* (which columns are null)
-       so that each group can share a single cross-join + distance computation
-       with the reference pool.
+    1. **Fit**: retain all training rows that are complete (no null or NaN) in
+       both ``subset`` and the feature columns; store them in ``_train_df_`` as
+       the reference pool.  Compute per-column medians as a global fallback.
+    2. **Transform**: rows with no nulls in ``subset`` pass through unchanged.
+       Every other row is compared with the pool on the feature columns *it*
+       has (a null or NaN feature is skipped), with the distance
+       ``sqrt(sum of squared differences / n_available_features)``.  Rows
+       sharing the same available features share one KD-tree over the pool, so
+       the search costs ``O(n_rows * log(n_pool))`` rather than a full
+       cross-join.  A row with no available feature gets the global median.
+       This matches the ONNX export of the imputer.
 
     .. note::
         KNN distance is scale-sensitive.  Consider adding a
@@ -146,12 +150,21 @@ class KNNImputer(_BaseTransformer):
             ]
 
         self._feature_cols_ = [
-            col for col in X.columns if col not in self._subset and dtype_map[col] in _NUMERIC_DTYPES
+            col
+            for col in X.columns
+            if col not in self._subset and dtype_map[col] in _NUMERIC_DTYPES
         ]
 
         # Reference pool: rows with no nulls in either subset or feature cols
         all_cols = self._feature_cols_ + self._subset
-        complete_mask = pl.all_horizontal([pl.col(c).is_not_null() for c in all_cols])
+        complete_mask = pl.all_horizontal(
+            [
+                pl.col(c).is_not_null() & ~pl.col(c).is_nan()
+                if dtype_map[c].is_float()
+                else pl.col(c).is_not_null()
+                for c in all_cols
+            ]
+        )
         self._train_df_ = X.filter(complete_mask).select(all_cols)
 
         # Global median fallback (used when no feature cols are available)
@@ -159,18 +172,14 @@ class KNNImputer(_BaseTransformer):
         # With no column to impute (subset=None on a frame without nulls) there is no
         # statistic to compute, and select([]) has no row to read.
         stats = (
-            source.select([pl.col(c).median() for c in self._subset]).row(0)
-            if self._subset
-            else ()
+            source.select([pl.col(c).median() for c in self._subset]).row(0) if self._subset else ()
         )
         self._orig_dtypes_ = {col: dtype_map[col] for col in self._subset}
         # Identity mapping: this imputer fills nulls in-place, no renaming.
         self._column_mapping = {col: [col] for col in self._subset}
         self._output_dtypes = {col: self._orig_dtypes_[col] for col in self._subset}
         self._global_stats_ = {
-            col: (
-                self._round_if_int(val if val is not None else 0.0, col)
-            )
+            col: (self._round_if_int(val if val is not None else 0.0, col))
             for col, val in zip(self._subset, stats, strict=False)
         }
 
@@ -192,100 +201,62 @@ class KNNImputer(_BaseTransformer):
         if not self._subset:
             return X  # pragma: no cover
 
-        has_null = pl.any_horizontal([pl.col(c).is_null() for c in self._subset])
-        X_indexed = X.with_row_index("__row_idx__")
-        rows_to_impute = X_indexed.filter(has_null)
-
-        if len(rows_to_impute) == 0:
+        null_mask = X.select([pl.col(c).is_null() for c in self._subset]).to_numpy()
+        query_rows = np.flatnonzero(null_mask.any(axis=1))
+        if len(query_rows) == 0:
             return X
 
-        # Group rows by their missing pattern so each group can share one
-        # cross-join with the training pool.
-        pattern_expr = pl.concat_str(
-            [pl.col(c).is_null().cast(pl.String) for c in self._subset],
-            separator=",",
-        ).alias("__pattern__")
-        rows_to_impute = rows_to_impute.with_columns(pattern_expr)
+        n = X.height
+        # Global-median estimate for every query row; KNN overwrites the rows that have at
+        # least one feature to measure a distance on.
+        estimates = np.tile(
+            np.array([self._global_stats_[c] for c in self._subset], dtype=np.float64),
+            (len(query_rows), 1),
+        )
+        if self._feature_cols_ and len(self._train_df_) > 0:
+            feats = (
+                X.select([pl.col(c).cast(pl.Float64).fill_nan(None) for c in self._feature_cols_])
+                .to_numpy()[query_rows]
+                .astype(np.float64, copy=False)
+            )
+            self._knn_estimates(feats, estimates)
 
-        processed_groups: list[pl.DataFrame] = []
-        for pattern_val in rows_to_impute["__pattern__"].unique().to_list():
-            group = rows_to_impute.filter(pl.col("__pattern__") == pattern_val).drop("__pattern__")
+        fills = []
+        for j, col in enumerate(self._subset):
+            values = np.full(n, np.nan)
+            values[query_rows] = estimates[:, j]
+            dtype = self._orig_dtypes_[col]
+            if dtype in _INT_DTYPES:
+                values = np.round(values)
+            fill = pl.Series(values).fill_nan(None).cast(dtype)
+            fills.append(pl.col(col).fill_null(fill))
+        return X.with_columns(fills)
 
-            fill_cols = [c for c in self._subset if group[c].null_count() > 0]
-            # Only use feature columns that are non-null in the entire group
-            avail_features = [c for c in self._feature_cols_ if group[c].null_count() == 0]
+    def _knn_estimates(self, feats: np.ndarray, estimates: np.ndarray) -> None:
+        """Overwrite ``estimates`` with the KNN estimate of every row that has a feature.
 
-            if not avail_features or len(self._train_df_) == 0:
-                group = group.with_columns(
-                    [pl.col(c).fill_null(self._global_stats_[c]) for c in fill_cols]
-                )
-            else:
-                group = self._impute_group(group, fill_cols, avail_features)
-
-            processed_groups.append(group)
-
-        imputed = pl.concat(processed_groups)
-        not_imputed = X_indexed.filter(~has_null)
-
-        return pl.concat([not_imputed, imputed]).sort("__row_idx__").drop("__row_idx__")
-
-    def _impute_group(
-        self,
-        group: pl.DataFrame,
-        fill_cols: list[str],
-        feature_cols: list[str],
-    ) -> pl.DataFrame:
-        """KNN-impute ``fill_cols`` for a single missing-pattern group.
-
-        All rows in ``group`` share the same set of null columns (``fill_cols``).
-        Distance is computed over ``feature_cols`` using normalised Euclidean
-        distance (divided by the number of features so distances are comparable
-        across groups with different numbers of available features).
+        Each row is compared with the reference pool on the features it has (NaN marks a
+        missing one), with the distance ``sqrt(sum of squared differences / n_available)``.
+        Rows sharing the same available features share one KD-tree over the pool.
         """
-        # Rename training columns to avoid name collisions in the cross-join.
-        train_renamed = self._train_df_.select(feature_cols + fill_cols).rename(
-            {c: f"__t_{c}__" for c in feature_cols + fill_cols}
-        )
+        pool = self._train_df_
+        pool_feats = pool.select(self._feature_cols_).cast(pl.Float64).to_numpy()
+        pool_vals = pool.select(self._subset).cast(pl.Float64).to_numpy()
+        k = min(self.n_neighbors, len(pool))
 
-        cross = group.select(["__row_idx__"] + feature_cols).join(train_renamed, how="cross")
-
-        n_feat = len(feature_cols)
-        cross = cross.with_columns(
-            (
-                pl.sum_horizontal([(pl.col(c) - pl.col(f"__t_{c}__")).pow(2) for c in feature_cols])
-                / n_feat
-            )
-            .sqrt()
-            .alias("__dist__")
-        )
-
-        # Rank distances within each query row (rank=1 is the nearest neighbour).
-        # Using "ordinal" so ties always produce distinct, consecutive ranks.
-        cross = cross.with_columns(
-            pl.col("__dist__").rank("ordinal").over("__row_idx__").alias("__rank__")
-        )
-        top_k = cross.filter(pl.col("__rank__") <= self.n_neighbors)
-
-        if self.weights == "uniform":
-            agg = top_k.group_by("__row_idx__").agg(
-                [pl.col(f"__t_{c}__").mean().alias(c) for c in fill_cols]
-            )
-        else:
-            # Inverse-distance weights: w = 1 / (d + ε)
-            top_k = top_k.with_columns((1.0 / (pl.col("__dist__") + 1e-10)).alias("__w__"))
-            w_sum = top_k.group_by("__row_idx__").agg(pl.col("__w__").sum().alias("__wsum__"))
-            top_k = top_k.join(w_sum, on="__row_idx__")
-            agg = top_k.group_by("__row_idx__").agg(
-                [
-                    (pl.col(f"__t_{c}__") * pl.col("__w__") / pl.col("__wsum__")).sum().alias(c)
-                    for c in fill_cols
-                ]
-            )
-
-        # Drop the null fill_cols from group, join imputed values back,
-        # then restore the original column order and dtype (mean/weighted-sum
-        # always compute Float64, so integer fill_cols must be rounded and cast back).
-        for c in fill_cols:
-            if self._orig_dtypes_.get(c) in _INT_DTYPES:
-                agg = agg.with_columns(pl.col(c).round(0).cast(self._orig_dtypes_[c]))
-        return group.drop(fill_cols).join(agg, on="__row_idx__").select(group.columns)
+        avail = ~np.isnan(feats)
+        patterns, inverse = np.unique(avail, axis=0, return_inverse=True)
+        inverse = inverse.ravel()
+        for p, pattern in enumerate(patterns):
+            if not pattern.any():
+                continue  # no feature to measure a distance: keep the global median
+            rows = np.flatnonzero(inverse == p)
+            tree = cKDTree(pool_feats[:, pattern])
+            dist, idx = tree.query(feats[np.ix_(rows, pattern)], k=k, workers=-1)
+            dist = dist.reshape(len(rows), k) / np.sqrt(pattern.sum())
+            neighbors = pool_vals[idx.reshape(len(rows), k)]  # (rows, k, n_subset)
+            if self.weights == "uniform":
+                estimates[rows] = neighbors.mean(axis=1)
+            else:
+                w = 1.0 / (dist + 1e-10)
+                estimates[rows] = np.einsum("rk,rkc->rc", w, neighbors) / w.sum(axis=1)[:, None]

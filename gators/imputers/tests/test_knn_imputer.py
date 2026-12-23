@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests for KNNImputer."""
 
+import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
@@ -281,3 +282,77 @@ class TestSklearnAPI:
         result = imp.fit_transform(X)
         assert result["A"].dtype == pl.Int64
         assert result["A"].null_count() == 0
+
+
+# ---------------------------------------------------------------------------
+# per-row feature availability
+# ---------------------------------------------------------------------------
+
+
+class TestKNNImputerMissingFeatures:
+    def test_row_with_null_feature_uses_its_other_features(self):
+        # Row 4 lacks F2 but has F1: KNN on F1 alone, not the global median.
+        X = pl.DataFrame(
+            {
+                "F1": [0.0, 0.1, 10.0, 10.1, 10.05],
+                "F2": [0.0, 0.0, 5.0, 5.0, None],
+                "A": [1.0, 1.0, 100.0, 100.0, None],
+            }
+        )
+        result = KNNImputer(n_neighbors=2, subset=["A"]).fit_transform(X)
+        assert result["A"][4] == pytest.approx(100.0)
+
+    def test_other_rows_unaffected_by_a_null_feature_elsewhere(self):
+        # A null feature in one query row must not push the other query rows to the median.
+        X = pl.DataFrame(
+            {
+                "F": [0.0, 0.1, 10.0, 10.1, 0.05, None],
+                "A": [1.0, 1.0, 100.0, 100.0, None, None],
+            }
+        )
+        imp = KNNImputer(n_neighbors=2, subset=["A"]).fit(X)
+        result = imp.transform(X)
+        assert result["A"][4] == pytest.approx(1.0)
+        assert result["A"][5] == pytest.approx(imp._global_stats_["A"])
+
+    def test_matches_brute_force_on_random_data(self):
+        rng = np.random.default_rng(1)
+        n = 300
+        F = rng.normal(size=(n, 3))
+        F[rng.random((n, 3)) < 0.15] = np.nan
+        a = rng.normal(size=n)
+        a[rng.random(n) < 0.2] = np.nan
+        X = pl.DataFrame({"f0": F[:, 0], "f1": F[:, 1], "f2": F[:, 2], "a": a}).fill_nan(None)
+        for weights in ["uniform", "distance"]:
+            imp = KNNImputer(n_neighbors=4, subset=["a"], weights=weights).fit(X)
+            result = imp.transform(X)["a"].to_numpy()
+            pool = imp._train_df_.to_numpy()
+            for i in np.flatnonzero(np.isnan(a)):
+                avail = ~np.isnan(F[i])
+                if not avail.any():
+                    expected = imp._global_stats_["a"]
+                else:
+                    d = np.sqrt(
+                        ((pool[:, :3][:, avail] - F[i, avail]) ** 2).sum(axis=1) / avail.sum()
+                    )
+                    nn = np.argsort(d)[:4]
+                    if weights == "uniform":
+                        expected = pool[nn, 3].mean()
+                    else:
+                        w = 1.0 / (d[nn] + 1e-10)
+                        expected = (w * pool[nn, 3]).sum() / w.sum()
+                assert result[i] == pytest.approx(expected)
+
+    def test_nan_rows_left_out_of_reference_pool(self):
+        X = pl.DataFrame({"F": [0.0, 1.0, float("nan"), 0.5], "A": [1.0, 2.0, 50.0, None]})
+        imp = KNNImputer(n_neighbors=2, subset=["A"]).fit(X)
+        assert len(imp._train_df_) == 2
+        assert imp.transform(X)["A"][3] == pytest.approx(1.5)
+
+    def test_float32_dtype_preserved(self):
+        X = pl.DataFrame(
+            {"F": [0.0, 1.0, 2.0], "A": [1.0, None, 3.0]}, schema={"F": pl.Float64, "A": pl.Float32}
+        )
+        result = KNNImputer(n_neighbors=2, subset=["A"]).fit_transform(X)
+        assert result["A"].dtype == pl.Float32
+        assert result["A"][1] == pytest.approx(2.0)

@@ -168,3 +168,9 @@ def test_constant_on_enum_requires_a_category(cat_X):
         StringImputer(strategy="constant").fit(cat_X)
     result = StringImputer(strategy="constant", value="x", subset=["enum"]).fit_transform(cat_X)
     assert result["enum"].to_list() == ["x", "x", "y", "y"]
+
+
+def test_most_frequent_empty_subset_selected():
+    X = pl.DataFrame({"x": [1, 2]})
+    imputer = StringImputer(strategy="most_frequent").fit(X)
+    assert_frame_equal(imputer.transform(X), X)

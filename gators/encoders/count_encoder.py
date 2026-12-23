@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import polars as pl
 
-from ._base_encoder import _BaseEncoder
+from ._base_encoder import COUNT, _BaseEncoder, _category_counts
 
 
 class CountEncoder(_BaseEncoder):
@@ -143,9 +143,9 @@ class CountEncoder(_BaseEncoder):
                 if dtype.base_type() in self._CAT_DTYPES
             ]
         self.mapping_ = {
-            col: dict(zip(d[col].to_list(), d["count"].to_list(), strict=False))
-            for col in self._subset
-            if not (d := X[col].value_counts()).is_empty()
+            col: dict(zip(d[col].to_list(), d[COUNT].to_list(), strict=False))
+            for col, d in zip(self._subset, _category_counts(X, self._subset), strict=True)
+            if not d.is_empty()
         }
         min_threshold_count = self.min_count if self.min_count >= 1 else self.min_count * len(X)
         n = len(X)
