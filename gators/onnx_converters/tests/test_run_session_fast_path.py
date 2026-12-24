@@ -7,9 +7,10 @@ import numpy as np
 import onnxruntime as ort
 import polars as pl
 import pytest
+from onnx import TensorProto
 
 from gators.clippers import QuantileClipper
-from gators.discretizers import EqualSizeDiscretizer
+from gators.discretizers import EqualLengthDiscretizer, EqualSizeDiscretizer
 from gators.encoders import BinaryEncoder, OneHotEncoder
 from gators.imputers import NumericImputer
 from gators.onnx_converters import create_session, pipeline_to_onnx, run_session
@@ -198,10 +199,34 @@ def test_onehot_graph_one_code_lookup_per_column(fitted):
     assert ops["Equal"] >= 4
 
 
-def test_discretizer_graph_uses_reduce_sum(fitted):
-    ops = _op_counts(pipeline_to_onnx(fitted["discretize_num"]))
-    assert ops["ReduceSum"] == len(NUM)
-    assert "LabelEncoder" not in ops
+@pytest.mark.parametrize(("num_bins", "reduce_sums"), [(5, 0), (11, 0), (12, len(NUM))])
+@pytest.mark.parametrize("as_numerics", [True, False])
+def test_discretizer_counts_edges(num_bins, reduce_sums, as_numerics):
+    """Few edges are added one by one, many are reduced; both match Polars."""
+    df = _frame(500, 6)
+    pipe = Pipeline(
+        steps=[
+            ("impute", NumericImputer(strategy="mean", subset=NUM)),
+            (
+                "disc",
+                EqualLengthDiscretizer(num_bins=num_bins, subset=NUM, as_numerics=as_numerics),
+            ),
+        ]
+    ).fit(df)
+    model = pipeline_to_onnx(pipe)
+    assert _op_counts(model).get("ReduceSum", 0) == reduce_sums
+    session = create_session(model)
+    got = run_session(session, df)
+    assert got.select(NUM).equals(pipe.transform(df).select(NUM))
+    _assert_identical(got, _raw(session, df))
+
+
+def test_bin_labels_are_decoded_from_the_int32_count(fitted):
+    """A bin count is fetched before its int64 cast and decoded without a range check."""
+    offload = _offload(pipeline_to_onnx(fitted["discretize_str"]))
+    assert {lookup.max_code for lookup in offload.decoders.values()} == {4}
+    types = {out.name: out.type.tensor_type.elem_type for out in offload.model.graph.output}
+    assert {types[lookup.source] for lookup in offload.decoders.values()} == {TensorProto.INT32}
 
 
 def test_discretizer_single_edge_skips_reduce_sum():

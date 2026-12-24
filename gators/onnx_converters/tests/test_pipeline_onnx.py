@@ -471,3 +471,22 @@ def test_run_session_unknown_tensor_type_uses_float32_fallback(df, numeric_pipe_
         assert result is not None
     finally:
         sess.get_inputs = original_get_inputs
+
+
+@pytest.mark.parametrize("errors", ["raise", "coerce"])
+def test_pipeline_ending_in_a_model_is_rejected(df, errors):
+    """The steps before the model export; the model itself has its own exporter."""
+    from sklearn.linear_model import LinearRegression
+
+    from gators.onnx_converters import OnnxNotSupportedError
+
+    pipe = Pipeline(steps=[
+        ("imputer", NumericImputer(strategy="median")),
+        ("model", LinearRegression()),
+    ])
+    pipe.fit(df, pl.Series("y", [1.0, 2.0, 3.0, 4.0]))
+    with pytest.raises(OnnxNotSupportedError, match="'model' is a model"):
+        pipeline_to_onnx(pipe, errors=errors)
+
+    steps = pipe[:-1]
+    assert_onnx_close(run_onnx(pipeline_to_onnx(steps), df), steps.transform(df), atol=1e-4)

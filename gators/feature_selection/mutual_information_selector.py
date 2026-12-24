@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection
+from ..transformer._weights import weighted_rows
 from ._base_selector import _BaseSelector
 
 _NUMERIC_DTYPES = frozenset(
@@ -87,7 +90,9 @@ class MutualInformationSelector(_BaseSelector):
         """Computed MI score for each evaluated feature."""
         return self._mi_values
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> MutualInformationSelector:
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> MutualInformationSelector:
         """Compute MI for each feature and record which columns to drop.
 
         Parameters
@@ -96,6 +101,9 @@ class MutualInformationSelector(_BaseSelector):
             Input DataFrame.
         y : pl.Series
             Target series (binary or multi-class).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
@@ -110,8 +118,11 @@ class MutualInformationSelector(_BaseSelector):
         if y is None:
             raise ValueError("y must be provided for MutualInformationSelector.fit()")
 
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         cols = self._subset if self._subset is not None else X.columns
-        self._mi_values = self._compute_mi_all(X, list(cols), y)
+        self._mi_values = self._compute_mi_all(X, list(cols), y, weights)
 
         below = {col for col, mi in self._mi_values.items() if mi < self.threshold}
         self._columns_to_drop = [col for col in X.columns if col in below]
@@ -166,7 +177,9 @@ class MutualInformationSelector(_BaseSelector):
             exprs.append(expr.alias(c))
         return X.select(exprs).to_numpy()
 
-    def _compute_mi_all(self, X: pl.DataFrame, cols: list[str], y: pl.Series) -> dict[str, float]:
+    def _compute_mi_all(
+        self, X: pl.DataFrame, cols: list[str], y: pl.Series, weights: pl.Series | None = None
+    ) -> dict[str, float]:
         """Mutual information of every column in ``cols`` with ``y``.
 
         Rows where the feature (numeric null) or the target is null are dropped
@@ -178,6 +191,7 @@ class MutualInformationSelector(_BaseSelector):
         n_y = int(y_codes.max()) + 1 if len(y_codes) else 0
         codes = self._bin_codes(X, cols)
         y_valid = y_codes >= 0
+        w = None if weights is None else weights.to_numpy()
         mi_values: dict[str, float] = {}
         for k, col in enumerate(cols):
             x = codes[:, k].astype(np.int64)
@@ -186,11 +200,12 @@ class MutualInformationSelector(_BaseSelector):
                 x, yc = x[valid], y_codes[valid]
             else:
                 yc = y_codes
-            n = len(x)
+            w_valid = w[valid] if w is not None else None
+            n = len(x) if w_valid is None else float(w_valid.sum())
             if n == 0:
                 mi_values[col] = 0.0
                 continue
-            counts = np.bincount(x * n_y + yc, minlength=(int(x.max()) + 1) * n_y)
+            counts = np.bincount(x * n_y + yc, w_valid, minlength=(int(x.max()) + 1) * n_y)
             joint = counts.reshape(-1, n_y) / n
             p_x = joint.sum(axis=1, keepdims=True)
             p_y = joint.sum(axis=0, keepdims=True)

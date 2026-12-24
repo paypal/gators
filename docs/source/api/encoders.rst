@@ -13,6 +13,7 @@ Categorical Encoding
 * :class:`~gators.encoders.contrast_encoders.HelmertEncoder` - Helmert contrast coding
 * :class:`~gators.encoders.label_encoder.LabelEncoder` - Integer encoding of the target labels ``y``
 * :class:`~gators.encoders.leave_one_out_encoder.LeaveOneOutEncoder` - Leave-one-out encoding
+* :class:`~gators.encoders.multi_hot_encoder.MultiHotEncoder` - Multi-hot encoding of list columns
 * :class:`~gators.encoders.onehot_encoder.OneHotEncoder` - One-hot encoding
 * :class:`~gators.encoders.ordinal_encoder.OrdinalEncoder` - Ordinal encoding for ordered categories
 * :class:`~gators.encoders.contrast_encoders.PolynomialEncoder` - Orthogonal polynomial contrast coding

@@ -8,6 +8,15 @@ and outputs use the resulting Gators column name. Dtypes are derived from each t
 ``_input_dtypes``/``_output_dtypes`` (Polars ``String`` -> ONNX ``STRING``, ``Boolean`` -> ``BOOL``,
 integer/temporal dtypes -> ``INT64``, floats -> ``FLOAT``/``DOUBLE`` per ``float_datatype``).
 
+``CharacterStatistics``, ``ExtractSubstring``, ``Length``, ``NGram``, ``Occurrences``,
+``PatternDetector``, ``RegexExtractFeatures``, ``StringSimilarity`` and ``WordStatistics`` export to
+graphs that use the custom ops of ``onnxruntime-extensions``. Install it with
+``pip install "gators[onnx-extensions]"`` to run them (Python 3.13 or older as of version 0.15.2);
+exporting does not need it. These graphs read a null string as ``""``.
+
+A final model is not exported: export ``pipeline[:-1]`` and join the model's own ONNX export with
+``pipeline_to_scoring_onnx``.
+
 Graph Export
 ------------
 

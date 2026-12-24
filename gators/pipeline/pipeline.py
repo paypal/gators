@@ -8,12 +8,21 @@ conversion or validation that can cause issues with Polars DataFrames.
 """
 
 import time
+from collections.abc import Callable
 from typing import Any, ClassVar
 
+import numpy as np
 import polars as pl
+from pydantic import ConfigDict, PrivateAttr
+from sklearn.base import clone as _sklearn_clone
+from sklearn.utils import get_tags
+from sklearn.utils.metaestimators import available_if
+from sklearn.utils.validation import has_fit_parameter
 
-from ..transformer._base_transformer import _BaseTransformer
+from ..imputers._indicator import indicator_columns
+from ..transformer._base_transformer import _BaseTransformer, _RowFilterMixin
 from ..transformer._base_transformer import _source_columns as _transformer_source_columns
+from .model_handoff import ModelHandoff
 
 # Below this many cells (rows x columns), ``transform`` runs each step eagerly: building
 # and optimising one fused query costs more than the per-step copies it saves. Above it,
@@ -33,6 +42,8 @@ def _step_stats(X: pl.DataFrame | pl.LazyFrame) -> str:
     """
     if isinstance(X, pl.LazyFrame):
         return f"lazy  cols={len(X.collect_schema())}"
+    if not isinstance(X, pl.DataFrame):  # model input: NumPy array or Arrow table
+        return f"rows={X.shape[0]}  cols={X.shape[1]}"
     n_nulls = sum(X.null_count().row(0))
     return f"rows={len(X)}  cols={len(X.columns)}  nulls={n_nulls}"
 
@@ -57,15 +68,74 @@ def _step_transform_x_y(name: str, transformer: Any, X: Any, y: Any) -> tuple[An
     return X_out, y_out
 
 
-def _step_fit_transform_x_y(name: str, transformer: Any, X: Any, y: Any) -> tuple[Any, Any]:
+def _step_fit_transform_x_y(
+    name: str, transformer: Any, X: Any, y: Any, params: dict[str, Any] | None = None
+) -> tuple[Any, Any]:
     """Fit and apply a step to ``(X, y)``, honouring any custom ``fit_transform``."""
+    params = params or {}
     method = getattr(transformer, "_fit_transform_x_y", None)
     if method is not None:
-        X_out, y_out = method(X, y)
+        X_out, y_out = method(X, y, **params)
     else:
-        X_out, y_out = transformer.fit_transform(X, y=y), y
+        X_out, y_out = transformer.fit_transform(X, y=y, **params), y
     _check_y_aligned(name, transformer, X_out, y_out)
     return X_out, y_out
+
+
+def _realign_weights(
+    routed: dict[str, dict[str, Any]], name: str, transformer: Any, X_in: Any, X_out: Any
+) -> None:
+    """Keep, in the routed sample weights, the rows a fitted step kept.
+
+    The kept rows are found by passing row numbers through ``transform_x_y`` as the target.
+    """
+    weighted = [
+        (params, key)
+        for params in routed.values()
+        for key, value in params.items()
+        if key.endswith("sample_weight") and value is not None
+    ]
+    if not weighted or not isinstance(X_out, pl.DataFrame) or X_out.height == X_in.height:
+        return
+    method = getattr(transformer, "transform_x_y", None)
+    if method is None:
+        raise ValueError(
+            f"Pipeline step {name!r} ({type(transformer).__name__}) changed the number of rows. "
+            "A step that removes rows must implement `transform_x_y(X, y)` so the pipeline can "
+            "realign sample_weight."
+        )
+    kept = method(X_in, pl.int_range(X_in.height, eager=True))[1].to_numpy()
+    for params, key in weighted:
+        params[key] = np.asarray(params[key])[kept]
+
+
+def _is_model(step: Any) -> bool:
+    """Return True if ``step`` predicts and does not transform."""
+    if isinstance(step, Pipeline):
+        return step._model is not None
+    return hasattr(step, "predict") and not hasattr(step, "transform")
+
+
+def _takes_frame(model: Any) -> bool:
+    """Return True if ``model`` is or wraps a Pipeline, which needs the Polars frame."""
+    if model is None or isinstance(model, Pipeline):
+        return model is not None
+    return _takes_frame(getattr(model, "regressor", None))
+
+
+def _final_has(method: str) -> Callable[[Any], bool]:
+    """Return a check that the last step of a pipeline has ``method``."""
+
+    def check(pipeline: Any) -> bool:
+        steps = pipeline.steps
+        return bool(steps) and hasattr(steps[-1][1], method)
+
+    return check
+
+
+def _to_label_array(y: Any) -> Any:
+    """Return the target as NumPy, which every model accepts."""
+    return y.to_numpy() if isinstance(y, (pl.Series, pl.DataFrame)) else y
 
 
 class Pipeline(_BaseTransformer):
@@ -80,7 +150,8 @@ class Pipeline(_BaseTransformer):
     ----------
     steps : list[tuple[ str, Any]]
         List of (name, transform) tuples that are chained in the order they
-        are specified. Each transform must implement fit and transform methods.
+        are specified. Each transform must implement fit and transform methods. The
+        last step can be a model, with ``fit`` and ``predict`` instead.
     verbose : bool, default=False
         If True, emits a one-line summary per step to stdout showing the step
         name, row count, column count, total null count, and wall-clock time.
@@ -109,6 +180,24 @@ class Pipeline(_BaseTransformer):
     ``fit_transform`` and ``transform_x_y`` raise ``ValueError`` instead of silently
     misaligning ``y``.
 
+    **A model as the last step.** With an estimator that has ``predict`` and no
+    ``transform`` as last step, the pipeline is fitted, cross-validated and tuned as one
+    estimator:
+
+    - The model receives the output of the ``ModelHandoff`` step placed before it. Without
+      one, the frame is converted by ``ModelHandoff()``, a float64 NumPy array.
+    - ``fit`` trains the model on the ``fit_transform`` output of the steps before it, so
+      ``LeaveOneOutEncoder`` and ``CatBoostEncoder`` hand over their training encoding.
+    - ``predict``, ``predict_proba``, ``decision_function`` and ``score`` return or use one
+      prediction per input row: row-removing steps apply to training rows only and are
+      skipped. A null they would have removed reaches the model as NaN.
+    - ``pipe[:-1]`` is the fitted preprocessing alone, with ``transform``.
+
+    **Fit parameters.** ``fit(X, y, step__param=value)`` passes ``param`` to the ``fit`` of
+    ``step``. ``fit(X, y, sample_weight=w)`` passes the weights to every step whose ``fit``
+    accepts them, the model included; the other steps ignore them. Weights follow the rows
+    kept by row-removing steps, like ``y``.
+
     The target itself is encoded outside the pipeline with
     ``gators.encoders.LabelEncoder`` (see its notes).
 
@@ -134,13 +223,25 @@ class Pipeline(_BaseTransformer):
     >>> X_transformed = pipe.transform(X_train)
     >>> X_transformed.columns
     ['num_col', 'cat_col']
+
+    With a model as the last step:
+
+    >>> from sklearn.linear_model import LogisticRegression
+    >>> clf = Pipeline(steps=steps + [('model', LogisticRegression())]).fit(X_train, y_train)
+    >>> clf.predict(X_train).shape, clf.predict_proba(X_train).shape
+    ((6,), (6, 2))
     """
+
+    # ``available_if`` descriptors, so ``hasattr(pipe, "predict")`` follows the last step.
+    model_config = ConfigDict(ignored_types=(type(available_if(bool)(len)),))
 
     steps: list[tuple[str, Any]]
     verbose: bool = False
 
     # Output names depend on the steps, which can be refitted or mutated in place.
     _cache_feature_names: ClassVar[bool] = False
+    # Conversion applied before the model when no ModelHandoff step precedes it.
+    _handoff: Any = PrivateAttr(default=None)
 
     def model_post_init(self, __context: Any) -> None:
         """Called after Pydantic model initialization to validate steps."""
@@ -150,12 +251,15 @@ class Pipeline(_BaseTransformer):
     def _validate_steps(self):
         """Validate that all steps have fit and transform methods.
 
+        The last step can be a model instead, with ``fit`` and ``predict``.
+
         Raises
         ------
         TypeError
             If any transformer is missing fit or transform methods.
         """
-        for name, transformer in self.steps:
+        last = len(self.steps) - 1
+        for i, (name, transformer) in enumerate(self.steps):
             if getattr(transformer, "_transforms_target", False):
                 raise TypeError(
                     f"Step '{name}' ({type(transformer).__name__}) transforms the target y, "
@@ -167,11 +271,23 @@ class Pipeline(_BaseTransformer):
                     f"All steps must have a 'fit' method. "
                     f"'{name}' (type {type(transformer)}) doesn't."
                 )
+            if _is_model(transformer):
+                if i < last:
+                    raise TypeError(
+                        f"Step '{name}' ({type(transformer).__name__}) is a model, and only "
+                        "the last step of a Pipeline can be one."
+                    )
+                continue
             if not hasattr(transformer, "transform"):
                 raise TypeError(
                     f"All steps must have a 'transform' method. "
                     f"'{name}' (type {type(transformer)}) doesn't."
                 )
+
+    @property
+    def _model(self) -> Any:
+        """Final model, or None if the last step is a transformer."""
+        return self.steps[-1][1] if self.steps and _is_model(self.steps[-1][1]) else None
 
     @property
     def named_steps(self):
@@ -209,7 +325,13 @@ class Pipeline(_BaseTransformer):
             If slice: returns a new Pipeline with the selected steps.
         """
         if isinstance(ind, slice):
-            return self.__class__(steps=self.steps[ind], verbose=self.verbose)
+            sliced = self.__class__(steps=self.steps[ind], verbose=self.verbose)
+            # The steps are shared, so a slice from the first step is fitted as well.
+            if self._is_fitted and self.steps[ind] == self.steps[: len(sliced.steps)]:
+                sliced._is_fitted = True
+                sliced._input_columns = list(self._input_columns)
+                sliced._input_dtypes = dict(self._input_dtypes)
+            return sliced
         name, transformer = self.steps[ind]
         return transformer
 
@@ -217,7 +339,42 @@ class Pipeline(_BaseTransformer):
         """Return no columns: each step checks the columns it reads at transform."""
         return []
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "Pipeline":
+    def _route_fit_params(
+        self, sample_weight: Any, fit_params: dict[str, Any]
+    ) -> dict[str, dict[str, Any]]:
+        """Return the fit parameters of each step, by step name."""
+        routed: dict[str, dict[str, Any]] = {name: {} for name, _ in self.steps}
+        for key, value in fit_params.items():
+            name, separator, param = key.partition("__")
+            if not separator or name not in routed:
+                raise ValueError(
+                    f"Pipeline.fit got an unknown fit parameter {key!r}. Name the step it is "
+                    f"for, as 'step__parameter'. Steps: {list(routed)}."
+                )
+            routed[name][param] = value
+        if sample_weight is not None:
+            weighted = [n for n, step in self.steps if has_fit_parameter(step, "sample_weight")]
+            if not weighted:
+                raise ValueError("No step of the Pipeline accepts sample_weight in fit.")
+            for name in weighted:
+                routed[name].setdefault("sample_weight", sample_weight)
+        return routed
+
+    def _fit_model(self, X: Any, y: Any, params: dict[str, Any]) -> None:
+        """Fit the final model on the preprocessed frame."""
+        self._handoff = None
+        if isinstance(X, pl.DataFrame) and not _takes_frame(self._model):
+            self._handoff = ModelHandoff()
+            X = self._handoff.fit(X).transform(X)
+        self._model.fit(X, _to_label_array(y), **params)
+
+    def fit(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series | None = None,
+        sample_weight: Any = None,
+        **fit_params: Any,
+    ) -> "Pipeline":
         """Fit all transformers in the pipeline.
 
         Fits each transformer sequentially, transforming the data before
@@ -232,12 +389,18 @@ class Pipeline(_BaseTransformer):
             needs the data.
         y : pl.Series, default=None
             Target series for supervised transformers (e.g., WOEEncoder).
+        sample_weight : array-like or None, default=None
+            One weight per row of ``X``, passed to every step whose ``fit`` accepts it.
+        **fit_params : Any
+            Parameters for the ``fit`` of one step, named ``step__parameter``.
 
         Returns
         -------
         Pipeline
             The fitted pipeline instance.
         """
+        routed = self._route_fit_params(sample_weight, fit_params)
+        has_model = self._model is not None
         X_transformed = X
 
         for step_idx, (name, transformer) in enumerate(self.steps):
@@ -245,12 +408,21 @@ class Pipeline(_BaseTransformer):
                 t0 = time.perf_counter()
                 in_stats = _step_stats(X_transformed)
 
-            # Fit the transformer on the target realigned by the previous steps
-            transformer.fit(X_transformed, y=y)
-
-            # Transform for the next step (except for the last step in fit)
-            if step_idx < len(self.steps) - 1:
-                X_transformed, y = _step_transform_x_y(name, transformer, X_transformed, y)
+            params = routed.pop(name)
+            X_in = X_transformed
+            if step_idx == len(self.steps) - 1:
+                if has_model:
+                    self._fit_model(X_in, y, params)
+                else:
+                    transformer.fit(X_in, y=y, **params)
+            else:
+                if has_model:
+                    # Train the model on the training-time output of the steps
+                    X_transformed, y = _step_fit_transform_x_y(name, transformer, X_in, y, params)
+                else:
+                    transformer.fit(X_in, y=y, **params)
+                    X_transformed, y = _step_transform_x_y(name, transformer, X_in, y)
+                _realign_weights(routed, name, transformer, X_in, X_transformed)
 
             if self.verbose:
                 elapsed = time.perf_counter() - t0
@@ -291,16 +463,30 @@ class Pipeline(_BaseTransformer):
         >>> type(out).__name__, out.collect()["a"].to_list()
         ('LazyFrame', [0.0, 0.5, 1.0])
         """
+        self._require_transform("transform")
+        return self._run_steps(X, self.steps)
+
+    def _require_transform(self, method: str) -> None:
+        """Raise if the last step is a model, which has no transformed output."""
+        if self._model is not None:
+            raise AttributeError(
+                f"Pipeline.{method} is not available: the last step "
+                f"{self.steps[-1][0]!r} is a model. Use `pipe[:-1].{method}` for the "
+                "preprocessed frame, or `predict`."
+            )
+
+    def _run_steps(self, X: Any, steps: list[tuple[str, Any]]) -> Any:
+        """Apply fitted steps to ``X``, as one query when the frame is large."""
         if (
             not self.verbose
             and isinstance(X, pl.DataFrame)
             and X.height * X.width >= _FUSE_MIN_CELLS
         ):
-            return self._transform_fused(X)
+            return self._transform_fused(X, steps)
 
         X_transformed = X
 
-        for step_idx, (name, transformer) in enumerate(self.steps):
+        for step_idx, (name, transformer) in enumerate(steps):
             if self.verbose:
                 t0 = time.perf_counter()
                 in_stats = _step_stats(X_transformed)
@@ -311,20 +497,20 @@ class Pipeline(_BaseTransformer):
                 elapsed = time.perf_counter() - t0
                 out_stats = _step_stats(X_transformed)
                 print(
-                    f"[Pipeline] transform   {step_idx + 1}/{len(self.steps)} · {name}"
+                    f"[Pipeline] transform   {step_idx + 1}/{len(steps)} · {name}"
                     f"  |  in: {in_stats}  →  out: {out_stats}  ({elapsed:.3f}s)"
                 )
 
         return X_transformed
 
-    def _transform_fused(self, X: pl.DataFrame) -> pl.DataFrame:
+    def _transform_fused(self, X: pl.DataFrame, steps: list[tuple[str, Any]]) -> Any:
         """Run the steps on a large eager frame as one lazy query and collect it once.
 
         Consecutive Gators steps share a single Polars query; a step that does not take a
         LazyFrame (for example an sklearn transformer) gets the collected frame.
         """
-        X_transformed: pl.DataFrame | pl.LazyFrame = X.lazy()
-        for _, transformer in self.steps:
+        X_transformed: Any = X.lazy()
+        for _, transformer in steps:
             if isinstance(X_transformed, pl.LazyFrame) and not _fusable(transformer):
                 X_transformed = X_transformed.collect()
             elif isinstance(X_transformed, pl.DataFrame) and _fusable(transformer):
@@ -333,6 +519,143 @@ class Pipeline(_BaseTransformer):
         if isinstance(X_transformed, pl.LazyFrame):
             X_transformed = X_transformed.collect()
         return X_transformed
+
+    def _row_wise_steps(self) -> list[tuple[str, Any]]:
+        """Return the preprocessing steps with the row-removing ones left out.
+
+        Nested pipelines are expanded, so their row-removing steps are left out too.
+        """
+        steps: list[tuple[str, Any]] = []
+        for name, step in self.steps[:-1] if self._model is not None else self.steps:
+            if isinstance(step, Pipeline):
+                steps.extend((f"{name}__{inner}", s) for inner, s in step._row_wise_steps())
+            elif not isinstance(step, _RowFilterMixin):
+                steps.append((name, step))
+        return steps
+
+    def _model_input(self, X: Any) -> Any:
+        """Return the input of the last step, with one row per row of ``X``."""
+        self.check_is_fitted()
+        if self._model is not None:
+            steps = self._row_wise_steps()
+        else:  # the last step transforms and predicts, such as KMeans
+            steps = self[:-1]._row_wise_steps()
+        height = X.height if isinstance(X, pl.DataFrame) else None
+        out = self._run_steps(X, steps)
+        if self._handoff is not None:
+            out = self._handoff.transform(out)
+        elif isinstance(out, pl.LazyFrame):
+            out = out.collect()
+        if height is not None and out.shape[0] != height:
+            raise ValueError(
+                f"The preprocessing steps returned {out.shape[0]} rows for {height} input rows, "
+                "so predictions cannot be matched to the input."
+            )
+        return out
+
+    @available_if(_final_has("predict"))
+    def predict(self, X: pl.DataFrame | pl.LazyFrame, **params: Any) -> Any:
+        """Preprocess ``X`` and predict with the final model.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Input frame. Row-removing steps are skipped.
+        **params : Any
+            Extra arguments for the model's ``predict``.
+
+        Returns
+        -------
+        numpy.ndarray
+            One prediction per row of ``X``.
+        """
+        return self.steps[-1][1].predict(self._model_input(X), **params)
+
+    @available_if(_final_has("predict_proba"))
+    def predict_proba(self, X: pl.DataFrame | pl.LazyFrame, **params: Any) -> Any:
+        """Preprocess ``X`` and return the class probabilities of the final model.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Input frame. Row-removing steps are skipped.
+        **params : Any
+            Extra arguments for the model's ``predict_proba``.
+
+        Returns
+        -------
+        numpy.ndarray
+            Array of shape (rows, classes), with the classes in the order of ``classes_``.
+        """
+        return self.steps[-1][1].predict_proba(self._model_input(X), **params)
+
+    @available_if(_final_has("decision_function"))
+    def decision_function(self, X: pl.DataFrame | pl.LazyFrame, **params: Any) -> Any:
+        """Preprocess ``X`` and return the decision function of the final model.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Input frame. Row-removing steps are skipped.
+        **params : Any
+            Extra arguments for the model's ``decision_function``.
+
+        Returns
+        -------
+        numpy.ndarray
+            Confidence scores.
+        """
+        return self.steps[-1][1].decision_function(self._model_input(X), **params)
+
+    @available_if(_final_has("score"))
+    def score(
+        self, X: pl.DataFrame | pl.LazyFrame, y: Any = None, sample_weight: Any = None
+    ) -> float:
+        """Preprocess ``X`` and return the score of the final model.
+
+        Parameters
+        ----------
+        X : pl.DataFrame or pl.LazyFrame
+            Input frame. Row-removing steps are skipped, so every row is scored.
+        y : pl.Series, array-like or None, default=None
+            True target.
+        sample_weight : array-like or None, default=None
+            Weights passed to the model's ``score``.
+
+        Returns
+        -------
+        float
+            Mean accuracy for a classifier, R² for a regressor.
+        """
+        params = {} if sample_weight is None else {"sample_weight": sample_weight}
+        return self.steps[-1][1].score(self._model_input(X), _to_label_array(y), **params)
+
+    @property
+    def classes_(self) -> Any:
+        """Class labels known to the final model."""
+        return self.steps[-1][1].classes_
+
+    def __sklearn_tags__(self) -> Any:
+        """Return the tags of the final model, so sklearn sees a classifier or a regressor."""
+        tags = super().__sklearn_tags__()
+        if self._model is not None:
+            model_tags = get_tags(self._model)
+            tags.estimator_type = model_tags.estimator_type
+            tags.classifier_tags = model_tags.classifier_tags
+            tags.regressor_tags = model_tags.regressor_tags
+            tags.target_tags = model_tags.target_tags
+        return tags
+
+    def _compute_feature_names_out(self) -> list[str]:
+        """Return the output columns, or the columns the model receives."""
+        if self._handoff is not None:
+            return self._handoff.get_feature_names_out()
+        steps = self.steps[:-1] if self._model is not None else self.steps
+        if steps and isinstance(steps[-1][1], ModelHandoff):
+            return steps[-1][1].get_feature_names_out()
+        if self._model is not None:
+            return self[:-1].get_feature_names_out()
+        return super()._compute_feature_names_out()
 
     def transform_x_y(
         self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
@@ -376,6 +699,7 @@ class Pipeline(_BaseTransformer):
         ([1, 2], [0, 1])
         """
         self.check_is_fitted()
+        self._require_transform("transform_x_y")
         X_transformed = X
         for step_idx, (name, transformer) in enumerate(self.steps):
             if self.verbose:
@@ -440,7 +764,11 @@ class Pipeline(_BaseTransformer):
         return X
 
     def fit_transform(
-        self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None
+        self,
+        X: pl.DataFrame | pl.LazyFrame,
+        y: pl.Series | None = None,
+        sample_weight: Any = None,
+        **fit_params: Any,
     ) -> pl.DataFrame | pl.LazyFrame:
         """Fit all transformers and transform the data.
 
@@ -454,6 +782,10 @@ class Pipeline(_BaseTransformer):
             before fitting, and the result is returned as a LazyFrame.
         y : pl.Series, default=None
             Target series for supervised transformers.
+        sample_weight : array-like or None, default=None
+            One weight per row of ``X``, passed to every step whose ``fit`` accepts it.
+        **fit_params : Any
+            Parameters for the ``fit`` of one step, named ``step__parameter``.
 
         Returns
         -------
@@ -462,12 +794,18 @@ class Pipeline(_BaseTransformer):
             step are fitted on the realigned ``y``; call ``transform_x_y(X, y)`` to get
             that target as well.
         """
-        return self._fit_transform_x_y(X, y)[0]
+        return self._fit_transform_x_y(X, y, sample_weight=sample_weight, **fit_params)[0]
 
     def _fit_transform_x_y(
-        self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
+        self,
+        X: pl.DataFrame | pl.LazyFrame,
+        y: Any = None,
+        sample_weight: Any = None,
+        **fit_params: Any,
     ) -> tuple[pl.DataFrame, Any]:
         """Fit and transform every step, threading the realigned ``y`` through them."""
+        self._require_transform("fit_transform")
+        routed = self._route_fit_params(sample_weight, fit_params)
         if isinstance(X, pl.LazyFrame):
             X = X.collect()
         X_transformed = X
@@ -478,7 +816,10 @@ class Pipeline(_BaseTransformer):
                 in_stats = _step_stats(X_transformed)
 
             # Fit and transform the data, honouring any custom fit_transform
-            X_transformed, y = _step_fit_transform_x_y(name, transformer, X_transformed, y)
+            X_in = X_transformed
+            params = routed.pop(name)
+            X_transformed, y = _step_fit_transform_x_y(name, transformer, X_in, y, params)
+            _realign_weights(routed, name, transformer, X_in, X_transformed)
 
             if self.verbose:
                 elapsed = time.perf_counter() - t0
@@ -521,7 +862,8 @@ class Pipeline(_BaseTransformer):
             if hasattr(transformer, "get_params"):
                 try:
                     # Try with deep parameter (gators/sklearn convention)
-                    transformer_params = transformer.get_params(deep=False)
+                    # A model also lists nested parameters, so they can be tuned
+                    transformer_params = transformer.get_params(deep=_is_model(transformer))
                 except TypeError:
                     # Transformer doesn't accept deep parameter
                     try:
@@ -570,7 +912,13 @@ class Pipeline(_BaseTransformer):
         False
         """
         cloned_steps = [
-            (name, type(transformer)(**transformer.get_params()))
+            (
+                name,
+                type(transformer)(**transformer.get_params())
+                if isinstance(transformer, _BaseTransformer)
+                and not isinstance(transformer, Pipeline)
+                else _sklearn_clone(transformer),
+            )
             for name, transformer in self.steps
         ]
         return Pipeline(steps=cloned_steps, verbose=self.verbose)
@@ -699,6 +1047,7 @@ class Pipeline(_BaseTransformer):
             col_map: dict[str, list[str]] = dict(getattr(transformer, "_column_mapping", {}) or {})
             # Reverse map: generated_name → source_name (for renamed/encoded cols)
             reverse: dict[str, str] = {v: k for k, values in col_map.items() for v in values}
+            reverse.update(indicator_columns(transformer))
             # Collect all column names this transformer uses as source inputs
             subset: list[str] = _transformer_source_columns(transformer)
 
@@ -734,6 +1083,7 @@ class Pipeline(_BaseTransformer):
         Walks backward from the desired output, keeping only steps that either
         create or operate inplace on at least one requested column.  Steps that
         exclusively produce columns absent from ``output_cols`` are dropped.
+        A final model step is left out.
 
         The returned pipeline is already fitted (the individual transformers
         carry their learned state); it can be called with ``transform()``
@@ -799,8 +1149,8 @@ class Pipeline(_BaseTransformer):
         for i in range(len(self.steps) - 1, -1, -1):
             _, transformer = self.steps[i]
             before = set(col_at[i])
-            after  = set(col_at[i + 1])
-            new_cols    = after - before
+            after = set(col_at[i + 1])
+            new_cols = after - before
             subset_cols = set(_transformer_source_columns(transformer))
 
             if new_cols & needed:
@@ -810,7 +1160,9 @@ class Pipeline(_BaseTransformer):
                 passthrough = (before - new_cols) & (set(self._input_columns) | subset_cols)
                 keep_indices.append(i)
                 needed = (needed - new_cols) | subset_cols | passthrough
-            elif not new_cols and subset_cols & needed & before:
+            elif (
+                not new_cols - set(indicator_columns(transformer)) and subset_cols & needed & before
+            ):
                 # Step modifies values inplace on needed columns — no new dependencies
                 keep_indices.append(i)
 
@@ -827,6 +1179,7 @@ class Pipeline(_BaseTransformer):
         # Deepcopy kept transformers and restrict their subset/mappings to
         # columns actually available in the trimmed context.
         import copy
+
         narrowed: list[tuple[str, Any]] = []
         for j, i in enumerate(sorted_keep):
             name, transformer = self.steps[i]
@@ -840,9 +1193,7 @@ class Pipeline(_BaseTransformer):
             # so its fitted schema (checked at transform) is narrowed to match.
             if isinstance(t, _BaseTransformer):
                 t._input_columns = [c for c in t._input_columns if c in available]
-                t._input_dtypes = {
-                    c: d for c, d in t._input_dtypes.items() if c in available
-                }
+                t._input_dtypes = {c: d for c, d in t._input_dtypes.items() if c in available}
             new_subset = set(getattr(t, "_subset", None) or [])
 
             # Restrict column-keyed fitted dicts to available columns — but only when
@@ -850,8 +1201,16 @@ class Pipeline(_BaseTransformer):
             # _column_mapping). Feature generators (RowStatisticsFeatures, HHIFeatures,
             # GeneralizedRatioFeatures, …) key these dicts by synthetic group names
             # instead, so pruning by column availability would wipe them out entirely.
-            for attr in ("_offset", "_scale", "_statistics", "_median",
-                         "_clip_bounds", "_column_mapping", "_bins", "_labels"):
+            for attr in (
+                "_offset",
+                "_scale",
+                "_statistics",
+                "_median",
+                "_clip_bounds",
+                "_column_mapping",
+                "_bins",
+                "_labels",
+            ):
                 val = getattr(t, attr, None)
                 if isinstance(val, dict) and set(val) <= orig_subset:
                     setattr(t, attr, {k: v for k, v in val.items() if k in new_subset})
@@ -861,6 +1220,5 @@ class Pipeline(_BaseTransformer):
         new_pipe = Pipeline(steps=narrowed, verbose=self.verbose)
         new_pipe._is_fitted = True
         new_pipe._input_columns = list(self._input_columns)
-        new_pipe._input_dtypes  = dict(self._input_dtypes)
+        new_pipe._input_dtypes = dict(self._input_dtypes)
         return new_pipe
-

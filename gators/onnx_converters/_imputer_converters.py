@@ -13,19 +13,21 @@ IterativeImputer  : initial-stats fill + sequential linear regression
                     Exact for max_iter=1; approximated (single pass) for max_iter>1.
 StringImputer     : Where(Equal(input, ""), fill_const_str, input)
                     Convention: Polars null strings must be fed as "" (empty string).
+KNNImputer        : brute-force nearest-neighbour search over the stored training rows.
 
-Not supported
--------------
-KNNImputer       : requires nearest-neighbour search over training data.
+``add_indicator=True`` adds one missing-value indicator per imputed column.
 """
 from __future__ import annotations
 
+import functools
 from decimal import Decimal
 from typing import Any
 
+from ..imputers._indicator import indicator_columns
 from ..imputers.boolean_imputer import BooleanImputer
 from ..imputers.groupby_imputer import GroupByImputer
 from ..imputers.iterative_imputer import IterativeImputer
+from ..imputers.knn_imputer import _INT_DTYPES, KNNImputer
 from ..imputers.numeric_imputer import NumericImputer
 from ..imputers.string_imputer import StringImputer
 from ._converters import (
@@ -35,6 +37,7 @@ from ._converters import (
     to_onnx_nodes,
 )
 from ._exceptions import OnnxNotSupportedError
+from ._feature_generation_converters import _missing_indicator_nodes
 from ._output_columns import get_output_columns  # noqa: F401
 
 try:
@@ -56,6 +59,46 @@ def _make_init(name: str, value: float, onnx_type: int) -> onnx.TensorProto:
     )
 
 
+def _with_indicators(converter: Any) -> Any:
+    """Append the ``add_indicator=True`` columns to the graph an imputer converter builds."""
+
+    @functools.wraps(converter)
+    def wrapper(
+        transformer: Any,
+        input_names: dict[str, str],
+        output_names: dict[str, str],
+        errors: str = "raise",
+    ) -> tuple[list, list]:
+        indicators = indicator_columns(transformer)
+        # An input column named like an indicator is still read (IterativeImputer may use it
+        # as a feature), but the indicator overwrites it: its pass-through goes nowhere.
+        kept = {
+            col: f"{name}__overwritten" if col in indicators and col in input_names else name
+            for col, name in output_names.items()
+        }
+        nodes, initializers = converter(transformer, input_names, kept, errors=errors)
+        for indicator, col in indicators.items():
+            if col in input_names and indicator in output_names:
+                onnx_type = get_input_onnx_type(transformer, col)
+                nodes += _missing_indicator_nodes(
+                    input_names[col], output_names[indicator], onnx_type, TensorProto.FLOAT
+                )
+        return nodes, initializers
+
+    return wrapper
+
+
+def _imputer_output_type(transformer: Any, col: str) -> int:
+    # Indicators are FLOAT whatever float_datatype is, like the ones of IsNull.
+    if col in indicator_columns(transformer):
+        return TensorProto.FLOAT
+    return get_output_onnx_type.dispatch(object)(transformer, col)
+
+
+for _imputer in (NumericImputer, GroupByImputer, IterativeImputer, KNNImputer):
+    get_output_onnx_type.register(_imputer, _imputer_output_type)
+
+
 # Strategies that compute fill values from the batch at transform time — not storable as ONNX initializers.
 _IMPUTER_UNFIXED_STRATEGIES = frozenset({"forward", "backward", "interpolate"})
 
@@ -63,6 +106,7 @@ _IMPUTER_UNFIXED_STRATEGIES = frozenset({"forward", "backward", "interpolate"})
 # ── NumericImputer ────────────────────────────────────────────────────────────
 
 @to_onnx_nodes.register(NumericImputer)
+@_with_indicators
 def _numeric_imputer_to_onnx_nodes(
     transformer: NumericImputer,
     input_names: dict[str, str],
@@ -171,6 +215,7 @@ def _boolean_imputer_output_type(transformer: BooleanImputer, col: str) -> int:
 
 
 @to_onnx_nodes.register(BooleanImputer)
+@_with_indicators
 def _boolean_imputer_to_onnx_nodes(
     transformer: BooleanImputer,
     input_names: dict[str, str],
@@ -214,6 +259,7 @@ def _boolean_imputer_to_onnx_nodes(
 # ── IterativeImputer ──────────────────────────────────────────────────────────
 
 @to_onnx_nodes.register(IterativeImputer)
+@_with_indicators
 def _iterative_imputer_to_onnx_nodes(
     transformer: IterativeImputer,
     input_names: dict[str, str],
@@ -402,6 +448,7 @@ def _string_imputer_output_type(transformer: StringImputer, col: str) -> int:
 
 
 @to_onnx_nodes.register(StringImputer)
+@_with_indicators
 def _string_imputer_to_onnx_nodes(
     transformer: StringImputer,
     input_names: dict[str, str],
@@ -467,6 +514,7 @@ def _groupby_imputer_input_type(transformer: GroupByImputer, col: str) -> int:
 
 
 @to_onnx_nodes.register(GroupByImputer)
+@_with_indicators
 def _groupby_imputer_to_onnx_nodes(
     transformer: GroupByImputer,
     input_names: dict[str, str],
@@ -539,13 +587,11 @@ def _groupby_imputer_to_onnx_nodes(
 
 
 # ── KNNImputer (ROADMAP G1) ───────────────────────────────────────────────────
-# Supersedes the "Not supported" note in the module docstring. The import sits here
-# so this block can be appended without touching the header.
-
-from ..imputers.knn_imputer import _INT_DTYPES, KNNImputer  # noqa: E402
+# Supersedes the "Not supported" note in the module docstring.
 
 
 @to_onnx_nodes.register(KNNImputer)
+@_with_indicators
 def _knn_imputer_to_onnx_nodes(
     transformer: KNNImputer,
     input_names: dict[str, str],

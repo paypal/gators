@@ -7,6 +7,7 @@ import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _first_row, _schema
+from ..transformer._weights import WEIGHT
 
 HandleUnknown = Literal["value", "error", "null"]
 HandleMissing = Literal["category", "value", "error", "null"]
@@ -55,18 +56,37 @@ def _per_column(X: pl.DataFrame, columns: Collection[str], query: Any) -> list[p
 
 
 def _category_counts(
-    X: pl.DataFrame, columns: Collection[str], *, maintain_order: bool = False
+    X: pl.DataFrame,
+    columns: Collection[str],
+    *,
+    maintain_order: bool = False,
+    weights: pl.Series | None = None,
 ) -> list[pl.DataFrame]:
     """Return the row count of every category (null included) of each column.
 
     One frame per column, with the column and ``COUNT``; with ``maintain_order`` the
     categories are in order of first appearance.
     """
+    if weights is None:
+        count = pl.len().alias(COUNT)
+    else:
+        X = X.with_columns(weights)
+        count = pl.col(WEIGHT).sum().alias(COUNT)
     return _per_column(
         X,
         columns,
-        lambda lf, col: lf.group_by(col, maintain_order=maintain_order).len(name=COUNT),
+        lambda lf, col: lf.group_by(col, maintain_order=maintain_order).agg(count),
     )
+
+
+def _count_threshold(min_count: float, total: float) -> float:
+    """Return the smallest count (or total weight) a category needs under ``min_count``.
+
+    ``min_count=1`` keeps every category seen, even one whose total weight is below 1.
+    """
+    if min_count == 1:
+        return 0.0
+    return min_count if min_count > 1 else min_count * total
 
 
 def _replace_expr(

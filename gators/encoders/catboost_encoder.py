@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import cast
+from typing import Any, cast
 
 import polars as pl
 from pydantic import Field, PositiveFloat
 
-from ._base_encoder import COUNT, _BaseEncoder, _per_column
+from ..transformer._weights import WEIGHT, weighted_mean, weighted_rows
+from ._base_encoder import COUNT, _BaseEncoder, _count_threshold, _per_column
 
 
 class CatBoostEncoder(_BaseEncoder):
@@ -69,7 +70,9 @@ class CatBoostEncoder(_BaseEncoder):
         """Encode unknown categories as the target mean unless ``unknown_value`` is set."""
         return self.global_mean_
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "CatBoostEncoder":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "CatBoostEncoder":
         """Fit the transformer by computing CatBoost ordered target statistics.
 
         Parameters
@@ -78,6 +81,11 @@ class CatBoostEncoder(_BaseEncoder):
             Input DataFrame with categorical columns.
         y : pl.Series, default=None
             Target series (binary or continuous). Required for CatBoostEncoder.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. A row sees the total weight
+            of the rows before it, so a weight of 2 is not the same as two copies of the
+            row, the second of which would see the first.
 
         Returns
         -------
@@ -92,6 +100,9 @@ class CatBoostEncoder(_BaseEncoder):
         if y is None:
             raise ValueError("CatBoostEncoder requires a target variable 'y'")
 
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
                 col
@@ -100,27 +111,41 @@ class CatBoostEncoder(_BaseEncoder):
             ]
 
         # Calculate global mean
-        self.global_mean_ = cast(float, y.mean())
+        X_y = X.select(self._subset).with_columns(y.alias("__target__"))
+        if weights is None:
+            self.global_mean_ = cast(float, y.mean())
+        else:
+            X_y = X_y.with_columns(weights)
+            self.global_mean_ = X_y.select(weighted_mean(pl.col("__target__"))).item()
 
-        min_threshold_count = self.min_count if self.min_count >= 1 else self.min_count * len(X)
+        n = float(weights.sum()) if weights is not None else len(X)
+        min_threshold_count = _count_threshold(self.min_count, n)
 
         prior = self.smoothing * self.global_mean_
         target = pl.col("__target__")
 
+        if weights is None:
+            earlier, seen = target.cum_sum(), target.cum_count()
+            own, one = target, pl.lit(1)
+            aggs = [pl.col("__encoding__").mean(), pl.len().alias(COUNT)]
+        else:
+            one = pl.when(target.is_not_null()).then(pl.col(WEIGHT))
+            own = target * pl.col(WEIGHT)
+            earlier, seen = own.cum_sum(), one.cum_sum()
+            aggs = [weighted_mean(pl.col("__encoding__")), pl.col(WEIGHT).sum().alias(COUNT)]
+        kept = [WEIGHT] if weights is not None else []
+
         def query(lf: pl.LazyFrame, col: str) -> pl.LazyFrame:
             # Ordered statistic of each row: smoothed target mean of the earlier rows of
             # its category (the cumulative sums minus the row's own target).
-            ordered = (target.cum_sum().over(col) - target + prior) / (
-                target.cum_count().over(col) - 1 + self.smoothing
-            )
+            ordered = (earlier.over(col) - own + prior) / (seen.over(col) - one + self.smoothing)
             return (
-                lf.select(pl.col(col), ordered.alias("__encoding__"))
+                lf.select(pl.col(col), ordered.alias("__encoding__"), *kept)
                 .group_by(col)
-                .agg(pl.col("__encoding__").mean(), pl.len().alias(COUNT))
+                .agg(aggs)
                 .filter(pl.col(COUNT) >= min_threshold_count)
             )
 
-        X_y = X.select(self._subset).with_columns(y.alias("__target__"))
         self.mapping_ = {
             col: dict(zip(d[col].to_list(), d["__encoding__"].to_list(), strict=True))
             for col, d in zip(self._subset, _per_column(X_y, self._subset, query), strict=True)

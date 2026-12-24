@@ -209,6 +209,39 @@ def _isnull_output_onnx_type(transformer: IsNull, col: str) -> int:
     return _isnull_input_onnx_type(transformer, col)
 
 
+def _missing_indicator_nodes(in_name: str, out_name: str, in_type: int, out_type: int) -> list:
+    """Return the nodes that write 1 where ``in_name`` is missing and 0 elsewhere."""
+    nodes = []
+    # Named after the output too: IsNull and an imputer may flag the same tensor.
+    bool_name = f"{in_name}__{out_name}__bool"
+    if in_type == TensorProto.STRING:
+        # Null strings arrive as "" after fill_null(""); map "" → 1, others → 0
+        nodes.append(
+            oh.make_node(
+                "LabelEncoder",
+                inputs=[in_name],
+                outputs=[bool_name],
+                domain="ai.onnx.ml",
+                keys_strings=[""],
+                values_int64s=[1],
+                default_int64=0,
+            )
+        )
+    elif in_type in (TensorProto.FLOAT, TensorProto.DOUBLE):
+        nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[bool_name]))
+    else:
+        # ONNX IsNaN only accepts float tensors; integer columns carry no null
+        # representation once exported, so cast first (always evaluates to False).
+        float_name = f"{in_name}__{out_name}__f32"
+        nodes.append(
+            oh.make_node("Cast", inputs=[in_name], outputs=[float_name], to=TensorProto.FLOAT)
+        )
+        nodes.append(oh.make_node("IsNaN", inputs=[float_name], outputs=[bool_name]))
+    # cast_type must never be STRING or DOUBLE
+    nodes.append(_cast_numeric(bool_name, out_name, out_type))
+    return nodes
+
+
 @to_onnx_nodes.register(IsNull)
 def _isnull_to_onnx(
     transformer: IsNull,
@@ -223,31 +256,10 @@ def _isnull_to_onnx(
             continue
         in_name = input_names[orig_col]
         out_name = output_names.get(null_col, null_col)
-        bool_name = f"{in_name}__IsNull__bool"
         onnx_type = get_input_onnx_type(transformer, orig_col)
-        if onnx_type == TensorProto.STRING:
-            # Null strings arrive as "" after fill_null(""); map "" → 1, others → 0
-            nodes.append(
-                oh.make_node(
-                    "LabelEncoder",
-                    inputs=[in_name],
-                    outputs=[bool_name],
-                    domain="ai.onnx.ml",
-                    keys_strings=[""],
-                    values_int64s=[1],
-                    default_int64=0,
-                )
-            )
-        elif onnx_type in (TensorProto.FLOAT, TensorProto.DOUBLE):
-            nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[bool_name]))
-        else:
-            # ONNX IsNaN only accepts float tensors; integer columns carry no null
-            # representation once exported, so cast first (always evaluates to False).
-            float_name = f"{in_name}__IsNull__f32"
-            nodes.append(oh.make_node("Cast", inputs=[in_name], outputs=[float_name], to=TensorProto.FLOAT))
-            nodes.append(oh.make_node("IsNaN", inputs=[float_name], outputs=[bool_name]))
-        # null indicator is always FLOAT (0/1); cast_type must never be STRING or DOUBLE
-        nodes.append(_cast_numeric(bool_name, out_name, dtype_onnx_type(transformer.dtype)))
+        nodes += _missing_indicator_nodes(
+            in_name, out_name, onnx_type, dtype_onnx_type(transformer.dtype)
+        )
     return nodes, []
 
 

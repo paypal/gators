@@ -7,8 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Model handoff**: `ModelHandoff` converts a frame to a C-contiguous NumPy array, integer
+  category codes or an Arrow table, with the column order and dtypes recorded in `fit`; it lists
+  the category columns in `categorical_features_` and `categorical_indices_` (P4).
+- **Final model step**: `Pipeline` can end with an estimator and then has `predict`,
+  `predict_proba`, `decision_function`, `score` and `classes_`. The model gets a float64 NumPy
+  array unless a `ModelHandoff` comes before it. Prediction keeps every row: steps that remove
+  rows act only in `fit` (P2).
+- **Target transformation**: `TransformedTargetRegressor` fits a regressor on a target
+  transformed by any gators transformer with an `inverse_transform`, and maps predictions back (N3).
+- **JSON persistence**: `save("x.json")` writes a fitted transformer or pipeline as versioned JSON,
+  which `load` reads without running code; other file names keep using pickle. Models and Python
+  functions cannot be saved as JSON and raise `SerializationError` (P3).
+- **Sample weights**: `fit(sample_weight=)` on the scalers, imputers, encoders, discretizers and
+  feature selectors that learn statistics from the rows. `Pipeline.fit(sample_weight=)` passes the
+  weights to each step that accepts them, and `step__parameter` reaches a single step. Not covered:
+  `KNNImputer`, `MinmaxScaler`, `MaxAbsScaler`, `SelectKBest`, `SelectPercentile`, `PSIFilter` and
+  `FeatureStabilitySelector` (T1).
+- **Data-quality checks**: `DataQualityCheck` records null rates, ranges and categories in `fit`,
+  then warns or raises in `transform` when a frame departs from them; `report(X)` returns the
+  results as a frame (T2).
+- **List and struct columns**: `MultiHotEncoder`, `ListFeatures` and `UnnestStruct` (N1).
+- **Missing-value indicators**: `add_indicator=True` on every imputer adds the columns `IsNull`
+  would (N2).
+- **ONNX export of string transformers**: `CharacterStatistics`, `ExtractSubstring`, `Length`,
+  `NGram`, `Occurrences`, `PatternDetector`, `RegexExtractFeatures`, `StringSimilarity` and
+  `WordStatistics` export to graphs using `onnxruntime-extensions` ops. The new `onnx-extensions`
+  extra installs what is needed to run them. The graphs read a null string as `""` (O1).
+
 ### Changed
 
+- ONNX export no longer raises `OnnxNotSupportedError`, or passes the step through with
+  `errors="coerce"`, for the nine string transformers listed above (O1).
+- ONNX graphs of discretizers with up to 10 edges per column add up their comparisons directly:
+  1.24× the speed of Polars at 100,000 rows on the `impute_clip_discretize` benchmark, from 0.72×.
+  The graph is larger (20 kB, from 12 kB). Export models again to get it (O2).
 - **Breaking:** `StandardScaler` divides by the population standard deviation (`ddof=0`),
   as scikit-learn does, instead of the sample one (`ddof=1`); outputs now match
   `sklearn.preprocessing.StandardScaler`.
@@ -98,6 +133,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ONNX export: discretizers put integer values in the wrong bin when a bin edge was fractional.
+  Export these models again to get the fix.
 - `NGram` and `TfidfFeatures` no longer fail with a duplicate-column error when two terms map
   to the same column name (e.g. `error` and `error!`); later ones get a `__2`, `__3` suffix.
 - `DiffFeatures` refitted with fewer `reference_dates` no longer keeps the dropped columns'

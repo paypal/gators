@@ -8,6 +8,7 @@ Column Operations
 * :class:`~gators.data_cleaning.drop_columns.DropColumns` - Drop specified columns
 * :class:`~gators.data_cleaning.rename_columns.RenameColumns` - Rename columns
 * :class:`~gators.data_cleaning.select_columns.SelectColumns` - Retain only specified columns
+* :class:`~gators.data_cleaning.unnest_struct.UnnestStruct` - Flatten struct columns into one column per field
 
 Quality Filters
 ---------------

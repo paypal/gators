@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
 from concurrent.futures import ThreadPoolExecutor
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import polars as pl
 from pydantic import Field, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._weights import weighted_quantiles, weighted_rows
 
 # Same constant as sklearn: values this close to the fitted bounds map to the bounds,
 # and the normal output is clipped to norm.ppf(BOUNDS_THRESHOLD) and its mirror.
@@ -148,7 +149,9 @@ class QuantileTransformer(_BaseTransformer):
     _references: list[float] = PrivateAttr(default_factory=list)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "QuantileTransformer":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "QuantileTransformer":
         """Fit the transformer by computing the quantiles of each column.
 
         Parameters
@@ -157,12 +160,18 @@ class QuantileTransformer(_BaseTransformer):
             Input DataFrame to fit.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         QuantileTransformer
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [col for col, dtype in X.schema.items() if dtype.is_numeric()]
         self._column_mapping = {}
@@ -177,7 +186,12 @@ class QuantileTransformer(_BaseTransformer):
         if not self._subset:
             self._quantiles = {}
             return self
-        quantiles = _column_quantiles(X, self._subset, references)
+        if weights is None:
+            quantiles = _column_quantiles(X, self._subset, references)
+        else:
+            quantiles = np.column_stack(
+                [weighted_quantiles(X[col], weights, references) for col in self._subset]
+            )
         self._quantiles = {
             col: quantiles[:, i].tolist() for i, col in enumerate(self._subset)
         }

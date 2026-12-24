@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import polars as pl
 import polars.selectors as cs
-from pydantic import Field, field_validator
+from pydantic import Field, PrivateAttr, field_validator
 
 from ._base_clipper import _BaseClipper
 
@@ -117,6 +117,7 @@ class CustomClipper(_BaseClipper):
 
     lower_bounds: dict[str, float] | None = Field(default=None)
     upper_bounds: dict[str, float] | None = Field(default=None)
+    _columns: list[str] = PrivateAttr(default_factory=list)
 
     @field_validator("lower_bounds", "upper_bounds")
     @classmethod

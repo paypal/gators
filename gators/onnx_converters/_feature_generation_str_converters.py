@@ -17,16 +17,8 @@ Startswith      : RegexFullMatch (opset 20) on the escaped prefix followed by an
 Endswith        : RegexFullMatch (opset 20) on anything followed by the escaped suffix
 Contains        : StringSplit(delimiter=substring) → Greater(_sz, 1)
 
-Not supported (no ONNX string-length operator)
------------------------------------------------
-Length
-
-Not supported (no ONNX-representable equivalent)
---------------------------------------------------
-CharacterStatistics, NGram, Occurrences, PatternDetector, RegexExtractFeatures
-StringSimilarity : fuzzy string distance (Levenshtein/Jaro-Winkler) has no ONNX operator
-WordStatistics   : variable-length whitespace tokenization + list aggregates
-                   (n_unique_words in particular) have no practical ONNX equivalent
+The transformers that need the ``onnxruntime-extensions`` custom ops are in
+``_feature_generation_str_ext_converters``.
 
 Notes
 -----
@@ -51,9 +43,7 @@ import polars as pl
 from ..feature_generation_str.combine_features import CombineFeatures
 from ..feature_generation_str.contains import Contains
 from ..feature_generation_str.endswith import Endswith
-from ..feature_generation_str.extract_substring import ExtractSubstring
 from ..feature_generation_str.interaction_features import InteractionFeatures
-from ..feature_generation_str.length import Length
 from ..feature_generation_str.lower import Lower
 from ..feature_generation_str.split import Split
 from ..feature_generation_str.split_extract import SplitExtract
@@ -487,54 +477,6 @@ def _cf_to_onnx_nodes(
             nodes.append(oh.make_node("Identity", inputs=[current], outputs=[out_name]))
 
     return nodes, initializers
-
-
-# ── ExtractSubstring ──────────────────────────────────────────────────────────
-
-
-@get_input_onnx_type.register(ExtractSubstring)
-def _extract_substring_input_type(transformer: ExtractSubstring, col: str) -> int:
-    end_str = "None" if transformer.end is None else str(transformer.end)
-    new_cols = {f"{c}__start{transformer.start}_end{end_str}" for c in (transformer._subset or [])}
-    # Source columns and their extracted substrings are both STRING
-    if col in set(transformer._subset or []) or col in new_cols:
-        return TensorProto.STRING
-    return _to_onnx_type(getattr(transformer, "_input_dtypes", {}).get(col))
-
-
-@get_output_onnx_type.register(ExtractSubstring)
-def _extract_substring_output_type(transformer: ExtractSubstring, col: str) -> int:
-    declared = resolve_declared_output_dtype(transformer, col)
-    if declared is not None:
-        return declared
-    return _extract_substring_input_type(transformer, col)
-
-
-@to_onnx_nodes.register(ExtractSubstring)
-def _extract_substring_to_onnx_nodes(
-    transformer: ExtractSubstring,
-    input_names: dict[str, str],
-    output_names: dict[str, str],
-    errors: str = "raise",
-) -> tuple[list, list]:
-    """No ONNX string-slice op — coerce emits Identity pass-throughs."""
-    if errors == "raise":
-        raise OnnxNotSupportedError(
-            "ExtractSubstring has no ONNX implementation (no string-slice op). "
-            "Use errors='coerce'."
-        )
-    end_str = "None" if transformer.end is None else str(transformer.end)
-    nodes: list[onnx.NodeProto] = []
-    for col, in_name in input_names.items():
-        if col in output_names:
-            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
-    for col in (transformer._subset or []):
-        if col not in input_names:  # pragma: no cover
-            continue
-        new_col = f"{col}__start{transformer.start}_end{end_str}"
-        if new_col in output_names:
-            nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[new_col]]))
-    return nodes, []
 
 
 # ── InteractionFeatures ───────────────────────────────────────────────────────
@@ -1054,23 +996,4 @@ def _ew_to_onnx_nodes(
         output_names,
         "endswith",
         "(?s).*{}",
-    )
-
-
-# ── Length (not supported) ────────────────────────────────────────────────────
-
-@get_input_onnx_type.register(Length)
-def _length_input_type(transformer: Length, col: str) -> int:
-    return TensorProto.STRING if col in (transformer._subset or []) else TensorProto.FLOAT
-
-
-@to_onnx_nodes.register(Length)
-def _length_to_onnx_nodes(
-    transformer: Length,
-    input_names: dict[str, str],
-    output_names: dict[str, str],
-    errors: str = "raise",
-) -> tuple[list, list]:
-    raise OnnxNotSupportedError(
-        "Length cannot be exported to ONNX: the standard ONNX opset has no string-length operator."
     )

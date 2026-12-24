@@ -3,7 +3,7 @@ import functools
 import pickle
 import warnings
 from pathlib import Path
-from typing import Annotated, Any, ClassVar, TypeAlias, cast
+from typing import Annotated, Any, ClassVar, Literal, TypeAlias, cast
 
 import numpy as np
 import polars as pl
@@ -12,6 +12,16 @@ from pydantic import BaseModel, ConfigDict, PlainValidator, PrivateAttr
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 
 from ..exceptions import NotFittedError, SchemaError
+from ._serialization import read_json, write_json
+
+
+def _file_format(path: str | Path, format: str | None) -> str:
+    """Return the persistence format of ``path``: explicit, or from its extension."""
+    if format is None:
+        return "json" if Path(path).suffix.lower() == ".json" else "pickle"
+    if format not in ("pickle", "json"):
+        raise ValueError(f"format must be 'pickle' or 'json', got {format!r}.")
+    return format
 
 
 def _validate_selector(value: Any) -> Any:
@@ -49,6 +59,7 @@ def _with_target(args: tuple, kw: dict) -> tuple[tuple, dict]:
     if "y" in kw:
         return args, {**kw, "y": _as_target(kw["y"])}
     return args, kw
+
 
 ColumnSelection: TypeAlias = list[str] | Selector
 """Type of ``subset``: a list of column names, or a polars selector.
@@ -475,8 +486,7 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
             return X.select(exprs)
         except (pl.exceptions.InvalidOperationError, pl.exceptions.ComputeError) as exc:
             raise SchemaError(
-                f"{type(self).__name__}: could not cast the input frame to the fitted "
-                f"dtypes: {exc}"
+                f"{type(self).__name__}: could not cast the input frame to the fitted dtypes: {exc}"
             ) from exc
 
     def __sklearn_is_fitted__(self) -> bool:
@@ -625,31 +635,61 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         """
         raise NotImplementedError(f"{type(self).__name__} does not support inverse_transform.")
 
-    def save(self, path: str | Path) -> None:
-        """Save the fitted transformer to a file using pickle.
+    def save(self, path: str | Path, format: Literal["pickle", "json"] | None = None) -> None:
+        """Save the fitted transformer to a file.
 
         Parameters
         ----------
         path : str or Path
             Destination file path.
+        format : {'pickle', 'json'}, default=None
+            ``'json'`` writes the parameters and the fitted state as data, with a format
+            version, so that the file can be loaded without running code from it and by a
+            later version of gators. ``'pickle'`` also holds Python functions and models of
+            other libraries. By default, ``'json'`` for a path that ends in ``.json`` and
+            ``'pickle'`` for any other path.
+
+        Raises
+        ------
+        SerializationError
+            If ``format='json'`` and the transformer holds a value without a JSON form, such
+            as a Python function or a scikit-learn model.
         """
+        if _file_format(path, format) == "json":
+            write_json(self, path)
+            return
         with open(path, "wb") as f:
             pickle.dump(self, f)
 
     @classmethod
-    def load(cls, path: str | Path) -> "_BaseTransformer":
-        """Load a fitted transformer from a pickle file.
+    def load(
+        cls, path: str | Path, format: Literal["pickle", "json"] | None = None
+    ) -> "_BaseTransformer":
+        """Load a transformer from a file written by :meth:`save`.
+
+        A pickle file can run any code when it is loaded: load only one that you trust. A path
+        that ends in ``.json`` is never read as pickle unless ``format='pickle'``.
 
         Parameters
         ----------
         path : str or Path
             Source file path.
+        format : {'pickle', 'json'}, default=None
+            Format of the file. By default, ``'json'`` for a path that ends in ``.json`` and
+            ``'pickle'`` for any other path.
 
         Returns
         -------
         _BaseTransformer
             The loaded transformer instance.
+
+        Raises
+        ------
+        SerializationError
+            If a JSON file is not valid, or comes from a newer format version.
         """
+        if _file_format(path, format) == "json":
+            return cast("_BaseTransformer", read_json(path))
         with open(path, "rb") as f:
             return cast("_BaseTransformer", pickle.load(f))  # noqa: S301
 
@@ -723,7 +763,7 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         return self
 
     def fit_transform(
-        self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None
+        self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None, **fit_params: Any
     ) -> pl.DataFrame | pl.LazyFrame:
         """Fit to data, then transform it.
 
@@ -734,6 +774,8 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
             data; the result is then returned as a LazyFrame.
         y : pl.Series or None, default=None
             Target series for supervised transformers.
+        **fit_params : Any
+            Extra arguments for ``fit``, such as ``sample_weight`` where it is supported.
 
         Returns
         -------
@@ -741,8 +783,9 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
             Transformed frame, of the same type as ``X``.
         """
         if isinstance(X, pl.LazyFrame):
-            return cast(pl.DataFrame, self.fit_transform(X.collect(), y)).lazy()
-        return cast(pl.DataFrame, self.fit(X, y).transform(X))
+            out = self.fit_transform(X.collect(), y, **fit_params)
+            return out.lazy() if isinstance(out, pl.DataFrame) else out
+        return cast(pl.DataFrame, self.fit(X, y, **fit_params).transform(X))
 
     def transform_x_y(
         self, X: pl.DataFrame | pl.LazyFrame, y: Any = None
@@ -779,14 +822,16 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):  # type: ign
         """
         return self.transform(X), y
 
-    def _fit_transform_x_y(self, X: pl.DataFrame, y: Any = None) -> tuple[pl.DataFrame, Any]:
+    def _fit_transform_x_y(
+        self, X: pl.DataFrame, y: Any = None, **fit_params: Any
+    ) -> tuple[pl.DataFrame, Any]:
         """Fit on ``(X, y)``, then return ``transform_x_y`` output.
 
         Defaults to ``fit_transform`` (which some transformers override, such as
         leave-one-out style encoders) with ``y`` unchanged. Row-removing transformers
         and ``Pipeline`` override it so ``Pipeline.fit_transform`` realigns ``y``.
         """
-        return cast(pl.DataFrame, self.fit_transform(X, y)), y
+        return cast(pl.DataFrame, self.fit_transform(X, y, **fit_params)), y
 
 
 def _filter_target(y: Any, mask: pl.Series) -> Any:
@@ -856,8 +901,10 @@ class _RowFilterMixin:
         mask = X.select(self._keep_expr(X.schema).alias("keep")).to_series()
         return X.filter(mask), _filter_target(y, mask)
 
-    def _fit_transform_x_y(self, X: pl.DataFrame, y: Any = None) -> tuple[pl.DataFrame, Any]:
+    def _fit_transform_x_y(
+        self, X: pl.DataFrame, y: Any = None, **fit_params: Any
+    ) -> tuple[pl.DataFrame, Any]:
         """Fit on ``(X, y)``, then drop the same rows from ``X`` and ``y``."""
-        self.fit(X, y)  # type: ignore[attr-defined]
+        self.fit(X, y, **fit_params)  # type: ignore[attr-defined]
         X_out, y_out = self.transform_x_y(X, y)
         return cast(pl.DataFrame, X_out), y_out

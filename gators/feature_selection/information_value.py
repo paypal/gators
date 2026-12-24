@@ -4,7 +4,12 @@ import polars as pl
 from ..encoders.woe_encoder import compute_woe_iv
 
 
-def compute_iv(X: pl.DataFrame, y: pl.Series, regularization: float = 0.01) -> pl.DataFrame:
+def compute_iv(
+    X: pl.DataFrame,
+    y: pl.Series,
+    regularization: float = 0.01,
+    weights: pl.Series | None = None,
+) -> pl.DataFrame:
     """
     Compute the Information Value (IV) for each categorical feature in the dataset.
 
@@ -61,7 +66,7 @@ def compute_iv(X: pl.DataFrame, y: pl.Series, regularization: float = 0.01) -> p
     X_filtered = X.select(string_cat_cols)
 
     # Compute WOE/IV statistics and aggregate IV by variable
-    woe_iv_stats = compute_woe_iv(X_filtered, y, regularization=regularization)
+    woe_iv_stats = compute_woe_iv(X_filtered, y, regularization=regularization, weights=weights)
     iv = woe_iv_stats.group_by("variable").agg(pl.col("iv").sum())
     # group_by returns groups in arbitrary order: list the features in input column order.
     position = {col: i for i, col in enumerate(string_cat_cols)}

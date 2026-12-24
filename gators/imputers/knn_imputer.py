@@ -7,6 +7,7 @@ from pydantic import PositiveInt, PrivateAttr
 from scipy.spatial import cKDTree
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._indicator import declare_indicators, indicator_exprs
 
 _NUMERIC_DTYPES = frozenset(
     {
@@ -68,6 +69,9 @@ class KNNImputer(_BaseTransformer):
         - ``'uniform'``: all neighbors contribute equally (plain mean).
         - ``'distance'``: neighbors are weighted by ``1 / (d + ε)`` so that
           closer neighbors have a stronger influence.
+    add_indicator : bool, default=False
+        If ``True``, also add a ``{col}__is_null`` column per imputed column: 1.0 where
+        the value was missing before the imputation, 0.0 elsewhere. NaN counts as missing.
 
     Attributes
     ----------
@@ -90,7 +94,7 @@ class KNNImputer(_BaseTransformer):
     ... })
     >>> imputer = KNNImputer(n_neighbors=2, subset=["age"])
     >>> imputer.fit(X)
-    KNNImputer(n_neighbors=2, subset=['age'], weights='uniform', inplace=True, drop_columns=True)
+    KNNImputer(n_neighbors=2, subset=['age'], weights='uniform', inplace=True, drop_columns=True, add_indicator=False)
     >>> imputer.transform(X)
     shape: (5, 2)
     ┌──────┬────────┐
@@ -114,6 +118,7 @@ class KNNImputer(_BaseTransformer):
     weights: Literal["uniform", "distance"] = "uniform"
     inplace: bool = True
     drop_columns: bool = True
+    add_indicator: bool = False
 
     _train_df_: pl.DataFrame = PrivateAttr(default_factory=pl.DataFrame)
     _global_stats_: dict[str, float] = PrivateAttr(default_factory=dict)
@@ -183,6 +188,7 @@ class KNNImputer(_BaseTransformer):
             for col, val in zip(self._subset, stats, strict=False)
         }
 
+        declare_indicators(self)
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -203,8 +209,9 @@ class KNNImputer(_BaseTransformer):
 
         null_mask = X.select([pl.col(c).is_null() for c in self._subset]).to_numpy()
         query_rows = np.flatnonzero(null_mask.any(axis=1))
+        indicators = indicator_exprs(self, X.schema)
         if len(query_rows) == 0:
-            return X
+            return X.with_columns(indicators)
 
         n = X.height
         # Global-median estimate for every query row; KNN overwrites the rows that have at
@@ -230,7 +237,7 @@ class KNNImputer(_BaseTransformer):
                 values = np.round(values)
             fill = pl.Series(values).fill_nan(None).cast(dtype)
             fills.append(pl.col(col).fill_null(fill))
-        return X.with_columns(fills)
+        return X.with_columns(fills + indicators)
 
     def _knn_estimates(self, feats: np.ndarray, estimates: np.ndarray) -> None:
         """Overwrite ``estimates`` with the KNN estimate of every row that has a feature.

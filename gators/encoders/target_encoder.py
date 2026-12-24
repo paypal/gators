@@ -5,7 +5,14 @@ import numpy as np
 import polars as pl
 from pydantic import Field, NonNegativeFloat, PrivateAttr
 
-from ._base_encoder import COUNT, InverseTables, _BaseEncoder, _per_column
+from ..transformer._weights import (
+    WEIGHT,
+    check_sample_weight,
+    weight_sum,
+    weighted_mean,
+    weighted_var,
+)
+from ._base_encoder import COUNT, InverseTables, _BaseEncoder, _count_threshold, _per_column
 
 TargetType = Literal["auto", "continuous", "binary", "multiclass"]
 
@@ -208,7 +215,7 @@ class TargetEncoder(_BaseEncoder):
         )
 
     def _learn(
-        self, X: pl.DataFrame, targets: list[pl.Series]
+        self, X: pl.DataFrame, targets: list[pl.Series], weights: pl.Series | None = None
     ) -> tuple[dict[str, dict[Any, float]], dict[str, float]]:
         """Learn the encodings of the columns of ``X`` (already cast to String).
 
@@ -217,19 +224,30 @@ class TargetEncoder(_BaseEncoder):
         """
         names = [f"__target_{i}__" for i in range(len(targets))]
         frame = X.with_columns([t.alias(n) for t, n in zip(targets, names, strict=True)])
+        n_rows: float = len(X)
+        if weights is None:
+            means = [pl.col(n).mean() for n in names]
+            spreads = [pl.col(n).var(ddof=0) for n in names]
+            weight = pl.col(names[0]).count()
+        else:
+            frame = frame.with_columns(weights).filter(pl.col(WEIGHT) > 0)
+            n_rows = float(weights.sum())
+            means = [weighted_mean(pl.col(n)) for n in names]
+            spreads = [weighted_var(pl.col(n)) for n in names]
+            weight = weight_sum(pl.col(names[0]))
         stats_row = frame.select(
-            [pl.col(n).mean().alias(f"p{i}") for i, n in enumerate(names)]
-            + [pl.col(n).var(ddof=0).alias(f"v{i}") for i, n in enumerate(names)]
+            [mean.alias(f"p{i}") for i, mean in enumerate(means)]
+            + [spread.alias(f"v{i}") for i, spread in enumerate(spreads)]
         ).row(0)
         priors = [0.0 if p is None else float(p) for p in stats_row[: len(names)]]
         variances = [0.0 if v is None else float(v) for v in stats_row[len(names) :]]
 
-        aggs = [pl.col(names[0]).count().alias(COUNT)]
-        for i, n in enumerate(names):
-            aggs.append(pl.col(n).mean().alias(f"__mean_{i}__"))
+        aggs = [weight.alias(COUNT)]
+        for i in range(len(names)):
+            aggs.append(means[i].alias(f"__mean_{i}__"))
             if self.smooth == "auto":
-                aggs.append(pl.col(n).var(ddof=0).alias(f"__var_{i}__"))
-        threshold = self.min_count if self.min_count >= 1 else len(X) * self.min_count
+                aggs.append(spreads[i].alias(f"__var_{i}__"))
+        threshold = _count_threshold(self.min_count, n_rows)
         count = pl.col(COUNT).cast(pl.Float64)
         encodings = []
         for i, (prior, variance) in enumerate(zip(priors, variances, strict=True)):
@@ -267,7 +285,9 @@ class TargetEncoder(_BaseEncoder):
                 prior_of[key] = priors[i]
         return mapping, prior_of
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "TargetEncoder":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "TargetEncoder":
         """Fit the transformer by computing the target encoding of each category.
 
         Parameters
@@ -276,6 +296,10 @@ class TargetEncoder(_BaseEncoder):
             Input DataFrame with categorical columns.
         y : pl.Series
             Target series: continuous, binary or multiclass (see ``target_type``).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. A ``min_count`` above 1
+            is then compared with the total weight of a category.
 
         Returns
         -------
@@ -290,6 +314,9 @@ class TargetEncoder(_BaseEncoder):
                 "encoder.fit(X, y=y_train) or pipeline.fit_transform(X, y=y_train)"
             )
 
+        weights = None
+        if sample_weight is not None:
+            weights = check_sample_weight(sample_weight, len(X))
         if not self._subset:
             self._subset = [
                 col
@@ -297,7 +324,7 @@ class TargetEncoder(_BaseEncoder):
                 if dtype.base_type() in self._CAT_DTYPES
             ]
         self._target_type, self._classes, targets = self._encode_target(y)
-        self.mapping_, self._priors = self._learn(self._categorical_frame(X), targets)
+        self.mapping_, self._priors = self._learn(self._categorical_frame(X), targets, weights)
         self._column_mapping = {col: self._output_names(col) for col in self._subset}
         targeted = (
             self._column_mapping.keys()
@@ -387,7 +414,11 @@ class TargetEncoder(_BaseEncoder):
         return self._assemble(X, self._output_exprs(self.mapping_, self._priors))
 
     def fit_transform(
-        self, X: pl.DataFrame | pl.LazyFrame, y: pl.Series | None = None
+        self,
+        X: pl.DataFrame | pl.LazyFrame,
+        y: pl.Series | None = None,
+        sample_weight: Any = None,
+        **fit_params: Any,
     ) -> pl.DataFrame:
         """Fit, then encode ``X``; out of fold when ``cv`` is set.
 
@@ -403,6 +434,8 @@ class TargetEncoder(_BaseEncoder):
             Training data.
         y : pl.Series
             Target series.
+        sample_weight : array-like, default=None
+            Weight of each row, used for ``fit`` and for the statistics of every fold.
 
         Returns
         -------
@@ -423,7 +456,7 @@ class TargetEncoder(_BaseEncoder):
         """
         if isinstance(X, pl.LazyFrame):  # pragma: no cover - the base wrapper collects first
             X = X.collect()
-        self.fit(X, y)
+        self.fit(X, y, sample_weight=sample_weight, **fit_params)
         if self.cv is None:
             return self.transform(X)
         from sklearn.model_selection import KFold, StratifiedKFold
@@ -438,9 +471,14 @@ class TargetEncoder(_BaseEncoder):
             random_state=self.random_state if self.shuffle else None,
         )
         X_cat = self._categorical_frame(X)
+        weights = None if sample_weight is None else check_sample_weight(sample_weight, len(X))
         parts = []
         for train, test in splitter.split(np.zeros((len(X), 1)), y.to_numpy()):
-            mapping, priors = self._learn(X_cat[train], [t[train] for t in targets])
+            mapping, priors = self._learn(
+                X_cat[train],
+                [t[train] for t in targets],
+                None if weights is None else weights[train],
+            )
             parts.append(
                 X[test]
                 .select(self._output_exprs(mapping, priors))

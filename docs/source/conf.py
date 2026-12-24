@@ -54,7 +54,7 @@ ogp_description_length = 160
 ogp_type = "website"
 ogp_site_name = "Gators - High-Performance ML Preprocessing Library"
 ogp_custom_meta_tags = [
-    '<meta name="description" content="High-performance machine learning preprocessing library with 131 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />',
+    '<meta name="description" content="High-performance machine learning preprocessing library with 136 transformers. Built on Polars for lightning-fast data transformation with sklearn-compatible API." />',
     '<meta name="keywords" content="machine learning, python, polars, preprocessing, feature engineering, sklearn, data science, transformers, ML pipeline" />',
 ]
 

@@ -67,6 +67,11 @@ onnx = [
     "onnx>=1.14.0,<1.19",
     "onnxruntime>=1.16.0",
 ]
+# String custom ops, needed to run (not to export) the string feature converters.
+onnx-extensions = [
+    "gators[onnx]",
+    "onnxruntime-extensions>=0.13.0; python_version < '3.14'",
+]
 benchmarks = [
     "feature-engine>=1.9.0",
     "pandas>=2.0.0",

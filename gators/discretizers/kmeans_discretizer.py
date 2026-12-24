@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 import numpy as np
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
+from ..transformer._weights import WEIGHT, weighted_rows
 from ._base_discretizer import _BaseDiscretizer, deduplicate_bins, generate_labels
 
 # k-means++ seeding runs on at most this many points; Lloyd's iterations use every point.
@@ -73,6 +76,7 @@ def kmeans_1d(
     max_iter: int = 300,
     n_init: int = 10,
     random_state: int | None = None,
+    weights: np.ndarray | None = None,
 ) -> np.ndarray:
     """Cluster sorted 1-D data with Lloyd's algorithm and return the sorted centroids.
 
@@ -112,19 +116,29 @@ def kmeans_1d(
     [2.0, 11.0]
     """
     n = len(x)
+    # cum_w[i]: total weight of the first i points.
+    cum_w = (
+        np.arange(n + 1, dtype=np.float64)
+        if weights is None
+        else np.concatenate(([0.0], np.cumsum(weights)))
+    )
     is_new = np.concatenate(([True], np.diff(x) > 0))
     if np.count_nonzero(is_new) <= _MAX_DISTINCT_FOR_EXACT:
         first = np.flatnonzero(is_new)
-        counts = np.diff(np.concatenate((first, [n]))).astype(np.float64)
+        counts = np.diff(cum_w[np.concatenate((first, [n]))])
         shift = x[n // 2]
         return _optimal_kmeans_1d(x[first] - shift, counts, n_clusters) + shift
     rng = np.random.default_rng(random_state)
     # Center before the prefix sums to limit cancellation in the inertia.
     shift = x[n // 2]
     xc = x - shift
-    s1 = np.concatenate(([0.0], np.cumsum(xc)))
-    s2 = np.concatenate(([0.0], np.cumsum(xc * xc)))
-    sample = xc if n <= _SEEDING_SAMPLE_SIZE else xc[rng.choice(n, _SEEDING_SAMPLE_SIZE)]
+    wx = xc if weights is None else weights * xc
+    s1 = np.concatenate(([0.0], np.cumsum(wx)))
+    s2 = np.concatenate(([0.0], np.cumsum(wx * xc)))
+    if weights is not None:
+        sample = xc[rng.choice(n, _SEEDING_SAMPLE_SIZE, p=weights / weights.sum())]
+    else:
+        sample = xc if n <= _SEEDING_SAMPLE_SIZE else xc[rng.choice(n, _SEEDING_SAMPLE_SIZE)]
 
     best_centroids, best_inertia = np.empty(0), np.inf
     for _ in range(n_init):
@@ -141,14 +155,14 @@ def kmeans_1d(
                 break
             cuts = new_cuts
             bounds = np.concatenate(([0], cuts, [n]))
-            counts = np.diff(bounds)
+            counts = np.diff(cum_w[bounds])
             sums = np.diff(s1[bounds])
             # Means of consecutive runs stay sorted; an empty cluster keeps its centroid.
-            centroids = np.where(counts > 0, sums / np.maximum(counts, 1), centroids)
+            centroids = np.where(counts > 0, sums / np.where(counts > 0, counts, 1.0), centroids)
         bounds = np.concatenate(
             ([0], np.searchsorted(xc, (centroids[:-1] + centroids[1:]) / 2, side="right"), [n])
         )
-        counts = np.diff(bounds)
+        counts = np.diff(cum_w[bounds])
         filled = counts > 0
         sums = np.diff(s1[bounds])[filled]
         inertia = float(np.sum(np.diff(s2[bounds])[filled] - sums**2 / counts[filled]))
@@ -268,7 +282,9 @@ class KMeansDiscretizer(_BaseDiscretizer):
             raise ValueError("n_init must be at least 1")
         return n_init
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "KMeansDiscretizer":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "KMeansDiscretizer":
         """Fit the discretizer by learning cluster boundaries using k-means.
 
         Parameters
@@ -277,12 +293,18 @@ class KMeansDiscretizer(_BaseDiscretizer):
             Input DataFrame with numeric columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         KMeansDiscretizer
             The fitted discretizer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         # Auto-detect numeric columns if not specified
         if not self._subset:
             self._subset = [
@@ -295,14 +317,24 @@ class KMeansDiscretizer(_BaseDiscretizer):
         # (they stay null after transform).
         self._bins = {}
         self._centroids = {}
+        values = {col: pl.col(col).cast(pl.Float64).fill_nan(None) for col in self._subset}
+        if weights is not None:
+            X = X.with_columns(weights)
         sorted_cols = X.select(
-            [
-                pl.col(col).cast(pl.Float64).fill_nan(None).drop_nulls().sort().implode()
-                for col in self._subset
+            [expr.drop_nulls().sort().implode() for expr in values.values()]
+            + [
+                pl.col(WEIGHT)
+                .sort_by(expr)
+                .filter(expr.sort().is_not_null())
+                .implode()
+                .alias(f"{WEIGHT}{col}")
+                for col, expr in values.items()
+                if weights is not None
             ]
         )
         for col in self._subset:
             x = sorted_cols.get_column(col)[0].to_numpy()
+            w = None if weights is None else sorted_cols[f"{WEIGHT}{col}"][0].to_numpy()
             n_unique = int(np.count_nonzero(np.diff(x))) + 1 if len(x) else 0
 
             # Ensure we don't request more clusters than unique values
@@ -319,6 +351,7 @@ class KMeansDiscretizer(_BaseDiscretizer):
                 max_iter=self.max_iter,
                 n_init=self.n_init,
                 random_state=self.random_state,
+                weights=w,
             )
             self._centroids[col] = centroids
             # Bin boundaries sit at the midpoints between adjacent centroids

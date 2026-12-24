@@ -21,6 +21,12 @@ With ONNX export support:
 
     pip install "gators[onnx]"
 
+To also run exported string transformers such as ``NGram`` or ``Length`` (Python 3.13 or older):
+
+.. code-block:: bash
+
+    pip install "gators[onnx-extensions]"
+
 With tree-based discretizer support (LightGBM):
 
 .. code-block:: bash
@@ -77,3 +83,4 @@ Optional Dependencies
 ---------------------
 
 * **onnx** >= 1.14 + **onnxruntime** >= 1.16 — ONNX export (``pip install "gators[onnx]"``)
+* **onnxruntime-extensions** >= 0.13 — running the exported string transformers that need its custom ops (``pip install "gators[onnx-extensions]"``)

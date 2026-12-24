@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 import numpy as np
 import polars as pl
 from pydantic import field_validator
 
+from ..transformer._weights import weighted_quantiles, weighted_rows
 from ._base_discretizer import _BaseDiscretizer, deduplicate_bins, generate_labels
 
 
@@ -135,7 +138,9 @@ class QuantileDiscretizer(_BaseDiscretizer):
             raise ValueError("handle_duplicates must be 'drop' or 'raise'")
         return handle_duplicates
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "QuantileDiscretizer":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "QuantileDiscretizer":
         """Fit the discretizer by computing quantile-based bin boundaries.
 
         Parameters
@@ -144,12 +149,18 @@ class QuantileDiscretizer(_BaseDiscretizer):
             Input DataFrame with numeric columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         QuantileDiscretizer
             The fitted discretizer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         # Identify numeric columns if not specified
         if not self._subset:
             self._subset = [
@@ -170,8 +181,10 @@ class QuantileDiscretizer(_BaseDiscretizer):
 
         # One list-valued quantile per column: polars sorts each column once (in parallel)
         # instead of once per quantile.
-        rows: tuple = ()
-        if self._subset:
+        rows: Any = ()
+        if weights is not None:
+            rows = [weighted_quantiles(X[col], weights, quantiles_to_use) for col in self._subset]
+        elif self._subset:
             rows = X.select([pl.col(col).quantile(quantiles_to_use) for col in self._subset]).row(0)
 
         for col, values in zip(self._subset, rows, strict=True):

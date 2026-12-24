@@ -10,6 +10,8 @@ import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._weights import weighted_mean, weighted_quantiles, weighted_rows
+from ._indicator import declare_indicators, indicator_exprs
 
 _NUMERIC_DTYPES = frozenset(
     {
@@ -31,7 +33,7 @@ _NUMERIC_DTYPES = frozenset(
 _MAX_GRAM_COND = 1e8
 
 
-def _fit_linear(A: np.ndarray, j: int) -> np.ndarray:
+def _fit_linear(A: np.ndarray, j: int, w: np.ndarray | None = None) -> np.ndarray:
     """Least-squares fit of column ``j`` of ``A`` on its other columns plus an intercept.
 
     Returns ``[intercept, *coefs]`` with the coefficients in column order, ``j`` left out.
@@ -40,15 +42,21 @@ def _fit_linear(A: np.ndarray, j: int) -> np.ndarray:
     minimum-norm solution handles collinear columns.
     """
     feat = np.arange(A.shape[1]) != j
-    mean = A.mean(axis=0)
+    mean = np.average(A, axis=0, weights=w)
     Ac = A - mean
+    root = None if w is None else np.sqrt(w)[:, None]
+    if root is not None:
+        Ac *= root
     gram = Ac.T @ Ac
     g_ff = gram[np.ix_(feat, feat)]
     if np.linalg.cond(g_ff) < _MAX_GRAM_COND:
         w = np.linalg.solve(g_ff, gram[feat, j])
         return np.concatenate([[mean[j] - mean[feat] @ w], w])
     X_b = np.column_stack([np.ones(len(A)), A[:, feat]])
-    coefs, _, _, _ = np.linalg.lstsq(X_b, A[:, j], rcond=None)
+    target = A[:, j]
+    if root is not None:
+        X_b, target = X_b * root, target * root[:, 0]
+    coefs, _, _, _ = np.linalg.lstsq(X_b, target, rcond=None)
     return coefs
 
 
@@ -98,6 +106,9 @@ class IterativeImputer(_BaseTransformer):
         contain at least one null in the training data are selected.
     initial_strategy : {'mean', 'median'}, default='mean'
         Statistic used to initialize missing values before the first pass.
+    add_indicator : bool, default=False
+        If ``True``, also add a ``{col}__is_null`` column per imputed column: 1.0 where
+        the value was missing before the imputation, 0.0 elsewhere. NaN counts as missing.
 
     Attributes
     ----------
@@ -116,7 +127,7 @@ class IterativeImputer(_BaseTransformer):
     ... })
     >>> imputer = IterativeImputer(max_iter=5)
     >>> imputer.fit(X)
-    IterativeImputer(max_iter=5, subset=None, initial_strategy='mean', inplace=True, drop_columns=True)
+    IterativeImputer(max_iter=5, subset=None, initial_strategy='mean', inplace=True, drop_columns=True, add_indicator=False)
     >>> imputer.transform(X)
     shape: (5, 3)
     ┌───────────┬──────────┬──────────┐
@@ -140,6 +151,7 @@ class IterativeImputer(_BaseTransformer):
     initial_strategy: Literal["mean", "median"] = "mean"
     inplace: bool = True
     drop_columns: bool = True
+    add_indicator: bool = False
 
     _statistics: dict[str, float] = PrivateAttr(default_factory=dict)
     _coefs: dict[str, np.ndarray] = PrivateAttr(default_factory=dict)
@@ -154,7 +166,9 @@ class IterativeImputer(_BaseTransformer):
         """Per-column initialisation statistics (mean or median)."""
         return self._statistics
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> IterativeImputer:
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> IterativeImputer:
         """Fit regression models for each imputable column.
 
         Parameters
@@ -163,6 +177,9 @@ class IterativeImputer(_BaseTransformer):
             Training DataFrame with numeric columns.
         y : pl.Series or None, default=None
             Ignored; present for sklearn compatibility.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
@@ -187,11 +204,29 @@ class IterativeImputer(_BaseTransformer):
         self._column_mapping = {col: [col] for col in self._subset}
         self._output_dtypes = {col: self._orig_dtypes[col] for col in self._subset}
 
+        declare_indicators(self)
+
         if not self._feature_cols:
             return self
 
         # Compute initial fill statistics
-        if self.initial_strategy == "mean":
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
+        stats: Any
+        if weights is not None:
+            if self.initial_strategy == "mean":
+                stats = (
+                    X.with_columns(weights)
+                    .select([weighted_mean(pl.col(c)).alias(c) for c in self._feature_cols])
+                    .row(0)
+                )
+            else:
+                stats = [
+                    weighted_quantiles(X[c], weights, [0.5])[0] if X[c].count() else None
+                    for c in self._feature_cols
+                ]
+        elif self.initial_strategy == "mean":
             stats = X.select([pl.col(c).mean() for c in self._feature_cols]).row(0)
         else:
             stats = X.select([pl.col(c).median() for c in self._feature_cols]).row(0)
@@ -213,6 +248,7 @@ class IterativeImputer(_BaseTransformer):
         for j, col in enumerate(self._feature_cols):
             X_np[null_mask[:, j], j] = self._statistics[col]
 
+        w = None if weights is None else weights.to_numpy()
         # Row indices are fixed for the whole fit: gather them once per column.
         n_feat = len(self._feature_cols)
         train_idx = {
@@ -228,7 +264,7 @@ class IterativeImputer(_BaseTransformer):
                 j = self._feat_col_idx[col]
                 rows = train_idx[col]
                 if n_feat > 1 and len(rows):
-                    coefs = _fit_linear(X_np[rows], j)
+                    coefs = _fit_linear(X_np[rows], j, None if w is None else w[rows])
                     self._coefs[col] = coefs
                     # Update imputed values in working copy
                     if len(pred_idx[col]):
@@ -291,7 +327,7 @@ class IterativeImputer(_BaseTransformer):
             pl.UInt64,
         }
         subset_set = set(self._subset if self._subset else [])
-        updates = []
+        updates: list[pl.Series] = []
         for j, col in enumerate(self._feature_cols):
             if col in subset_set and null_mask[:, j].any():
                 orig_dtype = self._orig_dtypes.get(col, pl.Float64)
@@ -299,9 +335,7 @@ class IterativeImputer(_BaseTransformer):
                 if orig_dtype in _int_dtypes:
                     values = np.round(values)
                 updates.append(pl.Series(col, values, dtype=pl.Float64).cast(orig_dtype))
-        result = X.with_columns(updates) if updates else X
-
-        return result
+        return X.with_columns([*updates, *indicator_exprs(self, X.schema)])
 
     # ------------------------------------------------------------------
     # Internal helper

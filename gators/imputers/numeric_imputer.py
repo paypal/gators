@@ -8,6 +8,15 @@ import polars as pl
 from pydantic import Field, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
+from ..transformer._weights import (
+    WEIGHT,
+    weighted_mean,
+    weighted_mode,
+    weighted_quantiles,
+    weighted_rows,
+    weighted_var,
+)
+from ._indicator import declare_indicators, indicator_exprs
 
 # Strategies whose fill value is a number, which cannot fill a temporal column.
 _NO_TEMPORAL_STRATEGIES = frozenset({"constant", "zero", "one", "gaussian_tail", "iqr_tail"})
@@ -26,6 +35,10 @@ def _clean_stat(val: Any, dtype: pl.DataType) -> Any:
     if val is None or (isinstance(val, float) and math.isnan(val)):
         return None if dtype.is_temporal() else 0
     return val
+
+
+# Strategies whose statistic depends on the weights ("min" and "max" only see which rows count).
+_WEIGHTED_STRATEGIES = {"mean", "median", "most_frequent", "gaussian_tail", "iqr_tail"}
 
 
 class NumericImputer(_BaseTransformer):
@@ -88,6 +101,9 @@ class NumericImputer(_BaseTransformer):
     drop_columns : bool, default=True
         If inplace=False, whether to drop the original columns after imputation.
         Ignored when inplace=True.
+    add_indicator : bool, default=False
+        If ``True``, also add a ``{col}__is_null`` column per imputed column: 1.0 where
+        the value was missing before the imputation, 0.0 elsewhere. NaN counts as missing.
 
     Examples
     --------
@@ -104,7 +120,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute using the mean strategy
     >>> imputer = NumericImputer(strategy='mean', inplace=False)
     >>> imputer.fit(X)
-    NumericImputer(strategy='mean', subset=None, value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
+    NumericImputer(strategy='mean', subset=None, value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False, add_indicator=False)
     >>> transformed_X = imputer.transform(X)
     >>> print(transformed_X)
     shape: (4, 3)
@@ -122,7 +138,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute using a constant value
     >>> imputer_constant = NumericImputer(strategy='constant', value=0, inplace=False)
     >>> imputer_constant.fit(X)
-    NumericImputer(strategy='constant', subset=None, value=0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
+    NumericImputer(strategy='constant', subset=None, value=0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False, add_indicator=False)
     >>> transformed_X_constant = imputer_constant.transform(X)
     >>> print(transformed_X_constant)
     shape: (4, 3)
@@ -140,7 +156,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute with drop_columns=False
     >>> imputer_no_drop = NumericImputer(strategy='mean', drop_columns=False, inplace=False)
     >>> imputer_no_drop.fit(X)
-    NumericImputer(strategy='mean', subset=None, value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=False, inplace=False)
+    NumericImputer(strategy='mean', subset=None, value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=False, inplace=False, add_indicator=False)
     >>> transformed_X_no_drop = imputer_no_drop.transform(X)
     >>> print(transformed_X_no_drop)
     shape: (4, 6)
@@ -158,7 +174,7 @@ class NumericImputer(_BaseTransformer):
     >>> # Impute with a subset of columns
     >>> imputer_subset = NumericImputer(strategy='mean', subset=['A'], inplace=False)
     >>> imputer_subset.fit(X)
-    NumericImputer(strategy='mean', subset=['A'], value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False)
+    NumericImputer(strategy='mean', subset=['A'], value=0.0, tail='right', fold=None, interpolation='linear', by=None, drop_columns=True, inplace=False, add_indicator=False)
     >>> transformed_X_subset = imputer_subset.transform(X)
     >>> print(transformed_X_subset)
     shape: (4, 3)
@@ -197,10 +213,13 @@ class NumericImputer(_BaseTransformer):
     by: str | None = None
     drop_columns: bool = True
     inplace: bool = True
+    add_indicator: bool = False
     _statistics: dict[str, Any] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> NumericImputer:
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> NumericImputer:
         """Fit the transformer by computing imputation statistics.
 
         Parameters
@@ -209,12 +228,18 @@ class NumericImputer(_BaseTransformer):
             Input DataFrame with numeric columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         NumericImputer
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         interpolate_by = self.strategy == "interpolate" and self.by is not None
         if interpolate_by and self.by not in X.columns:
             raise ValueError(f"NumericImputer: `by` column '{self.by}' is not in the input frame.")
@@ -245,6 +270,8 @@ class NumericImputer(_BaseTransformer):
         # Only compute statistics for strategies that need them
         if self.strategy == "constant":
             self._statistics = dict.fromkeys(self._subset, self.value)
+        elif weights is not None and self.strategy in _WEIGHTED_STRATEGIES:
+            self._statistics = self._weighted_statistics(X, weights)
         elif self.strategy == "median":
             # Compute all medians in single pass
             median_results = X.select(
@@ -284,6 +311,7 @@ class NumericImputer(_BaseTransformer):
             }
         # No statistics needed for forward, backward, zero, one
 
+        declare_indicators(self)
         return self
 
     def _interpolate_expr(self, col: str, dtype: pl.DataType) -> pl.Expr:
@@ -300,6 +328,41 @@ class NumericImputer(_BaseTransformer):
         if dtype.is_integer():
             expr = expr.round()
         return expr.cast(dtype)
+
+    def _weighted_statistics(self, X: pl.DataFrame, weights: pl.Series) -> dict[str, Any]:
+        """Weighted counterpart of the mean, median, most_frequent and tail statistics."""
+        stats: dict[str, Any] = {}
+        sign = 1.0 if self.tail == "right" else -1.0
+        for col in self._subset:
+            values = X[col].fill_nan(None) if X.schema[col].is_float() else X[col]
+            dtype = X.schema[col]
+            stat: Any
+            if self.strategy == "most_frequent":
+                stat = weighted_mode(values, weights)
+            else:
+                present = pl.DataFrame({"x": values.to_physical(), WEIGHT: weights}).drop_nulls("x")
+                fold = self.fold if self.fold is not None else _DEFAULT_FOLD.get(self.strategy, 0.0)
+                x, n = pl.col("x"), len(present)
+                if not n:
+                    stat = None
+                elif self.strategy in ("mean", "gaussian_tail"):
+                    stat, var = present.select(m=weighted_mean(x), v=weighted_var(x)).row(0)
+                    if self.strategy == "gaussian_tail":
+                        # n / (n - 1), with n the number of rows, keeps the result
+                        # independent of the scale of the weights.
+                        stat += sign * fold * math.sqrt(var * n / max(n - 1, 1))
+                else:
+                    q25, q50, q75 = weighted_quantiles(
+                        present["x"], present[WEIGHT], [0.25, 0.5, 0.75]
+                    ).tolist()
+                    if self.strategy == "median":
+                        stat = q50
+                    else:
+                        stat = (q75 if self.tail == "right" else q25) + sign * fold * (q75 - q25)
+                if stat is not None and dtype.is_temporal():
+                    stat = pl.Series([int(stat)]).cast(dtype).item()
+            stats[col] = _clean_stat(stat, dtype)
+        return stats
 
     def _tail_statistics(self, X: pl.DataFrame) -> dict[str, Any]:
         """Compute the end-of-tail fill value of every column in a single pass."""
@@ -417,7 +480,7 @@ class NumericImputer(_BaseTransformer):
                     _stat_expr(col).alias(new) for col, [new] in self._column_mapping.items()
                 ]
 
-        X = X.with_columns(transformations)
+        X = X.with_columns(transformations + indicator_exprs(self, schema))
 
         if not self.inplace and self.drop_columns and self._subset is not None:
             return X.drop(self._subset)

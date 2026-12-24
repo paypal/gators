@@ -1,23 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Annotated
+from typing import Annotated, Any
 
 import polars as pl
 from pydantic import Field, PositiveFloat, PositiveInt
 
 from ..transformer._base_transformer import ColumnSelection
-from ._base_encoder import _BaseEncoder, _per_column
+from ..transformer._weights import WEIGHT, weight_sum, weighted_rows
+from ._base_encoder import _BaseEncoder, _count_threshold, _per_column
 
 
 def compute_woe_iv(
     X: pl.DataFrame,
     y: pl.Series,
     regularization: Annotated[float, Field(ge=0.0, le=1.0)] = 0.01,
+    weights: pl.Series | None = None,
 ) -> pl.DataFrame:
     # Pre-compute target statistics for better performance
     reg = regularization if regularization is not None else 0.01
     # y.sum() is typed as the broad polars PythonLiteral union; y is always a 0/1 target here.
     num_1s = float(y.sum())
     num_0s = len(y) - num_1s
+    target = pl.col("__target__")
+    ones, total = target.sum(), target.count()
+    added = [y.alias("__target__")]
+    if weights is not None:
+        num_1s = float((y.cast(pl.Float64) * weights).sum())
+        num_0s = float(weights.sum()) - num_1s
+        ones, total = (target.cast(pl.Float64) * pl.col(WEIGHT)).sum(), weight_sum(target)
+        added.append(weights)
     denom_1 = num_1s + 2 * reg
     denom_0 = num_0s + 2 * reg
 
@@ -27,15 +37,14 @@ def compute_woe_iv(
     if enum_cols:
         X = X.with_columns([pl.col(c).cast(pl.String) for c in enum_cols])
 
-    target = pl.col("__target__")
     if X.columns:
         counts = pl.concat(
             _per_column(
-                X.with_columns(y.alias("__target__")),
+                X.with_columns(added),
                 X.columns,
                 lambda lf, col: (
                     lf.group_by(pl.col(col).alias("value"))
-                    .agg(target.sum().alias("1"), target.count().alias("N"))
+                    .agg(ones.alias("1"), total.alias("N"))
                     .select(pl.lit(col).alias("variable"), pl.all())
                 ),
             ),
@@ -43,10 +52,10 @@ def compute_woe_iv(
         )
     else:
         counts = (
-            X.with_columns(y.alias("__target__"))
-            .unpivot(index="__target__")
+            X.with_columns(added)
+            .unpivot(index=[s.name for s in added])
             .group_by(["variable", "value"])
-            .agg(target.sum().alias("1"), target.count().alias("N"))
+            .agg(ones.alias("1"), total.alias("N"))
         )
 
     # Compute WOE and IV statistics in optimized chain
@@ -164,7 +173,7 @@ class WOEEncoder(_BaseEncoder):
         """Encode unknown categories as ``default`` unless ``unknown_value`` is set."""
         return self.default
 
-    def fit(self, X: pl.DataFrame, y: pl.Series) -> "WOEEncoder":
+    def fit(self, X: pl.DataFrame, y: pl.Series, sample_weight: Any = None) -> "WOEEncoder":
         """Fit the transformer by computing Weight of Evidence values for each category.
 
         Parameters
@@ -173,6 +182,10 @@ class WOEEncoder(_BaseEncoder):
             Input DataFrame with categorical columns.
         y : pl.Series
             Binary target series (must contain 0s and 1s).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. A ``min_count`` above 1
+            is then compared with the total weight of a category.
 
         Returns
         -------
@@ -187,6 +200,9 @@ class WOEEncoder(_BaseEncoder):
                 "encoder.fit(X, y=y_train) or pipeline.fit_transform(X, y=y_train)"
             )
 
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
                 col
@@ -197,9 +213,11 @@ class WOEEncoder(_BaseEncoder):
             X=X.select(self._subset),
             y=y,
             regularization=self.regularization,
+            weights=weights,
         )
         self.mapping_ = {}
-        min_count_threshold = self.min_count if self.min_count >= 1 else len(X) * self.min_count
+        n = float(weights.sum()) if weights is not None else len(X)
+        min_count_threshold = _count_threshold(self.min_count, n)
         raw_mapping: dict = {}
         stats = stats.filter(pl.col("N") >= min_count_threshold)
         for key, group_df in stats.partition_by("variable", as_dict=True).items():

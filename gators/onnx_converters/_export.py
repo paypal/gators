@@ -25,6 +25,7 @@ from ._dictionary import (
     subgraph_reads,
     tensor_info,
 )
+from ._exceptions import OnnxNotSupportedError
 from ._output_columns import _flatten_steps, get_output_columns
 
 # ORT intra-op threads for run_session's private session when the caller leaves the
@@ -49,6 +50,7 @@ if TYPE_CHECKING:
 _OPSET = 17
 _OPSET_V20 = 20  # required by StringSplit and StringConcat (opset 20)
 _ML_OPSET = 3  # ai.onnx.ml opset for LabelEncoder
+_CUSTOM_DOMAIN = "ai.onnx.contrib"  # custom ops of onnxruntime-extensions
 
 
 def _opsets(nodes: list[onnx.NodeProto]) -> list[onnx.OperatorSetIdProto]:
@@ -58,10 +60,16 @@ def _opsets(nodes: list[onnx.NodeProto]) -> list[onnx.OperatorSetIdProto]:
     present (ReduceMin/ReduceMax moved axes from attribute to input at opset 18).
     """
     _V20_OPS = {"StringSplit", "StringConcat", "RegexFullMatch", "ReduceMin", "ReduceMax"}
-    needs_v20 = any(getattr(n, "op_type", "") in _V20_OPS for n in nodes)
+    domains = {getattr(n, "domain", "") for n in nodes}
+    # The converters built on the custom ops also use ScatterElements(reduction="max").
+    needs_v20 = _CUSTOM_DOMAIN in domains or any(
+        getattr(n, "op_type", "") in _V20_OPS for n in nodes
+    )
     base = [oh.make_opsetid("", _OPSET_V20 if needs_v20 else _OPSET)]
-    if any(getattr(n, "domain", "") == "ai.onnx.ml" for n in nodes):
+    if "ai.onnx.ml" in domains:
         base.append(oh.make_opsetid("ai.onnx.ml", _ML_OPSET))
+    if _CUSTOM_DOMAIN in domains:
+        base.append(oh.make_opsetid(_CUSTOM_DOMAIN, 1))
     return base
 
 
@@ -170,8 +178,12 @@ def to_onnx_graph(
     model = onnx.shape_inference.infer_shapes(model)
     # Resolve any UNDEFINED that shape inference could not determine.
     for out in model.graph.output:
-        if out.type.tensor_type.elem_type == TensorProto.UNDEFINED:  # pragma: no cover
-            out.type.tensor_type.elem_type = apply_float_dtype(TensorProto.FLOAT, float_datatype)
+        if out.type.tensor_type.elem_type == TensorProto.UNDEFINED:
+            # Inference stops at custom ops, so ask the converter first.
+            declared = get_output_onnx_type(transformer, out.name)
+            out.type.tensor_type.elem_type = declared or apply_float_dtype(
+                TensorProto.FLOAT, float_datatype
+            )
     onnx.checker.check_model(model)
     return model
 
@@ -191,6 +203,9 @@ def pipeline_to_onnx(
     Steps with ``inplace=False`` **and** ``drop_columns=True`` are rejected
     (``errors='raise'``) or skipped with Identity pass-throughs
     (``errors='coerce'``) because they would silently break the column ordering.
+
+    A pipeline ending in a model always raises: export ``pipeline[:-1]`` and join the
+    model's own export with :func:`pipeline_to_scoring_onnx`.
 
     Input tensor naming convention : ``{col}__in``
     Output tensor naming convention: ``{col}``
@@ -226,6 +241,13 @@ def pipeline_to_onnx(
     """
     pipeline.check_is_fitted()
     columns = pipeline._input_columns
+    if pipeline._model is not None:
+        name = pipeline.steps[-1][0]
+        raise OnnxNotSupportedError(
+            f"Step {name!r} is a model, which gators does not export. Export the steps before "
+            "it (pipeline_to_onnx(pipeline[:-1]), without a ModelHandoff step), then join the "
+            "model's own ONNX export with pipeline_to_scoring_onnx."
+        )
     # A Pipeline nested as a step is expanded in place, so each inner step gets the
     # same per-step type tracking as a top-level step.
     steps = _flatten_steps(pipeline)
@@ -574,13 +596,15 @@ class _Lookup(NamedTuple):
     values: list
     default: Any
     dtype: Any  # Polars dtype of the values
+    max_code: int | None = None  # the source is known to lie in [0, max_code]
 
     def expr(self, base: pl.Expr) -> pl.Expr:
         """The lookup applied to ``base``.
 
         Dense non-negative int64 keys (bin and category codes) index a small value table
         with ``gather``, several times cheaper than a hash lookup when building strings;
-        other keys go through ``replace_strict``.
+        other keys go through ``replace_strict``. The check sending unknown codes to the
+        default costs a third of the lookup, so it is skipped when ``max_code`` rules them out.
         """
         if all(isinstance(k, int) and k >= 0 for k in self.keys) and max(self.keys) < max(
             64, 4 * len(self.keys)
@@ -589,6 +613,8 @@ class _Lookup(NamedTuple):
             table = [self.default] * (size + 1)
             for key, value in zip(self.keys, self.values, strict=True):
                 table[key] = value
+            if self.max_code is not None and self.max_code < size:
+                return pl.lit(pl.Series(table, dtype=self.dtype)).gather(base)
             index = pl.when(base.is_between(0, size - 1)).then(base).otherwise(size)
             return pl.lit(pl.Series(table, dtype=self.dtype)).gather(index)
         return base.replace_strict(
@@ -728,6 +754,7 @@ class _SessionPlan:
 
 
 _ML_DOMAIN = "ai.onnx.ml"
+_COMPARISONS = frozenset({"Equal", "Greater", "GreaterOrEqual", "Less", "LessOrEqual"})
 
 
 def _set_repeated(field: Any, items: list) -> None:
@@ -828,6 +855,39 @@ class _Offload(NamedTuple):
     groups: list[BlockGroup]  # the string blocks
 
 
+class _Count(NamedTuple):
+    """An integer tensor known to count true comparisons, such as a bin index."""
+
+    source: str  # cheapest tensor with the same values: itself, or what a Cast copies
+    elem: int  # element type of ``source``
+    high: int  # the values lie in [0, high]
+
+
+def _find_counts(graph: onnx.GraphProto) -> dict[str, _Count]:
+    """The tensors made only of comparisons cast to integers and added together."""
+    comparisons: set[str] = set()
+    counts: dict[str, _Count] = {}
+    elems: dict[str, int] = {}
+    for node in graph.node:
+        if node.domain not in ("", "ai.onnx"):
+            continue
+        out = node.output[0]
+        if node.op_type in _COMPARISONS:
+            comparisons.add(out)
+        elif node.op_type == "Cast":
+            elem = elems[out] = node_attrs(node)["to"]
+            if elem not in (TensorProto.INT32, TensorProto.INT64):
+                continue
+            if node.input[0] in comparisons:
+                counts[out] = _Count(out, elem, 1)
+            elif node.input[0] in counts:
+                counts[out] = counts[node.input[0]]
+        elif node.op_type == "Add" and all(name in counts for name in node.input):
+            elems[out] = elems[node.input[0]]
+            counts[out] = _Count(out, elems[out], sum(counts[name].high for name in node.input))
+    return counts
+
+
 def _offload(model: onnx.ModelProto) -> _Offload | None:
     """Move string work and NaN fills out of ONNX Runtime; None when there is none.
 
@@ -839,7 +899,8 @@ def _offload(model: onnx.ModelProto) -> _Offload | None:
       value (see ``_dictionary.py``);
     * a string→int64/float LabelEncoder reading a graph input is applied in Polars;
     * an int64→string LabelEncoder writing a graph output is removed and its int64 input
-      is returned instead, decoded to strings by ``run_session``;
+      (or the int32 count it was cast from) is returned instead, decoded to strings by
+      ``run_session``;
     * a ``Where(IsNaN(x), c, x)`` on a float graph input ``x`` with a one-element constant
       ``c`` (what the numeric imputers emit) joins the Polars pass that already converts
       nulls;
@@ -864,6 +925,7 @@ def _offload(model: onnx.ModelProto) -> _Offload | None:
     lookups: list[_Lookup | _Fill] = []
     decoders: dict[str, _Lookup] = {}
     removed: set[int] = set()
+    counts = _find_counts(graph)
     _offload_fills(graph, inputs, outputs, sub_reads, lookups, removed)
     for i, node in enumerate(graph.node):
         if node.op_type != "LabelEncoder" or node.domain != _ML_DOMAIN:
@@ -895,6 +957,10 @@ def _offload(model: onnx.ModelProto) -> _Offload | None:
         ):
             default = attrs.get("default_string", "_Unused")
             decoders[dst] = _Lookup(src, dst, keys, attrs["values_strings"], default, pl.String)
+            if src in counts:
+                decoders[dst] = decoders[dst]._replace(
+                    source=counts[src].source, max_code=counts[src].high
+                )
             removed.add(i)
 
     supplied = {lookup.target: lookup.source for lookup in lookups} | dict.fromkeys(targets, "")
@@ -923,7 +989,8 @@ def _offload(model: onnx.ModelProto) -> _Offload | None:
     fetched = {out.name for out in new_outputs}
     for code in dict.fromkeys(lookup.source for lookup in decoders.values()):
         if code not in fetched and code not in supplied and code not in inputs:
-            new_outputs.append(tensor_info(code, TensorProto.INT64, 1))
+            elem = counts[code].elem if code in counts else TensorProto.INT64
+            new_outputs.append(tensor_info(code, elem, 1))
     kept = live_nodes(kept, [out.name for out in new_outputs])
     reads = {name for node in kept for name in (*node.input, *subgraph_reads(node))}
 
@@ -995,6 +1062,21 @@ def _offload_fills(
         removed.add(i)
         if read_count[cond] == 1 and cond not in outputs and cond not in sub_reads:
             removed.add(isnan_of[cond][0])
+
+
+def _register_custom_ops(options: ort.SessionOptions, model: onnx.ModelProto) -> None:
+    """Load the ``onnxruntime-extensions`` library when ``model`` uses its custom ops."""
+    if all(opset.domain != _CUSTOM_DOMAIN for opset in model.opset_import):
+        return
+    try:
+        from onnxruntime_extensions import get_library_path
+    except ImportError as exc:
+        raise ImportError(
+            "This model uses string custom ops of the 'onnxruntime-extensions' package. "
+            "Install it with: pip install gators[onnx-extensions] "
+            "(it has no wheel for Python 3.14 yet)."
+        ) from exc
+    options.register_custom_ops_library(get_library_path())
 
 
 def create_session(
@@ -1084,6 +1166,8 @@ def create_session(
     else:
         model_bytes = model
 
+    proto = model if isinstance(model, onnx.ModelProto) else onnx.load_from_string(model_bytes)
+    _register_custom_ops(opts, proto)
     providers = providers or ["CPUExecutionProvider"]
     session = ort.InferenceSession(model_bytes, sess_options=opts, providers=providers)
 
@@ -1093,9 +1177,9 @@ def create_session(
         fast_opts.intra_op_num_threads = intra_op_num_threads or _FAST_SESSION_THREADS
         fast_opts.inter_op_num_threads = inter_op_num_threads
         fast_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        _register_custom_ops(fast_opts, proto)
         return ort.InferenceSession(fast_bytes, sess_options=fast_opts, providers=providers)
 
-    proto = model if isinstance(model, onnx.ModelProto) else onnx.load_from_string(model_bytes)
     session._gators_plan = _SessionPlan(session, proto, factory)
     return session
 

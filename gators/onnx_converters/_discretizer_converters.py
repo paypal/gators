@@ -27,6 +27,8 @@ as_numerics=False → string bin labels via ai.onnx.ml.LabelEncoder
 
 from __future__ import annotations
 
+import math
+
 import polars as pl
 
 from ..discretizers._base_discretizer import _BaseDiscretizer
@@ -51,8 +53,9 @@ except ImportError as exc:  # pragma: no cover
     ) from exc
 
 
-# ── Schema hook ───────────────────────────────────────────────────────────────
-
+# Up to this many edges, adding the comparisons one by one is about twice as fast as
+# reducing an [E, N] mask on large batches. Above, its node count slows down single rows.
+_MAX_EDGES_FOR_ADDS = 10
 
 # ── ONNX nodes ────────────────────────────────────────────────────────────────
 
@@ -86,10 +89,12 @@ def _base_discretizer_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """Bin assignment: bin_idx = ReduceSum(Greater(X[None, :], edges[:, None]), axis=0).
+    """Bin assignment: the number of edges below each value.
 
-    The count runs in int64 over an [E, N] mask (edges outermost), so the reduction
-    adds whole rows instead of striding over a short inner axis.
+    Up to ``_MAX_EDGES_FOR_ADDS`` edges, one int32 ``Add`` per edge sums the comparisons.
+    Above, bin_idx = ReduceSum(Greater(X[None, :], edges[:, None]), axis=0): the count runs
+    in int64 over an [E, N] mask (edges outermost), so the reduction adds whole rows
+    instead of striding over a short inner axis.
 
     as_numerics=True  → float bin indices (0.0, 1.0, 2.0, …)
     as_numerics=False → string bin labels via ai.onnx.ml.LabelEncoder
@@ -117,6 +122,9 @@ def _base_discretizer_to_onnx_nodes(
         p = f"{in_name}__Disc"
         in_type = get_input_onnx_type(transformer, col)
         in_dtype = _onnx_type_to_numpy(in_type)
+        if np.issubdtype(in_dtype, np.integer):
+            # x > e and x > floor(e) agree on integers; a plain cast would turn -2.5 into -2.
+            edges = [math.floor(edge) for edge in edges]
         # String labels are looked up from an int64 bin index; numerics get the input type.
         idx_out = out_name if as_numerics else f"{p}__intidx"
 
@@ -145,6 +153,28 @@ def _base_discretizer_to_onnx_nodes(
                 oh.make_node(
                     "Cast",
                     inputs=[f"{p}__gt"],
+                    outputs=[idx_out],
+                    to=in_type if as_numerics else TensorProto.INT64,
+                )
+            )
+        elif len(edges) <= _MAX_EDGES_FOR_ADDS:
+            total = ""
+            for i, edge in enumerate(edges):
+                edge_init, above, one = f"{p}__e{i}", f"{p}__gt{i}", f"{p}__gti{i}"
+                initializers.append(
+                    onnx.numpy_helper.from_array(np.array([edge], dtype=in_dtype), name=edge_init)
+                )
+                nodes.append(oh.make_node("Greater", inputs=[in_name, edge_init], outputs=[above]))
+                nodes.append(
+                    oh.make_node("Cast", inputs=[above], outputs=[one], to=TensorProto.INT32)
+                )
+                if total:
+                    nodes.append(oh.make_node("Add", inputs=[total, one], outputs=[f"{p}__sum{i}"]))
+                total = f"{p}__sum{i}" if total else one
+            nodes.append(
+                oh.make_node(
+                    "Cast",
+                    inputs=[total],
                     outputs=[idx_out],
                     to=in_type if as_numerics else TensorProto.INT64,
                 )

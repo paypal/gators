@@ -6,11 +6,17 @@ import polars as pl
 from joblib import Parallel, delayed
 from pydantic import Field, PrivateAttr
 
+from ..transformer._weights import weighted_rows
 from ._base_selector import _BaseSelector
 
 
 def _permuted_scores(
-    estimator: Any, X: np.ndarray, y: np.ndarray, col_idx: int, perms: list[np.ndarray]
+    estimator: Any,
+    X: np.ndarray,
+    y: np.ndarray,
+    col_idx: int,
+    perms: list[np.ndarray],
+    params: dict[str, Any],
 ) -> list[float]:
     """Score ``estimator`` once per permutation of column ``col_idx`` of ``X``.
 
@@ -22,7 +28,7 @@ def _permuted_scores(
     scores = []
     for perm in perms:
         X_permuted[:, col_idx] = column[perm]
-        scores.append(float(estimator.score(X_permuted, y)))
+        scores.append(float(estimator.score(X_permuted, y, **params)))
     return scores
 
 
@@ -94,7 +100,9 @@ class PermutationImportanceSelector(_BaseSelector):
     def importances_(self) -> dict[str, float]:
         return self._importances
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "PermutationImportanceSelector":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "PermutationImportanceSelector":
         """Fit estimator and compute permutation importances.
 
         Parameters
@@ -103,6 +111,9 @@ class PermutationImportanceSelector(_BaseSelector):
             Input DataFrame.
         y : pl.Series
             Target series.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
@@ -112,11 +123,15 @@ class PermutationImportanceSelector(_BaseSelector):
         if y is None:
             raise ValueError("y must be provided for PermutationImportanceSelector.fit()")
 
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
+        params = {} if weights is None else {"sample_weight": weights.to_numpy()}
         X_array = X.to_numpy()
         y_array = y.to_numpy()
 
-        self.estimator.fit(X_array, y_array)  # type: ignore[attr-defined]
-        baseline_score = self.estimator.score(X_array, y_array)  # type: ignore[attr-defined]
+        self.estimator.fit(X_array, y_array, **params)  # type: ignore[attr-defined]
+        baseline_score = self.estimator.score(X_array, y_array, **params)  # type: ignore[attr-defined]
 
         # Draw every permutation up front, in the same order as a sequential loop,
         # so the result does not depend on n_jobs.
@@ -126,7 +141,9 @@ class PermutationImportanceSelector(_BaseSelector):
             for _ in range(X_array.shape[1])
         ]
         scores = Parallel(n_jobs=self.n_jobs, prefer="threads")(
-            delayed(_permuted_scores)(self.estimator, X_array, y_array, col_idx, perms[col_idx])
+            delayed(_permuted_scores)(
+                self.estimator, X_array, y_array, col_idx, perms[col_idx], params
+            )
             for col_idx in range(X_array.shape[1])
         )
         mean_importances = baseline_score - np.array([np.mean(s) for s in scores])

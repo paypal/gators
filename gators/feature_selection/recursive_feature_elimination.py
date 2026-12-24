@@ -8,9 +8,14 @@ from typing import Annotated, Any
 import numpy as np
 import polars as pl
 from pydantic import Field, PositiveInt, PrivateAttr
+from sklearn import clone, config_context
 from sklearn import feature_selection as skfs
+from sklearn.base import is_classifier
+from sklearn.metrics import get_scorer
+from sklearn.utils.validation import has_fit_parameter
 
 from ..transformer._base_transformer import ColumnSelection
+from ..transformer._weights import weighted_rows
 from ._base_selector import _BaseSelector, _xy_to_numpy
 
 Fraction = Annotated[float, Field(gt=0, lt=1)]
@@ -46,10 +51,17 @@ class _BaseRecursiveElimination(_BaseSelector):
     def _make_sklearn(self) -> Any:  # pragma: no cover - abstract
         raise NotImplementedError
 
+    def _fit_sklearn(self, selector: Any, X: Any, y: Any, weights: pl.Series | None) -> None:
+        """Fit the sklearn selector, passing the weights to every fit of the estimator."""
+        params = {} if weights is None else {"sample_weight": weights.to_numpy()}
+        selector.fit(X, y, **params)
+
     def _store_extra(self, selector: Any) -> None:
         """Hook for subclass-specific fitted state."""
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> _BaseRecursiveElimination:
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> _BaseRecursiveElimination:
         """Eliminate columns recursively and record which to drop.
 
         Parameters
@@ -59,6 +71,10 @@ class _BaseRecursiveElimination(_BaseSelector):
             the estimator (for example, no nulls for most sklearn models).
         y : pl.Series
             Target.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. The estimator must accept ``sample_weight``; ``RFECV`` also
+            needs a scikit-learn version whose ``RFECV`` supports metadata routing.
 
         Returns
         -------
@@ -70,6 +86,9 @@ class _BaseRecursiveElimination(_BaseSelector):
         ValueError
             If ``y`` is ``None``.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         columns = self._numeric_subset(X)
         X_np, y_np = _xy_to_numpy(X, columns, y, type(self).__name__)
         if not columns:
@@ -79,7 +98,7 @@ class _BaseRecursiveElimination(_BaseSelector):
         # sklearn clones the estimator for every elimination round, so the
         # user's estimator is never fitted.
         selector = self._make_sklearn()
-        selector.fit(X_np, y_np)
+        self._fit_sklearn(selector, X_np, y_np, weights)
         self._estimator = selector.estimator_
         self._ranking = dict(zip(columns, selector.ranking_.tolist(), strict=True))
         self._n_features = int(selector.n_features_)
@@ -243,6 +262,24 @@ class RFECV(_BaseRecursiveElimination):
             scoring=self.scoring,
             importance_getter=self.importance_getter,
         )
+
+    def _fit_sklearn(self, selector: Any, X: Any, y: Any, weights: pl.Series | None) -> None:
+        """Fit RFECV; the weights reach the fits and the scores of every fold."""
+        if weights is None:
+            selector.fit(X, y)
+            return
+        # RFECV takes weights only through scikit-learn's metadata routing.
+        if not has_fit_parameter(selector.estimator, "sample_weight"):
+            raise ValueError(
+                f"RFECV: {type(selector.estimator).__name__}.fit does not accept sample_weight."
+            )
+        with config_context(enable_metadata_routing=True):
+            selector.estimator = clone(selector.estimator).set_fit_request(sample_weight=True)
+            # The metric behind scoring=None, spelled out so that it can receive the weights.
+            default = "accuracy" if is_classifier(selector.estimator) else "r2"
+            scorer = get_scorer(selector.scoring or default)
+            selector.scoring = scorer.set_score_request(sample_weight=True)
+            selector.fit(X, y, sample_weight=weights.to_numpy())
 
     def _store_extra(self, selector: Any) -> None:
         self._cv_results = {k: np.asarray(v).tolist() for k, v in selector.cv_results_.items()}

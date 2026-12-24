@@ -24,7 +24,7 @@ Complete reference for all Gators transformers, organized by functionality.
 Overview
 --------
 
-Gators provides **131 transformers** across 12 categories, all with a consistent sklearn-compatible API.
+Gators provides **136 transformers** across 12 categories, all with a consistent sklearn-compatible API.
 Each transformer implements ``.fit()`` and ``.transform()`` methods and works seamlessly with Polars DataFrames.
 ``transform`` also accepts a ``LazyFrame`` and returns a ``LazyFrame``, so a fitted ``Pipeline`` runs as
 one Polars query; ``fit`` collects a ``LazyFrame`` once.
@@ -33,7 +33,7 @@ one Polars query; ``fit`` collects a ``LazyFrame`` once.
 Data Cleaning
 ~~~~~~~~~~~~~
 
-Quality filters, type casting, deduplication, missing-row removal, sentinel-to-null conversion, rounding, and data quality transformations. **(18 transformers)**
+Quality filters, type casting, deduplication, missing-row removal, sentinel-to-null conversion, struct flattening, rounding, and data quality transformations. **(19 transformers)**
 
 :doc:`View Data Cleaning API <api/data_cleaning>`
 
@@ -47,14 +47,14 @@ Outlier detection and clipping strategies: Custom, Gaussian, IQR, MAD, and Quant
 Encoders
 ~~~~~~~~
 
-Categorical encoding: BackwardDifference, BaseN, Binary, CatBoost, Count, Hash, Helmert, LeaveOneOut, OneHot, Ordinal, Polynomial, RareCategory, Sum, Target, WOE, and LabelEncoder for the target. **(16 transformers)**
+Categorical encoding: BackwardDifference, BaseN, Binary, CatBoost, Count, Hash, Helmert, LeaveOneOut, MultiHot, OneHot, Ordinal, Polynomial, RareCategory, Sum, Target, WOE, and LabelEncoder for the target. **(17 transformers)**
 
 :doc:`View Encoders API <api/encoders>`
 
 Feature Generation
 ~~~~~~~~~~~~~~~~~~
 
-Create numeric features: polynomial, splines, ratios, Fourier, custom functions, group aggregations, rolling, expanding and exponentially weighted windows, and custom rules. **(25 transformers)**
+Create numeric features: polynomial, splines, ratios, Fourier, custom functions, group aggregations, rolling, expanding and exponentially weighted windows, list aggregates, and custom rules. **(26 transformers)**
 
 :doc:`View Feature Generation API <api/feature_generation>`
 
@@ -130,13 +130,13 @@ Export any fitted ``Pipeline`` or single transformer to a validated ONNX graph f
     onnx_model = to_onnx_graph(fitted_transformer)
 
 Most transformer classes are covered by ONNX converters. The exceptions are transformers whose
-operations have no ONNX-representable equivalent: string transformers that need variable-length
-tokenization, string slicing or length, or fuzzy string distance (``CharacterStatistics``,
-``ExtractSubstring``, ``Length``, ``NGram``, ``Occurrences``, ``PatternDetector``,
-``RegexExtractFeatures``, ``StringSimilarity``, ``WordStatistics``); steps that read other rows or
+operations have no ONNX-representable equivalent: steps that read other rows or
 remove rows (``EWMFeatures``, ``ExpandingWindowFeatures``, ``GroupLagFeatures``,
 ``RollingStatisticsFeatures``, ``TimeWindowFeatures``, ``DropDuplicateRows``, ``DropMissingRows``,
-``OutlierTrimmer``); and ``LabelEncoder``, which encodes the target ``y``. See each transformer's
+``OutlierTrimmer``); transformers of list and struct columns (``MultiHotEncoder``,
+``ListFeatures``, ``UnnestStruct``); ``DataQualityCheck`` and ``ModelHandoff``; and
+``LabelEncoder``, which encodes the target ``y``. Some string transformers, such as ``Length`` and
+``NGram``, need ``onnxruntime-extensions`` to run once exported. See each transformer's
 docstring for ONNX support notes.
 
 :doc:`View ONNX Export API <api/onnx_converters>`

@@ -10,6 +10,7 @@ from pydantic import PositiveInt, PrivateAttr
 from sklearn import feature_selection as skfs
 
 from ..transformer._base_transformer import ColumnSelection
+from ..transformer._weights import weighted_rows
 from ._base_selector import _BaseSelector, _model_importances, _xy_to_numpy
 
 
@@ -107,7 +108,9 @@ class SelectFromModel(_BaseSelector):
         """The fitted copy of ``estimator`` (``None`` if no column was given to it)."""
         return self._estimator
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> SelectFromModel:
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> SelectFromModel:
         """Fit a copy of the estimator and record which columns to drop.
 
         Parameters
@@ -117,6 +120,9 @@ class SelectFromModel(_BaseSelector):
             the estimator (for example, no nulls for most sklearn models).
         y : pl.Series or None, default=None
             Target. Required unless ``prefit=True``.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
@@ -128,6 +134,9 @@ class SelectFromModel(_BaseSelector):
         ValueError
             If ``y`` is ``None`` and ``prefit`` is False.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         columns = self._numeric_subset(X)
         X_np, y_np = _xy_to_numpy(X, columns, y, "SelectFromModel", y_required=not self.prefit)
         if not columns:
@@ -144,7 +153,8 @@ class SelectFromModel(_BaseSelector):
             max_features=self.max_features,
             importance_getter=self.importance_getter,
         )
-        selector.fit(X_np, y_np)
+        fit_params = {} if weights is None else {"sample_weight": weights.to_numpy()}
+        selector.fit(X_np, y_np, **fit_params)
         self._estimator = selector.estimator_
         importances = _model_importances(self._estimator, self.importance_getter, self.norm_order)
         self._scores = dict(zip(columns, importances.tolist(), strict=True))

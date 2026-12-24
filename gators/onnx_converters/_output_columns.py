@@ -67,14 +67,20 @@ from ..feature_generation_str.contains import Contains
 from ..feature_generation_str.endswith import Endswith
 from ..feature_generation_str.extract_substring import ExtractSubstring
 from ..feature_generation_str.interaction_features import InteractionFeatures
+from ..feature_generation_str.length import Length
 from ..feature_generation_str.lower import Lower
+from ..feature_generation_str.ngram import NGram
 from ..feature_generation_str.split import Split
 from ..feature_generation_str.split_extract import SplitExtract
 from ..feature_generation_str.startswith import Startswith
+from ..feature_generation_str.string_similarity import StringSimilarity
 from ..feature_generation_str.tfidf_features import TfidfFeatures
 from ..feature_generation_str.upper import Upper
 from ..feature_selection._base_selector import _BaseSelector
+from ..imputers._indicator import indicator_columns
+from ..imputers.boolean_imputer import BooleanImputer
 from ..imputers.groupby_imputer import GroupByImputer
+from ..imputers.iterative_imputer import IterativeImputer
 from ..imputers.knn_imputer import KNNImputer
 from ..imputers.numeric_imputer import NumericImputer
 from ..imputers.string_imputer import StringImputer
@@ -663,6 +669,26 @@ def _combine_features_output_columns(transformer: CombineFeatures, input_columns
     return base + list(transformer.new_column_names or [])
 
 
+@get_output_columns.register(NGram)
+@get_output_columns.register(StringSimilarity)
+def _ngram_similarity_output_cols(
+    transformer: NGram | StringSimilarity, input_columns: list[str]
+) -> list[str]:
+    # The keys of _column_mapping are not all of the source columns.
+    if isinstance(transformer, StringSimilarity):
+        sources = transformer.subset_a + transformer.subset_b
+    else:
+        sources = transformer._subset or []
+    base = _drop_output_cols(input_columns, sources if transformer.drop_columns else [])
+    return base + [name for names in transformer._column_mapping.values() for name in names]
+
+
+@get_output_columns.register(Length)
+def _length_output_cols(transformer: Length, input_columns: list[str]) -> list[str]:
+    # Length has no drop_columns: it always keeps its source columns.
+    return list(input_columns) + [n for names in transformer._column_mapping.values() for n in names]
+
+
 @get_output_columns.register(ExtractSubstring)
 def _extract_substring_output_cols(transformer: ExtractSubstring, input_columns: list[str]) -> list[str]:
     end_str = "None" if transformer.end is None else str(transformer.end)
@@ -746,35 +772,22 @@ def _selector_output_columns(transformer: _BaseSelector, input_columns: list[str
 # ── from _imputer_converters.py ──────────────────────────────────────
 
 
-def _imputer_output_cols(transformer: Any, input_columns: list[str]) -> list[str]:
-    if transformer.inplace or not transformer._column_mapping:
-        return list(input_columns)
-    new_cols = [name for names in transformer._column_mapping.values() for name in names]
-    if transformer.drop_columns:
-        dropped = set(transformer._column_mapping)
-        return [c for c in input_columns if c not in dropped] + new_cols
-    return list(input_columns) + new_cols
-
-
 @get_output_columns.register(NumericImputer)
-def _numeric_imputer_output_cols(transformer: NumericImputer, input_columns: list[str]) -> list[str]:
-    return _imputer_output_cols(transformer, input_columns)
-
-
 @get_output_columns.register(StringImputer)
-def _string_imputer_output_cols(transformer: StringImputer, input_columns: list[str]) -> list[str]:
-    return _imputer_output_cols(transformer, input_columns)
-
-
+@get_output_columns.register(BooleanImputer)
 @get_output_columns.register(GroupByImputer)
-def _groupby_imputer_output_cols(transformer: GroupByImputer, input_columns: list[str]) -> list[str]:
-    return _imputer_output_cols(transformer, input_columns)
-
-
+@get_output_columns.register(IterativeImputer)
 @get_output_columns.register(KNNImputer)
-def _knn_imputer_output_cols(transformer: KNNImputer, input_columns: list[str]) -> list[str]:
-    # KNNImputer always fills in place, whatever ``inplace``/``drop_columns`` say.
-    return list(input_columns)
+def _imputer_output_cols(transformer: Any, input_columns: list[str]) -> list[str]:
+    columns = list(input_columns)
+    # IterativeImputer and KNNImputer always fill in place, whatever
+    # ``inplace``/``drop_columns`` say.
+    fills_in_place = transformer.inplace or isinstance(transformer, (IterativeImputer, KNNImputer))
+    if not fills_in_place and transformer._column_mapping:
+        if transformer.drop_columns:
+            columns = [c for c in columns if c not in transformer._column_mapping]
+        columns += [name for names in transformer._column_mapping.values() for name in names]
+    return columns + [c for c in indicator_columns(transformer) if c not in columns]
 
 
 # ── from _export.py (nested pipelines) ─────────────────────────────

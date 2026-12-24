@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 import numpy as np
 import polars as pl
 from pydantic import field_validator
 
+from ..transformer._weights import weighted_rows
 from ._base_selector import _BaseSelector
 
 
-def _pairwise_corr(X: pl.DataFrame) -> np.ndarray:
+def _pairwise_corr(X: pl.DataFrame, weights: pl.Series | None = None) -> np.ndarray:
     """Pearson correlation matrix of the Float64 columns of ``X``, like ``pl.corr``.
 
     Each pair uses the rows where both columns are non-null; a NaN value or a
@@ -17,17 +20,23 @@ def _pairwise_corr(X: pl.DataFrame) -> np.ndarray:
     """
     arr = X.to_numpy()  # nulls become NaN
     null_cols = [k for k, n in enumerate(X.null_count().row(0)) if n]
+    w = None if weights is None else weights.to_numpy()[:, None]
     with np.errstate(invalid="ignore", divide="ignore"):
-        centred = arr - arr.mean(axis=0)  # NaN for columns with nulls; recomputed below
+        mean = arr.mean(axis=0) if w is None else (arr * w).sum(axis=0) / w.sum()
+        centred = arr - mean  # NaN for columns with nulls; recomputed below
+        if w is not None:
+            centred *= np.sqrt(w)
         norm = np.sqrt(np.einsum("ij,ij->j", centred, centred))
         corr = (centred.T @ centred) / np.outer(norm, norm)
         if null_cols:
-            corr[null_cols, :] = _masked_corr(X, arr, null_cols)
+            corr[null_cols, :] = _masked_corr(X, arr, null_cols, w)
             corr[:, null_cols] = corr[null_cols, :].T
     return np.clip(corr, -1.0, 1.0)
 
 
-def _masked_corr(X: pl.DataFrame, arr: np.ndarray, rows: list[int]) -> np.ndarray:
+def _masked_corr(
+    X: pl.DataFrame, arr: np.ndarray, rows: list[int], w: np.ndarray | None = None
+) -> np.ndarray:
     """Pairwise-complete correlations of the columns ``rows`` with every column of ``arr``."""
     nan_counts = X.select(pl.all().is_nan().sum()).row(0)
     nan_cols = [k for k, n in enumerate(nan_counts) if n]
@@ -45,12 +54,13 @@ def _masked_corr(X: pl.DataFrame, arr: np.ndarray, rows: list[int]) -> np.ndarra
     m_all = np.ones_like(arr)
     m_all[:, special] = valid_s
     c_row, m_row = c_all[:, rows], m_all[:, rows]
-    count = m_row.T @ m_all  # [i, j]: rows where both i and j are non-null
-    sum_i = c_row.T @ m_all  # sum of x_i on those rows
-    sum_j = m_row.T @ c_all  # sum of x_j on those rows
-    sum_ii = (c_row * c_row).T @ m_all
-    sum_jj = m_row.T @ (c_all * c_all)
-    cov = c_row.T @ c_all - sum_i * sum_j / count
+    wc, wm = (c_all, m_all) if w is None else (c_all * w, m_all * w)
+    count = m_row.T @ wm  # [i, j]: rows where both i and j are non-null
+    sum_i = c_row.T @ wm  # sum of x_i on those rows
+    sum_j = m_row.T @ wc  # sum of x_j on those rows
+    sum_ii = (c_row * c_row).T @ wm
+    sum_jj = m_row.T @ (wc * c_all)
+    cov = c_row.T @ wc - sum_i * sum_j / count
     corr = cov / np.sqrt((sum_ii - sum_i**2 / count) * (sum_jj - sum_j**2 / count))
     if nan_cols:
         # A NaN on a row where the other column is non-null makes the pair NaN.
@@ -161,7 +171,9 @@ class CorrelationSelector(_BaseSelector):
             raise ValueError(f"max_corr must be in (0, 1], got {max_corr}")
         return max_corr
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "CorrelationSelector":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "CorrelationSelector":
         """Compute pairwise Pearson correlations and record which columns to drop.
 
         Parameters
@@ -170,12 +182,18 @@ class CorrelationSelector(_BaseSelector):
             Input DataFrame.
         y : pl.Series, default=None
             Not used; present for sklearn API compatibility.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         CorrelationSelector
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         # Numeric and temporal columns cast to Float64; String, Boolean, Categorical,
         # Enum and nested/Object columns are never candidates.
         candidates = [
@@ -187,7 +205,7 @@ class CorrelationSelector(_BaseSelector):
         columns_to_drop: set[str] = set()
 
         if len(candidates) > 1:
-            corr = _pairwise_corr(X.select(candidates).cast(pl.Float64))
+            corr = _pairwise_corr(X.select(candidates).cast(pl.Float64), weights)
             with np.errstate(invalid="ignore"):
                 high = (np.abs(corr) if self.use_abs else corr) > self.max_corr  # NaN -> False
             importance = [self.importance[c] for c in candidates]

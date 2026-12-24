@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 import polars as pl
 from pydantic import PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._weights import weighted_mean, weighted_rows, weighted_var
 
 
 class StandardScaler(_BaseTransformer):
@@ -65,7 +68,9 @@ class StandardScaler(_BaseTransformer):
     _scale: dict[str, float] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "StandardScaler":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "StandardScaler":
         """Fit the transformer by computing mean and standard deviation.
 
         Parameters
@@ -74,12 +79,18 @@ class StandardScaler(_BaseTransformer):
             Input DataFrame to fit.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         StandardScaler
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
                 col
@@ -92,9 +103,13 @@ class StandardScaler(_BaseTransformer):
 
         mean_std_exprs = []
         for col in self._subset:
-            mean_std_exprs.append(pl.col(col).mean().alias(f"{col}__mean"))
-            mean_std_exprs.append(pl.col(col).std(ddof=0).alias(f"{col}__std"))
+            x = pl.col(col)
+            mean = x.mean() if weights is None else weighted_mean(x)
+            std = x.std(ddof=0) if weights is None else weighted_var(x).sqrt()
+            mean_std_exprs += [mean.alias(f"{col}__mean"), std.alias(f"{col}__std")]
 
+        if weights is not None:
+            X = X.with_columns(weights)
         stats = X.select(mean_std_exprs).row(0)
 
         self._offset = {}

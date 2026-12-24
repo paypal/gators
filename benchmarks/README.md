@@ -221,18 +221,18 @@ the same summary to stdout.
 ### Headline result
 
 ONNX Runtime (through `run_session`) is **faster than native Polars up to 100 rows** in every pipeline,
-by 1.2x to 8.2x. On larger batches it depends on the pipeline:
+by 1.2x to 7.9x. On larger batches it depends on the pipeline:
 
 * **Impute with scale, clip and discretize, or one-hot encode**: ONNX stays ahead at 10,000 rows
-  (1.6x to 2.1x). At 100,000 rows the ratios are 1.25x (`impute_scale`),
-  0.72x (`impute_clip_discretize`) and 1.18x (`impute_encode_scale`).
-* **Quantile transform**: ONNX is ahead up to 1,000 rows (2.91x) and slower beyond
+  (1.5x to 2.6x). At 100,000 rows the ratios are 1.27x (`impute_scale`),
+  1.24x (`impute_clip_discretize`) and 1.17x (`impute_encode_scale`).
+* **Quantile transform**: ONNX is ahead up to 1,000 rows (2.65x) and slower beyond
   (0.50x at 100,000 rows).
-* **Repeated texts**: `text_tfidf` is faster at every batch size (3.92x at 100,000 rows).
-  `text_flags` drops to 0.35x at 1,000 rows, where most values in the batch are still distinct, and
-  recovers to 1.31x at 100,000.
+* **Repeated texts**: `text_tfidf` is faster at every batch size (3.95x at 100,000 rows).
+  `text_flags` drops to 0.36x at 1,000 rows, where most values in the batch are still distinct, and
+  recovers to 1.34x at 100,000.
 * **Mostly unique texts**: Polars is far faster on large batches. ONNX reaches only
-  0.05x (`text_flags`) and 0.23x (`text_tfidf`) at 100,000 rows.
+  0.05x (`text_flags`) and 0.24x (`text_tfidf`) at 100,000 rows.
 
 `run_session` computes text features once per distinct value and looks the results up for each row, so
 its speed on text depends on how often values repeat. **The ONNX path suits online serving; for batch
@@ -249,6 +249,6 @@ See [results/onnx_summary.md](results/onnx_summary.md) for full per-pipeline tab
   100,000.
 - Non-CPU execution providers, other thread configurations, or `float32`
   graphs (the benchmark uses `pipeline_to_onnx`'s `float64` default).
-- Behavior on pipelines containing the `feature_generation_str` transformers
-  that have no ONNX converter at all (Section on ONNX Export in the root
-  README) — those pipelines cannot take this path by construction.
+- The `feature_generation_str` transformers whose graphs need `onnxruntime-extensions`, such as
+  `Length` or `NGram` (see ONNX Export in the root README). They are slower than Polars on large
+  batches of distinct texts.

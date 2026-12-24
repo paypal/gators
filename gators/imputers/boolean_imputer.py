@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Literal
+from typing import Any, Literal
 
 import polars as pl
 from pydantic import PrivateAttr
 
-from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
+from ..transformer._weights import weighted_mode, weighted_rows
+from ._indicator import declare_indicators, indicator_exprs
 
 
 class BooleanImputer(_BaseTransformer):
@@ -28,6 +30,9 @@ class BooleanImputer(_BaseTransformer):
     drop_columns : bool, default=True
         If inplace=False, whether to drop the original columns after imputation.
         Ignored when inplace=True.
+    add_indicator : bool, default=False
+        If ``True``, also add a ``{col}__is_null`` column per imputed column: 1.0 where
+        the value was missing before the imputation, 0.0 elsewhere. NaN counts as missing.
 
     Examples
     --------
@@ -102,10 +107,13 @@ class BooleanImputer(_BaseTransformer):
     value: bool = False
     drop_columns: bool = True
     inplace: bool = True
+    add_indicator: bool = False
     _statistics: dict[str, bool] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "BooleanImputer":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "BooleanImputer":
         """Fit the transformer by computing imputation statistics.
 
         Parameters
@@ -114,12 +122,18 @@ class BooleanImputer(_BaseTransformer):
             Input DataFrame with boolean columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         BooleanImputer
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
                 col
@@ -134,10 +148,12 @@ class BooleanImputer(_BaseTransformer):
         if self.strategy == "constant":
             self._statistics = dict.fromkeys(self._subset, bool(self.value))
         else:  # most_frequent: all modes in one pass; a tie or an all-null column gives False
-            modes = (
-                X.select([pl.col(c).drop_nulls().mode().min().alias(c) for c in self._subset]).row(
-                    0
-                )
+            modes: tuple[Any, ...] = (
+                tuple(weighted_mode(X[c], weights) for c in self._subset)
+                if weights is not None
+                else X.select(
+                    [pl.col(c).drop_nulls().mode().min().alias(c) for c in self._subset]
+                ).row(0)
                 if self._subset
                 else ()
             )
@@ -145,6 +161,7 @@ class BooleanImputer(_BaseTransformer):
                 col: bool(val) if val is not None else False
                 for col, val in zip(self._subset, modes, strict=True)
             }
+        declare_indicators(self)
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -163,15 +180,16 @@ class BooleanImputer(_BaseTransformer):
         if self._subset is None:
             return X  # pragma: no cover
 
+        indicators = indicator_exprs(self, _schema(X))
         if self.inplace:
             transformations = [pl.col(col).fill_null(val) for col, val in self._statistics.items()]
-            return X.with_columns(transformations)
+            return X.with_columns(transformations + indicators)
 
         transformations = [
             pl.col(col).fill_null(self._statistics[col]).alias(new)
             for col, [new] in self._column_mapping.items()
         ]
-        X = X.with_columns(transformations)
+        X = X.with_columns(transformations + indicators)
         if self.drop_columns:
             return X.drop(self._subset)
         return X

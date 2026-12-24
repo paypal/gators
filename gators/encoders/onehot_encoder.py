@@ -6,6 +6,7 @@ import polars as pl
 from pydantic import PositiveFloat, PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
+from ..transformer._weights import WEIGHT, weighted_rows
 from ._base_encoder import (
     COUNT,
     OUTPUT_DTYPES,
@@ -13,6 +14,7 @@ from ._base_encoder import (
     HandleUnknown,
     InverseTables,
     OutputDType,
+    _count_threshold,
     _inverse_encoding,
     _per_column,
     _validate_categories,
@@ -198,7 +200,9 @@ class OneHotEncoder(_BaseTransformer):
         dropped = self._dropped_categories.get(col)
         return [cat for cat in self._column_categories[col] if cat != dropped]
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "OneHotEncoder":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "OneHotEncoder":
         """Fit the transformer by identifying categories for one-hot encoding.
 
         Parameters
@@ -207,12 +211,19 @@ class OneHotEncoder(_BaseTransformer):
             Input DataFrame with string columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. A ``min_count`` above 1
+            is then compared with the total weight of a category.
 
         Returns
         -------
         OneHotEncoder
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if self.column_categories:
             self._column_categories = {
                 col: list(cats) for col, cats in self.column_categories.items()
@@ -229,8 +240,12 @@ class OneHotEncoder(_BaseTransformer):
             ]
 
         missing_as_category = self.handle_missing == "category"
-        n = len(X)
-        threshold = self.min_count if self.min_count >= 1 else self.min_count * n
+        n = float(weights.sum()) if weights is not None else len(X)
+        count = pl.len()
+        if weights is not None:
+            X = X.with_columns(weights)
+            count = pl.col(WEIGHT).sum()
+        threshold = _count_threshold(self.min_count, n)
 
         def query(lf: pl.LazyFrame, col: str) -> pl.LazyFrame:
             key = pl.col(col)
@@ -241,7 +256,7 @@ class OneHotEncoder(_BaseTransformer):
                 key = key.fill_null(_MISSING)
             out = (
                 lf.group_by(key, maintain_order=True)
-                .len(name=COUNT)
+                .agg(count.alias(COUNT))
                 .filter(pl.col(COUNT) >= threshold)
             )
             if not missing_as_category:

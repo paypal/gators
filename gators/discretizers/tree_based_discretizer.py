@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 import heapq
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import polars as pl
 from pydantic import PositiveInt, field_validator
 
+from ..transformer._weights import WEIGHT, weighted_rows
 from ._base_discretizer import _BaseDiscretizer, deduplicate_bins, generate_labels
 
 _MAX_BINS = 256
@@ -16,7 +17,11 @@ _MAX_DIRECT_CLASSES = 1024
 
 
 def best_first_splits(
-    counts: np.ndarray, sums: np.ndarray, max_leaves: int, min_samples_leaf: int
+    counts: np.ndarray,
+    sums: np.ndarray,
+    max_leaves: int,
+    min_samples_leaf: int,
+    rows: np.ndarray | None = None,
 ) -> list[int]:
     """Grow a best-first tree over the ordered bins of a feature histogram.
 
@@ -56,6 +61,7 @@ def best_first_splits(
         return []
     # Boundary b sits after the first b bins; prefix values at boundaries 0..len(counts).
     positions = np.concatenate(([0.0], np.cumsum(counts)))
+    row_positions = positions if rows is None else np.concatenate(([0.0], np.cumsum(rows)))
     prefix = np.concatenate((np.zeros((1, sums.shape[1])), np.cumsum(sums, axis=0)))
     tolerance = 1e-12 * max(float(np.abs(prefix[-1]).sum()), 1.0)
 
@@ -64,7 +70,9 @@ def best_first_splits(
         mid = np.arange(lo + 1, hi)
         n_left = positions[mid] - positions[lo]
         n_right = positions[hi] - positions[mid]
-        valid = (n_left >= min_samples_leaf) & (n_right >= min_samples_leaf)
+        valid = (row_positions[mid] - row_positions[lo] >= min_samples_leaf) & (
+            row_positions[hi] - row_positions[mid] >= min_samples_leaf
+        )
         if not valid.any():
             return 0.0, -1
         mid, n_left, n_right = mid[valid], n_left[valid], n_right[valid]
@@ -328,7 +336,9 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
             raise ValueError("min_samples_leaf must be at least 1")
         return min_samples_leaf
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "TreeBasedDiscretizer":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "TreeBasedDiscretizer":
         """Fit the discretizer by learning optimal splits from decision tree.
 
         Parameters
@@ -338,6 +348,9 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
         y : pl.Series
             Target values (binary for classification, continuous for regression).
             Required for TreeBasedDiscretizer.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. ``min_samples_leaf`` always counts rows, not weights.
 
         Returns
         -------
@@ -358,6 +371,9 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
 
         if not isinstance(y, pl.Series):
             y = pl.Series("__target__", np.asarray(y))
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
                 col
@@ -409,20 +425,28 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
             target = target.cast(histograms[columns[0]].dtype)
         frame = X.lazy().with_columns(target.alias(target_name))
         target_col = pl.col(target_name)
+        kept: list[str] = []
+        size = pl.len()
+        if weights is not None:
+            frame = frame.with_columns(weights)
+            kept, size = [WEIGHT], pl.col(WEIGHT).sum()
+            if self.task == "regression":
+                target_col = target_col * pl.col(WEIGHT)
+        sizes = [size.alias("count"), pl.len().alias("rows")]
         if self.task == "regression":
             queries = [
-                frame.select(histograms[col].index.alias("code"), target_col.alias("y"))
+                frame.select(histograms[col].index.alias("code"), target_col.alias("y"), *kept)
                 .drop_nulls()
                 .group_by("code")
-                .agg(pl.len().alias("count"), pl.col("y").sum())
+                .agg(*sizes, pl.col("y").sum())
                 for col in columns
             ]
         else:
             queries = [
-                frame.select((histograms[col].index + target_col).alias("code"))
+                frame.select((histograms[col].index + target_col).alias("code"), *kept)
                 .drop_nulls()
                 .group_by("code")
-                .agg(pl.len().alias("count"))
+                .agg(sizes)
                 for col in columns
             ]
         grouped = pl.collect_all(queries)
@@ -443,9 +467,15 @@ class TreeBasedDiscretizer(_BaseDiscretizer):
                     n_bins, -1
                 )
                 counts = sums.sum(axis=1)
+                code = code // n_targets
+            rows = np.bincount(
+                code, weights=grouped[i].get_column("rows").to_numpy(), minlength=n_bins
+            )
             used = np.flatnonzero(counts)
             splits = np.asarray(
-                best_first_splits(counts[used], sums[used], self.num_bins, self.min_samples_leaf),
+                best_first_splits(
+                    counts[used], sums[used], self.num_bins, self.min_samples_leaf, rows[used]
+                ),
                 dtype=int,
             )
             self._bins[col] = histogram.thresholds(used, splits).tolist()
