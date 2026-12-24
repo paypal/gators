@@ -186,12 +186,19 @@ is actually worth using at inference time, not just numerically correct.
 Methodology
 -----------
 
-* **Pipelines**: three fitted ``gators.pipeline.Pipeline`` instances restricted to ONNX-exportable
+* **Pipelines**: six fitted ``gators.pipeline.Pipeline`` instances restricted to ONNX-exportable
   transformers, fit on 50,000 rows and evaluated on an independently sampled 100,000-row "serving" set:
 
   * ``impute_scale``: ``NumericImputer`` → ``StandardScaler``
   * ``impute_clip_discretize``: ``NumericImputer`` → ``QuantileClipper`` → ``EqualSizeDiscretizer``
   * ``impute_encode_scale``: ``NumericImputer`` → ``OneHotEncoder`` → ``StandardScaler``
+  * ``impute_quantile``: ``NumericImputer`` → ``QuantileTransformer``
+  * ``text_flags``: ``StringImputer`` → ``Lower`` → ``Startswith`` → ``Endswith`` → ``Contains``
+  * ``text_tfidf``: ``StringImputer`` → ``TfidfFeatures`` (20 terms per column)
+
+* **Text data**: two text columns with 10% nulls. ``text_flags`` and ``text_tfidf`` draw every value from
+  the same 1,000 descriptions; the ``_distinct`` runs of the same pipelines append a reference number,
+  so nearly every value is unique.
 
 * **Batch-size sweep**: each pipeline is timed at batch sizes 1 / 10 / 100 / 1,000 / 10,000 / 100,000 —
   batch size 1 is the realistic "one prediction request" serving scenario; larger batches represent
@@ -247,53 +254,53 @@ Serialized ONNX graph size: 6,135 bytes.
      - gators Δpeak-RSS (MB)
      - onnx Δpeak-RSS (MB)
    * - 1
-     - 0.000356
-     - 0.000169
-     - 2.11x
-     - 2,807
-     - 5,930
-     - 0.5
-     - 0.0
+     - 0.000332
+     - 0.000194
+     - 1.71x
+     - 3,016
+     - 5,154
+     - 0.4
+     - 0.1
    * - 10
-     - 0.000337
-     - 0.000196
-     - 1.72x
-     - 29,718
-     - 51,075
-     - 0.0
+     - 0.000323
+     - 0.000189
+     - 1.71x
+     - 30,952
+     - 52,805
+     - 0.1
      - 0.0
    * - 100
-     - 0.000347
-     - 0.000195
-     - 1.79x
-     - 287,873
-     - 514,139
+     - 0.000321
+     - 0.000165
+     - 1.94x
+     - 311,809
+     - 604,230
      - 0.1
      - 0.0
    * - 1,000
-     - 0.000302
-     - 0.000214
-     - 1.42x
-     - 3,306,233
-     - 4,678,363
-     - 0.2
+     - 0.000309
+     - 0.000180
+     - 1.72x
+     - 3,239,296
+     - 5,563,282
+     - 0.1
      - 0.0
    * - 10,000
-     - 0.000358
-     - 0.000287
-     - 1.25x
-     - 27,913,468
-     - 34,893,906
-     - 3.0
-     - 0.2
+     - 0.000334
+     - 0.000206
+     - 1.63x
+     - 29,917,725
+     - 48,622,290
+     - 2.6
+     - 0.0
    * - 100,000
-     - 0.000722
-     - 0.000937
-     - 0.77x
-     - 138,480,180
-     - 106,747,396
+     - 0.000686
+     - 0.000547
+     - 1.25x
+     - 145,790,238
+     - 182,676,424
      - 24.5
-     - 6.2
+     - 0.0
 
 impute_clip_discretize
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -313,56 +320,56 @@ Serialized ONNX graph size: 12,377 bytes.
      - gators Δpeak-RSS (MB)
      - onnx Δpeak-RSS (MB)
    * - 1
-     - 0.000755
-     - 0.000280
-     - 2.70x
-     - 1,324
-     - 3,576
-     - 0.3
+     - 0.000958
+     - 0.000291
+     - 3.29x
+     - 1,044
+     - 3,432
+     - 0.2
      - 0.0
    * - 10
-     - 0.000708
-     - 0.000333
-     - 2.13x
-     - 14,121
-     - 30,053
+     - 0.000859
+     - 0.000287
+     - 3.00x
+     - 11,638
+     - 34,869
      - 0.0
      - 0.0
    * - 100
-     - 0.000688
-     - 0.000338
-     - 2.03x
-     - 145,357
-     - 295,639
-     - 0.0
+     - 0.000876
+     - 0.000291
+     - 3.00x
+     - 114,177
+     - 343,101
+     - 0.1
      - 0.0
    * - 1,000
-     - 0.000712
-     - 0.000372
-     - 1.92x
-     - 1,404,658
-     - 2,690,885
-     - 0.2
-     - 0.1
+     - 0.000905
+     - 0.000344
+     - 2.63x
+     - 1,105,024
+     - 2,909,794
+     - 0.0
+     - 0.0
    * - 10,000
-     - 0.000945
-     - 0.000591
-     - 1.60x
-     - 10,577,343
-     - 16,907,343
-     - 0.1
+     - 0.001208
+     - 0.000563
+     - 2.15x
+     - 8,275,296
+     - 17,776,450
+     - 0.0
      - 0.0
    * - 100,000
-     - 0.001744
-     - 0.002962
-     - 0.59x
-     - 57,323,015
-     - 33,764,289
-     - 21.2
+     - 0.001715
+     - 0.002391
+     - 0.72x
+     - 58,326,042
+     - 41,824,240
      - 14.2
+     - 4.8
 
 impute_encode_scale
-~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~
 
 Serialized ONNX graph size: 37,537 bytes.
 
@@ -379,83 +386,417 @@ Serialized ONNX graph size: 37,537 bytes.
      - gators Δpeak-RSS (MB)
      - onnx Δpeak-RSS (MB)
    * - 1
-     - 0.001193
-     - 0.000443
-     - 2.69x
-     - 838
-     - 2,258
+     - 0.001157
+     - 0.000470
+     - 2.46x
+     - 864
+     - 2,127
      - 0.0
      - 0.0
    * - 10
-     - 0.001152
-     - 0.000485
-     - 2.37x
-     - 8,683
-     - 20,599
+     - 0.001181
+     - 0.000452
+     - 2.61x
+     - 8,464
+     - 22,099
      - 0.0
      - 0.0
    * - 100
-     - 0.001045
-     - 0.000459
-     - 2.27x
-     - 95,740
-     - 217,628
+     - 0.001031
+     - 0.000445
+     - 2.32x
+     - 96,997
+     - 224,951
      - 0.0
      - 0.0
    * - 1,000
-     - 0.001093
-     - 0.000540
-     - 2.02x
-     - 914,879
-     - 1,851,423
+     - 0.001095
+     - 0.000485
+     - 2.26x
+     - 913,068
+     - 2,063,272
      - 0.0
      - 0.0
    * - 10,000
-     - 0.001431
-     - 0.000830
-     - 1.72x
-     - 6,987,105
-     - 12,044,565
-     - 0.4
+     - 0.001374
+     - 0.000781
+     - 1.76x
+     - 7,277,136
+     - 12,797,264
+     - 0.0
      - 0.0
    * - 100,000
-     - 0.004429
-     - 0.004241
-     - 1.04x
-     - 22,576,549
-     - 23,581,196
-     - 131.9
-     - 28.7
+     - 0.004069
+     - 0.003451
+     - 1.18x
+     - 24,574,299
+     - 28,979,207
+     - 117.0
+     - 22.9
+
+impute_quantile
+~~~~~~~~~~~~~~~
+
+Serialized ONNX graph size: 1,306,042 bytes.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 12 14 14 14 16 16 12 12
+
+   * - Batch size
+     - gators (s)
+     - onnx (s)
+     - onnx vs gators
+     - gators (rows/s)
+     - onnx (rows/s)
+     - gators Δpeak-RSS (MB)
+     - onnx Δpeak-RSS (MB)
+   * - 1
+     - 0.001004
+     - 0.000243
+     - 4.13x
+     - 996
+     - 4,112
+     - 0.2
+     - 0.0
+   * - 10
+     - 0.000906
+     - 0.000231
+     - 3.92x
+     - 11,038
+     - 43,298
+     - 0.0
+     - 0.0
+   * - 100
+     - 0.001079
+     - 0.000290
+     - 3.71x
+     - 92,718
+     - 344,332
+     - 0.0
+     - 0.0
+   * - 1,000
+     - 0.001568
+     - 0.000538
+     - 2.91x
+     - 637,873
+     - 1,858,159
+     - 0.0
+     - 0.0
+   * - 10,000
+     - 0.001951
+     - 0.003064
+     - 0.64x
+     - 5,125,466
+     - 3,263,663
+     - 0.0
+     - 0.0
+   * - 100,000
+     - 0.009193
+     - 0.018336
+     - 0.50x
+     - 10,878,434
+     - 5,453,703
+     - 5.7
+     - 0.0
+
+text_flags
+~~~~~~~~~~
+
+Serialized ONNX graph size: 8,451 bytes.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 12 14 14 14 16 16 12 12
+
+   * - Batch size
+     - gators (s)
+     - onnx (s)
+     - onnx vs gators
+     - gators (rows/s)
+     - onnx (rows/s)
+     - gators Δpeak-RSS (MB)
+     - onnx Δpeak-RSS (MB)
+   * - 1
+     - 0.000386
+     - 0.000187
+     - 2.07x
+     - 2,594
+     - 5,357
+     - 0.0
+     - 0.0
+   * - 10
+     - 0.000453
+     - 0.000220
+     - 2.06x
+     - 22,065
+     - 45,489
+     - 0.0
+     - 0.0
+   * - 100
+     - 0.000470
+     - 0.000397
+     - 1.18x
+     - 212,879
+     - 252,074
+     - 0.0
+     - 0.0
+   * - 1,000
+     - 0.000528
+     - 0.001512
+     - 0.35x
+     - 1,893,043
+     - 661,321
+     - 0.0
+     - 0.0
+   * - 10,000
+     - 0.001184
+     - 0.001334
+     - 0.89x
+     - 8,447,137
+     - 7,493,909
+     - 0.0
+     - 0.0
+   * - 100,000
+     - 0.006818
+     - 0.005213
+     - 1.31x
+     - 14,666,339
+     - 19,181,278
+     - 0.0
+     - 0.0
+
+text_tfidf
+~~~~~~~~~~
+
+Serialized ONNX graph size: 18,408 bytes.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 12 14 14 14 16 16 12 12
+
+   * - Batch size
+     - gators (s)
+     - onnx (s)
+     - onnx vs gators
+     - gators (rows/s)
+     - onnx (rows/s)
+     - gators Δpeak-RSS (MB)
+     - onnx Δpeak-RSS (MB)
+   * - 1
+     - 0.002109
+     - 0.000288
+     - 7.32x
+     - 474
+     - 3,470
+     - 0.0
+     - 0.0
+   * - 10
+     - 0.002611
+     - 0.000334
+     - 7.82x
+     - 3,830
+     - 29,955
+     - 0.0
+     - 0.0
+   * - 100
+     - 0.002512
+     - 0.000457
+     - 5.50x
+     - 39,808
+     - 218,799
+     - 0.0
+     - 0.0
+   * - 1,000
+     - 0.002741
+     - 0.001359
+     - 2.02x
+     - 364,775
+     - 735,587
+     - 0.0
+     - 0.0
+   * - 10,000
+     - 0.004642
+     - 0.001455
+     - 3.19x
+     - 2,154,457
+     - 6,873,046
+     - 0.0
+     - 0.0
+   * - 100,000
+     - 0.021098
+     - 0.005379
+     - 3.92x
+     - 4,739,833
+     - 18,589,520
+     - 83.6
+     - 1.1
+
+text_flags_distinct
+~~~~~~~~~~~~~~~~~~~
+
+Serialized ONNX graph size: 8,451 bytes.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 12 14 14 14 16 16 12 12
+
+   * - Batch size
+     - gators (s)
+     - onnx (s)
+     - onnx vs gators
+     - gators (rows/s)
+     - onnx (rows/s)
+     - gators Δpeak-RSS (MB)
+     - onnx Δpeak-RSS (MB)
+   * - 1
+     - 0.000448
+     - 0.000187
+     - 2.40x
+     - 2,234
+     - 5,358
+     - 0.0
+     - 0.0
+   * - 10
+     - 0.000468
+     - 0.000224
+     - 2.09x
+     - 21,377
+     - 44,634
+     - 0.0
+     - 0.0
+   * - 100
+     - 0.000466
+     - 0.000372
+     - 1.25x
+     - 214,688
+     - 269,028
+     - 0.0
+     - 0.0
+   * - 1,000
+     - 0.000563
+     - 0.001661
+     - 0.34x
+     - 1,775,278
+     - 602,108
+     - 0.0
+     - 0.0
+   * - 10,000
+     - 0.001212
+     - 0.014231
+     - 0.09x
+     - 8,252,807
+     - 702,704
+     - 0.0
+     - 0.0
+   * - 100,000
+     - 0.007077
+     - 0.146203
+     - 0.05x
+     - 14,130,780
+     - 683,982
+     - 0.0
+     - 83.7
+
+text_tfidf_distinct
+~~~~~~~~~~~~~~~~~~~
+
+Serialized ONNX graph size: 18,408 bytes.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 12 14 14 14 16 16 12 12
+
+   * - Batch size
+     - gators (s)
+     - onnx (s)
+     - onnx vs gators
+     - gators (rows/s)
+     - onnx (rows/s)
+     - gators Δpeak-RSS (MB)
+     - onnx Δpeak-RSS (MB)
+   * - 1
+     - 0.002065
+     - 0.000252
+     - 8.19x
+     - 484
+     - 3,967
+     - 0.0
+     - 0.0
+   * - 10
+     - 0.002560
+     - 0.000332
+     - 7.72x
+     - 3,906
+     - 30,151
+     - 0.0
+     - 0.0
+   * - 100
+     - 0.002432
+     - 0.000485
+     - 5.02x
+     - 41,120
+     - 206,292
+     - 0.0
+     - 0.0
+   * - 1,000
+     - 0.002741
+     - 0.001404
+     - 1.95x
+     - 364,808
+     - 712,187
+     - 0.0
+     - 0.0
+   * - 10,000
+     - 0.004715
+     - 0.010350
+     - 0.46x
+     - 2,121,059
+     - 966,184
+     - 0.0
+     - 0.0
+   * - 100,000
+     - 0.022108
+     - 0.094579
+     - 0.23x
+     - 4,523,343
+     - 1,057,320
+     - 0.0
+     - 0.0
 
 Headline result
 ---------------
 
-ONNX Runtime (through ``run_session``) is **faster than native Polars from a single row up to 10,000
-rows** in all three pipelines — ~2–2.7x at batch size 1–100 and ~1.3–1.7x at 10,000 — and **within ~2x
-of Polars at 100,000 rows** (``impute_encode_scale`` 1.04x, i.e. on par; ``impute_clip_discretize``
-0.59x; ``impute_scale`` 0.77x).
+ONNX Runtime (through ``run_session``) is **faster than native Polars up to 100 rows** in every pipeline,
+by 1.2x to 8.2x. On larger batches it depends on the pipeline:
 
-Earlier results showed ONNX 12–68x *slower* than Polars from 10,000 rows up. ``run_session`` closed
-that gap by moving string work (category → code lookups on the way in, bin code → label decoding on the
-way out) and untouched pass-through columns from the graph to Polars, feeding null-free columns without
-copying, and using leaner encoder and discretizer graphs. At 100,000 rows that is ~60x faster for
-``impute_scale`` and ~30x / ~23x faster for ``impute_clip_discretize`` / ``impute_encode_scale`` than
-before. Native Polars still wins on pure numeric pipelines at large batches, where it parallelizes one
-query plan across cores; **the ONNX path is the better choice for online serving and competitive for
-batch scoring**.
+* **Impute with scale, clip and discretize, or one-hot encode**: ONNX stays ahead at 10,000 rows
+  (1.6x to 2.1x). At 100,000 rows the ratios are 1.25x (``impute_scale``),
+  0.72x (``impute_clip_discretize``) and 1.18x (``impute_encode_scale``).
+* **Quantile transform**: ONNX is ahead up to 1,000 rows (2.91x) and slower beyond
+  (0.50x at 100,000 rows).
+* **Repeated texts**: ``text_tfidf`` is faster at every batch size (3.92x at 100,000 rows).
+  ``text_flags`` drops to 0.35x at 1,000 rows, where most values in the batch are still distinct, and
+  recovers to 1.31x at 100,000.
+* **Mostly unique texts**: Polars is far faster on large batches. ONNX reaches only
+  0.05x (``text_flags``) and 0.23x (``text_tfidf``) at 100,000 rows.
 
-Peak-RSS overhead is negligible for both runtimes below 10,000-row batches (under 3 MB for every
-pipeline tested). At 100,000 rows ONNX Runtime adds less than native gators in every pipeline: 6.2 MB
-against 24.5 MB on ``impute_scale``, 14.2 MB against 21.2 MB on ``impute_clip_discretize``, and 28.7 MB
-against 131.9 MB on ``impute_encode_scale`` (a high-water-mark delta, so directional only). Both stay
-well within the memory budget of a single serving container at the batch sizes typical of
-request-time scoring.
+``run_session`` computes text features once per distinct value and looks the results up for each row, so
+its speed on text depends on how often values repeat. **The ONNX path suits online serving; for batch
+scoring, prefer Polars when texts rarely repeat.**
+
+Peak RSS is a high-water mark for the whole run, so a pipeline shows a delta only when it exceeds every
+pipeline before it, and the zeros of the later pipelines say little. In the first three pipelines, at
+100,000 rows, ONNX Runtime added less than native gators: 0.0 MB against 24.5 MB on ``impute_scale``, 4.8 MB against 14.2 MB on ``impute_clip_discretize``, 22.9 MB against 117.0 MB on ``impute_encode_scale``.
 
 ONNX caveats
 ------------
 
 * Does not measure concurrent/sustained-load throughput (many simultaneous requests) — only
   single-threaded, single-request-at-a-time latency.
+* The repeated-text timings are for calls after the first. ``run_session`` keeps the distinct values it
+  has met, and the first call on new texts takes longer: about 2 ms more at 10,000 rows and 3–5 ms more at
+  100,000.
 * Does not cover non-CPU execution providers, other thread configurations, or ``float32`` graphs (this
   benchmark uses ``pipeline_to_onnx``'s ``float64`` default).
 * Pipelines containing the ``feature_generation_str`` transformers with no ONNX converter at all cannot

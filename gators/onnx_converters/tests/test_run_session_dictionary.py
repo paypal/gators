@@ -90,8 +90,10 @@ def test_empty_frame(session):
     assert result.columns == [out.name for out in session.get_outputs()]
 
 
-def test_strings_run_once_per_distinct_value(monkeypatch):
-    X = _text(500, 12)
+# 3000 values over 20,000 rows are mostly distinct in the sample of 1000 rows.
+@pytest.mark.parametrize(("rows", "distinct"), [(500, 12), (20_000, 3_000)])
+def test_strings_run_once_per_distinct_value(monkeypatch, rows, distinct):
+    X = _text(rows, distinct)
     session = create_session(to_onnx_graph(Contains(contains_dict={"a": ["1"], "b": ["y"]}).fit(X)))
     seen = []
     tables = _dictionary.BlockRunner._tables
@@ -103,7 +105,7 @@ def test_strings_run_once_per_distinct_value(monkeypatch):
     monkeypatch.setattr(_dictionary.BlockRunner, "_tables", spy)
     run_session(session, X)
     assert seen
-    assert max(seen) <= 13  # 12 values and the empty string nulls become
+    assert max(seen) <= distinct + 1  # the values and the empty string nulls become
     seen.clear()
     run_session(session, X)
     assert not seen  # the dictionaries are kept

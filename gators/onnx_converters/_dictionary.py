@@ -26,7 +26,8 @@ if TYPE_CHECKING:
 _MIN_ROWS = 64
 # Largest dictionary (distinct values, or combinations for several columns) kept between runs.
 _MAX_CACHED = 10_000
-# Rows sampled to tell a column of mostly distinct strings, not worth coding.
+# Rows sampled to tell a column of repeated strings. Values repeated over a long column can
+# still be mostly distinct in the sample, so the whole column is counted before giving up.
 _SAMPLE = 1_000
 # Fed to the blocks a run has no use for. Not an empty array or string: `Startswith` graphs
 # exported by gators 1.4 fail on them.
@@ -536,7 +537,7 @@ class BlockRunner:
         most values are distinct.
         """
         sample = column.gather_every(max(len(column) // _SAMPLE, 1)).head(_SAMPLE)
-        if sample.n_unique() > len(sample) // 2:
+        if sample.n_unique() > len(sample) // 2 and column.n_unique() > len(column) // 2:
             return None
         known = next(
             (

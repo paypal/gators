@@ -62,6 +62,33 @@ pip install -e ".[benchmarks]"
 python benchmarks/run_benchmarks.py
 ```
 
+### ONNX serving
+
+Fitted pipelines exported to ONNX and run with `run_session`, against the same
+pipelines in Polars. A speedup below 1x means ONNX is slower:
+
+| Pipeline | 1 row: Polars (ms) | 1 row: ONNX (ms) | ONNX speedup | 100,000 rows: Polars (ms) | 100,000 rows: ONNX (ms) | ONNX speedup |
+|---|---:|---:|---:|---:|---:|---:|
+| Impute, scale | 0.33 | 0.19 | 1.7x | 0.69 | 0.55 | 1.3x |
+| Impute, clip, discretize | 0.96 | 0.29 | 3.3x | 1.71 | 2.39 | 0.72x |
+| Impute, one-hot encode, scale | 1.16 | 0.47 | 2.5x | 4.07 | 3.45 | 1.2x |
+| Impute, quantile transform | 1.00 | 0.24 | 4.1x | 9.19 | 18.3 | 0.50x |
+| Text flags, repeated texts | 0.39 | 0.19 | 2.1x | 6.82 | 5.21 | 1.3x |
+| TF-IDF, repeated texts | 2.11 | 0.29 | 7.3x | 21.1 | 5.38 | 3.9x |
+| Text flags, mostly unique texts | 0.45 | 0.19 | 2.4x | 7.08 | 146.2 | 0.05x |
+| TF-IDF, mostly unique texts | 2.07 | 0.25 | 8.2x | 22.1 | 94.6 | 0.23x |
+
+ONNX is faster on single rows in every pipeline. On large batches it depends on the
+pipeline, and Polars is much faster on text that rarely repeats, because `run_session`
+computes text features once per distinct value. "Repeated texts" are drawn from 1,000
+distinct descriptions, and those timings exclude the first call, which takes 3–5 ms
+longer at 100,000 rows.
+
+```bash
+pip install -e ".[onnx,benchmarks]"
+python benchmarks/run_onnx_benchmarks.py
+```
+
 See [`benchmarks/`](benchmarks/) for full methodology, caveats, and raw results.
 
 ## �🛠️ What Can Gators Do?

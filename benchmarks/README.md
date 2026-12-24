@@ -180,10 +180,13 @@ numerically correct.
 
 ### Methodology
 
-- **Pipelines**: three fitted `gators.pipeline.Pipeline`s restricted to
+- **Pipelines**: six fitted `gators.pipeline.Pipeline`s restricted to
   ONNX-exportable transformers (`impute_scale`, `impute_clip_discretize`,
-  `impute_encode_scale`), fit on 50,000 rows, evaluated on an independently
-  sampled 100,000-row "serving" set.
+  `impute_encode_scale`, `impute_quantile`, `text_flags`, `text_tfidf`), fit on
+  50,000 rows, evaluated on an independently sampled 100,000-row "serving" set.
+- **Text data**: two text columns with 10% nulls. `text_flags` and `text_tfidf`
+  draw every value from the same 1,000 descriptions; the `_distinct` runs of the
+  same pipelines append a reference number, so nearly every value is unique.
 - **Batch-size sweep**: each pipeline is timed at batch sizes
   1 / 10 / 100 / 1,000 / 10,000 / 100,000 — batch size 1 is the realistic
   "one prediction request" serving scenario; larger batches represent bulk
@@ -217,28 +220,33 @@ the same summary to stdout.
 
 ### Headline result
 
-ONNX Runtime (through `run_session`) is **faster than native Polars from a
-single row up to 10,000 rows** in all three pipelines — ~2–2.7x at batch size
-1–100 and ~1.3–1.7x at 10,000 — and **within ~2x of Polars at 100,000 rows**
-(`impute_encode_scale` 1.04x, i.e. on par; `impute_clip_discretize` 0.59x;
-`impute_scale` 0.77x). See [results/onnx_summary.md](results/onnx_summary.md)
-for full per-pipeline tables.
+ONNX Runtime (through `run_session`) is **faster than native Polars up to 100 rows** in every pipeline,
+by 1.2x to 8.2x. On larger batches it depends on the pipeline:
 
-Earlier results showed ONNX 12–68x *slower* than Polars from 10,000 rows up.
-`run_session` closed that gap by moving string work (category → code lookups on
-the way in, bin code → label decoding on the way out) and untouched pass-through
-columns from the graph to Polars, feeding null-free columns without copying, and
-using leaner encoder and discretizer graphs. At 100,000 rows that is ~60x faster
-for `impute_scale` and ~30x / ~23x faster for `impute_clip_discretize` /
-`impute_encode_scale` than before. Native Polars still wins on pure numeric
-pipelines at large batches, where it parallelizes one query plan across cores;
-**the ONNX path is the better choice for online serving and competitive for
-batch scoring**.
+* **Impute with scale, clip and discretize, or one-hot encode**: ONNX stays ahead at 10,000 rows
+  (1.6x to 2.1x). At 100,000 rows the ratios are 1.25x (`impute_scale`),
+  0.72x (`impute_clip_discretize`) and 1.18x (`impute_encode_scale`).
+* **Quantile transform**: ONNX is ahead up to 1,000 rows (2.91x) and slower beyond
+  (0.50x at 100,000 rows).
+* **Repeated texts**: `text_tfidf` is faster at every batch size (3.92x at 100,000 rows).
+  `text_flags` drops to 0.35x at 1,000 rows, where most values in the batch are still distinct, and
+  recovers to 1.31x at 100,000.
+* **Mostly unique texts**: Polars is far faster on large batches. ONNX reaches only
+  0.05x (`text_flags`) and 0.23x (`text_tfidf`) at 100,000 rows.
+
+`run_session` computes text features once per distinct value and looks the results up for each row, so
+its speed on text depends on how often values repeat. **The ONNX path suits online serving; for batch
+scoring, prefer Polars when texts rarely repeat.**
+
+See [results/onnx_summary.md](results/onnx_summary.md) for full per-pipeline tables.
 
 ### What this does *not* show
 
 - Concurrent/sustained-load throughput (many simultaneous requests) — this
   only measures single-threaded, single-request-at-a-time latency.
+- The repeated-text timings are for calls after the first. `run_session` keeps the distinct values it
+  has met, and the first call on new texts takes longer: about 2 ms more at 10,000 rows and 3–5 ms more at
+  100,000.
 - Non-CPU execution providers, other thread configurations, or `float32`
   graphs (the benchmark uses `pipeline_to_onnx`'s `float64` default).
 - Behavior on pipelines containing the `feature_generation_str` transformers
