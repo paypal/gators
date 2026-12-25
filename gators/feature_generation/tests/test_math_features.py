@@ -111,3 +111,11 @@ def test_check_operators_mixed():
 
 if __name__ == "__main__":
     pytest.main()
+
+
+def test_groups_whose_joined_names_are_equal():
+    X = pl.DataFrame({"a": [1.0], "b_c": [2.0], "a_b": [3.0], "c": [5.0]})
+    math = MathFeatures(
+        groups=[["a", "b_c"], ["a_b", "c"]], func=["minus"], new_column_names=["first", "second"]
+    )
+    assert math.fit_transform(X).select("first_minus", "second_minus").row(0) == (-1.0, -2.0)

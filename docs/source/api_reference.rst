@@ -19,6 +19,7 @@ Complete reference for all Gators transformers, organized by functionality.
    api/decomposition
    api/pipeline
    api/feature_selection
+   api/automl
    api/onnx_converters
 
 Overview
@@ -113,6 +114,13 @@ Feature Selection
 Select important features using Pearson correlation, Information Value, mutual information, permutation importance, Population Stability Index, univariate top-k or percentile scores, a fitted model's importances, and recursive feature elimination. **(11 transformers)**
 
 :doc:`View Feature Selection API <api/feature_selection>`
+
+AutoML
+~~~~~~
+
+Preprocessing chosen from the column dtypes, and a tuned XGBoost or LightGBM model.
+
+:doc:`View AutoML API <api/automl>`
 
 ONNX Export
 ~~~~~~~~~~~

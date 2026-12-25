@@ -85,6 +85,37 @@ _UNIT_PER_SEC: dict[str, int] = {"us": 1_000_000,  "ms": 1_000,  "ns": 1_000_000
 _EPOCH_WEEKDAY_OFFSET = 3
 _WEEKDAY_ONE_BASE = 1  # final +1 to match Polars 1=Mon…7=Sun
 
+
+def _physical_unit(transformer: object, col: str) -> str:
+    """Return the unit of a temporal column's epoch values: 'date' (days), 'ms', 'us' or 'ns'.
+
+    Inside a pipeline export, _input_dtypes holds ONNX-derived types, so the fitted Polars
+    dtypes kept in _onnx_orig_input_dtypes take precedence.
+    """
+    dtypes = (transformer.__dict__.get("_onnx_orig_input_dtypes")
+              or getattr(transformer, "_input_dtypes", None) or {})
+    dtype = dtypes.get(col)
+    if dtype == pl.Date:
+        return "date"
+    if dtype == pl.Time:
+        return "ns"
+    return (getattr(dtype, "time_unit", None)
+            or getattr(transformer, "_dt_units", {}).get(col) or "us")
+
+
+def _floor_div(value: str, divisor: str, out: str) -> list[onnx.NodeProto]:
+    """Floor-divide INT64 epoch values, as Polars does.
+
+    ONNX integer Div truncates toward zero, which is wrong for values before 1970; Mod takes the
+    sign of the divisor, so subtracting it first makes the division exact.
+    """
+    return [
+        oh.make_node("Mod", inputs=[value, divisor], outputs=[f"{out}__rem"]),
+        oh.make_node("Sub", inputs=[value, f"{out}__rem"], outputs=[f"{out}__floor"]),
+        oh.make_node("Div", inputs=[f"{out}__floor", divisor], outputs=[out]),
+    ]
+
+
 # All ordinal/cyclic components now supported in ONNX
 _EASY_COMPONENTS = frozenset({
     "century", "year", "semester", "quarter", "month", "week",
@@ -225,7 +256,7 @@ def _btf_to_onnx_nodes(
             upd  = i64(f"{p}__upd", per_day)
             epo  = i64(f"{p}__epo", _EPOCH_WEEKDAY_OFFSET)
             w7   = i64(f"{p}__w7",  7)
-            nodes.append(oh.make_node("Div", inputs=[ts_in, upd], outputs=[days_raw]))
+            nodes.extend(_floor_div(ts_in, upd, days_raw))
             nodes.append(oh.make_node("Add", inputs=[days_raw, epo], outputs=[days_off]))
             nodes.append(oh.make_node("Mod", inputs=[days_off, w7], outputs=[wkd0]))
 
@@ -240,7 +271,7 @@ def _btf_to_onnx_nodes(
             uph     = i64(f"{p}__uph", per_hour)
             h24     = i64(f"{p}__h24", 24)
             hour_raw = f"{p}__hour_raw"
-            nodes.append(oh.make_node("Div", inputs=[ts_in, uph], outputs=[hour_raw]))
+            nodes.extend(_floor_div(ts_in, uph, hour_raw))
             nodes.append(oh.make_node("Mod", inputs=[hour_raw, h24], outputs=[hour]))
 
         # ── Shared: is_weekend boolean ────────────────────────────────────────
@@ -334,6 +365,8 @@ def _extract_components(ts_in: str, p: str, unit: str,
                         needed: frozenset, nodes: list, initializers: list) -> dict[str, str]:
     """Extract only the requested easy datetime components; return {name: tensor_name}."""
     per_hour, per_day = _UNIT_PER.get(unit, _UNIT_PER["us"])
+    if unit == "date":  # already in days; a Date has no hour, minute or second
+        per_day = 1
     per_min = _UNIT_PER_MIN.get(unit, _UNIT_PER_MIN["us"])
     per_sec = _UNIT_PER_SEC.get(unit, _UNIT_PER_SEC["us"])
 
@@ -348,7 +381,7 @@ def _extract_components(ts_in: str, p: str, unit: str,
         h24 = i64(f"{p}__h24", 24)
         hr_raw = f"{p}__hour_raw"
         hr     = f"{p}__hour"
-        nodes.append(oh.make_node("Div", inputs=[ts_in, uph], outputs=[hr_raw]))
+        nodes.extend(_floor_div(ts_in, uph, hr_raw))
         nodes.append(oh.make_node("Mod", inputs=[hr_raw, h24], outputs=[hr]))
         result["hour"] = hr
 
@@ -357,7 +390,7 @@ def _extract_components(ts_in: str, p: str, unit: str,
         m60 = i64(f"{p}__m60", 60)
         mn_raw = f"{p}__min_raw"
         mn     = f"{p}__minute"
-        nodes.append(oh.make_node("Div", inputs=[ts_in, upm], outputs=[mn_raw]))
+        nodes.extend(_floor_div(ts_in, upm, mn_raw))
         nodes.append(oh.make_node("Mod", inputs=[mn_raw, m60], outputs=[mn]))
         result["minute"] = mn
 
@@ -366,7 +399,7 @@ def _extract_components(ts_in: str, p: str, unit: str,
         s60 = i64(f"{p}__s60", 60)
         sc_raw = f"{p}__sec_raw"
         sc     = f"{p}__second"
-        nodes.append(oh.make_node("Div", inputs=[ts_in, ups], outputs=[sc_raw]))
+        nodes.extend(_floor_div(ts_in, ups, sc_raw))
         nodes.append(oh.make_node("Mod", inputs=[sc_raw, s60], outputs=[sc]))
         result["second"] = sc
 
@@ -379,7 +412,7 @@ def _extract_components(ts_in: str, p: str, unit: str,
         doff = f"{p}__days_off"
         wkd0 = f"{p}__wkd0"
         wd   = f"{p}__weekday"
-        nodes.append(oh.make_node("Div", inputs=[ts_in, upd], outputs=[dr]))
+        nodes.extend(_floor_div(ts_in, upd, dr))
         nodes.append(oh.make_node("Add", inputs=[dr, epo], outputs=[doff]))
         nodes.append(oh.make_node("Mod", inputs=[doff, w7], outputs=[wkd0]))
         nodes.append(oh.make_node("Add", inputs=[wkd0, one], outputs=[wd]))
@@ -443,7 +476,7 @@ def _of_to_onnx_nodes(
             continue
         ts_in = input_names[col]
         p = f"{ts_in}__OF"
-        unit = transformer._dt_units.get(col, "us")
+        unit = _physical_unit(transformer, col)
 
         if not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[ts_in], outputs=[output_names[col]]))
@@ -631,7 +664,7 @@ def _cf_to_onnx_nodes(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """sin(factor * component + phase) for all supported cyclic components.
+    """sin(factor * component + phase), looked up, for all supported cyclic components.
 
     For day_of_month the factor is 2π / days_in_month (row-level), computed
     from the Richards algorithm + leap year correction.
@@ -641,18 +674,30 @@ def _cf_to_onnx_nodes(
     initializers: list[onnx.TensorProto] = []
     subset_set = set(transformer._subset or [])
 
+    def _emit_sines(index: str, value: pl.Expr, size: int, col: str, comp: str) -> None:
+        # Look up the sines transform() computes. ONNX Runtime's Sin differs in the last bits,
+        # which sends rows down the wrong branch of a tree that splits on that exact value.
+        i = pl.int_range(size, eager=True).alias("i").to_frame()
+        for angle in transformer.angles:
+            ai = int(angle) if angle == int(angle) else round(angle, 2)
+            out_name = output_names.get(f"{col}__{comp}__sin{ai}", f"{col}__{comp}__sin{ai}")
+            sines = i.select((value + angle * pi / 180).sin().fill_nan(0.0)).to_series()
+            table = f"{input_names[col]}__CF__{comp}__sin{ai}_table"
+            initializers.append(
+                onnx.numpy_helper.from_array(sines.to_numpy().astype(np.float32), name=table)
+            )
+            nodes.append(oh.make_node("Gather", inputs=[table, index], outputs=[out_name]))
+
     for col, in_name in input_names.items():
         if col not in subset_set and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
-
-    angles_rad = [a * pi / 180.0 for a in transformer.angles]
 
     for col in (transformer._subset or []):
         if col not in input_names:  # pragma: no cover
             continue
         ts_in = input_names[col]
         p = f"{ts_in}__CF"
-        unit = transformer._dt_units.get(col, "us")
+        unit = _physical_unit(transformer, col)
 
         if not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[ts_in], outputs=[output_names[col]]))
@@ -682,32 +727,18 @@ def _cf_to_onnx_nodes(
                 pass
 
         for comp in transformer.components:
-            ai_list = [int(a) if a == int(a) else round(a, 2) for a in transformer.angles]
-
             if comp == "day_of_month":
                 # sin(2π * day / days_in_month + phase) — factor is row-level
                 assert month_t is not None and day_t is not None and is_leap is not None
                 dim = _compute_days_in_month(month_t, is_leap, p, nodes, initializers)
-                day_f  = f"{p}__cf_dom_day_f"
-                dim_f  = f"{p}__cf_dom_dim_f"
-                ratio  = f"{p}__cf_dom_ratio"
-                tpi    = f"{p}__cf_dom_2pi"
-                scaled = f"{p}__cf_dom_scaled"
-                initializers.append(onnx.numpy_helper.from_array(np.array([2.0 * pi], dtype=np.float32), name=tpi))
-                nodes.append(oh.make_node("Cast", inputs=[day_t], outputs=[day_f], to=TensorProto.FLOAT))
-                nodes.append(oh.make_node("Cast", inputs=[dim],   outputs=[dim_f], to=TensorProto.FLOAT))
-                nodes.append(oh.make_node("Div",  inputs=[day_f, dim_f], outputs=[ratio]))
-                nodes.append(oh.make_node("Mul",  inputs=[ratio, tpi],   outputs=[scaled]))
-                for _a_deg, a_rad, ai in zip(transformer.angles, angles_rad, ai_list, strict=False):
-                    out_name = output_names.get(f"{col}__{comp}__sin{ai}", f"{col}__{comp}__sin{ai}")
-                    if a_rad != 0.0:
-                        phase_c  = f"{p}__cf_dom_ph_{ai}"
-                        shifted  = f"{p}__cf_dom_sh_{ai}"
-                        initializers.append(onnx.numpy_helper.from_array(np.array([a_rad], dtype=np.float32), name=phase_c))
-                        nodes.append(oh.make_node("Add", inputs=[scaled, phase_c], outputs=[shifted]))
-                        nodes.append(oh.make_node("Sin", inputs=[shifted], outputs=[out_name]))
-                    else:
-                        nodes.append(oh.make_node("Sin", inputs=[scaled], outputs=[out_name]))
+                c32, dim32, index = f"{p}__cf_dom_c32", f"{p}__cf_dom_dim32", f"{p}__cf_dom_index"
+                initializers.append(
+                    onnx.numpy_helper.from_array(np.array([32], dtype=np.int64), name=c32)
+                )
+                nodes.append(oh.make_node("Mul", inputs=[dim, c32], outputs=[dim32]))
+                nodes.append(oh.make_node("Add", inputs=[dim32, day_t], outputs=[index]))
+                angle = 2.0 * pi * (pl.col("i") % 32) / (pl.col("i") // 32)
+                _emit_sines(index, angle.fill_nan(0.0), 32 * 32, col, comp)
             else:
                 # Standard cyclic: sin(factor * component_int + phase)
                 factor = CYCLIC_FACTORS[comp]
@@ -748,23 +779,8 @@ def _cf_to_onnx_nodes(
                 else:  # pragma: no cover
                     continue
 
-                comp_f = f"{p}__{comp}_f"
-                nodes.append(oh.make_node("Cast", inputs=[comp_i64], outputs=[comp_f], to=TensorProto.FLOAT))
-                factor_c = f"{p}__{comp}__factor"
-                initializers.append(onnx.numpy_helper.from_array(np.array([factor], dtype=np.float32), name=factor_c))
-
-                for _a_deg, a_rad, ai in zip(transformer.angles, angles_rad, ai_list, strict=False):
-                    out_name = output_names.get(f"{col}__{comp}__sin{ai}", f"{col}__{comp}__sin{ai}")
-                    product  = f"{p}__{comp}__prod_{ai}"
-                    nodes.append(oh.make_node("Mul", inputs=[comp_f, factor_c], outputs=[product]))
-                    if a_rad != 0.0:
-                        phase_c = f"{p}__{comp}__phase_{ai}"
-                        shifted = f"{p}__{comp}__shift_{ai}"
-                        initializers.append(onnx.numpy_helper.from_array(np.array([a_rad], dtype=np.float32), name=phase_c))
-                        nodes.append(oh.make_node("Add", inputs=[product, phase_c], outputs=[shifted]))
-                        nodes.append(oh.make_node("Sin", inputs=[shifted], outputs=[out_name]))
-                    else:
-                        nodes.append(oh.make_node("Sin", inputs=[product], outputs=[out_name]))
+                # Two periods hold every value, and a negative index still lands on its phase.
+                _emit_sines(comp_i64, factor * pl.col("i"), 2 * round(2 * pi / factor), col, comp)
 
     return nodes, initializers
 
@@ -817,20 +833,35 @@ def _df_to_onnx_nodes(
             if col in input_names and col in output_names:
                 nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
 
-    def _unit_divisor(col: str, unit: str) -> int:
-        col_unit = transformer._dt_units.get(col, "us")
-        per_hour, per_day = _UNIT_PER.get(col_unit, _UNIT_PER["us"])
-        per_min = _UNIT_PER_MIN.get(col_unit, _UNIT_PER_MIN["us"])
-        per_sec = _UNIT_PER_SEC.get(col_unit, _UNIT_PER_SEC["us"])
-        return {"d": per_day, "h": per_hour, "m": per_min, "s": per_sec}[unit]
+    def _to_unit(tensor: str, p: str, unit: str, target: str) -> str:
+        """Convert epoch values from one physical unit to another."""
+        if unit == target:
+            return tensor
+        per_day, target_per_day = (1 if unit == "date" else _UNIT_PER[unit][1]), _UNIT_PER[target][1]
+        op, factor = (
+            ("Mul", target_per_day // per_day)
+            if target_per_day > per_day
+            else ("Div", per_day // target_per_day)
+        )
+        initializers.append(onnx.numpy_helper.from_array(
+            np.array([factor], dtype=np.int64), name=f"{p}__factor"
+        ))
+        if op == "Div":
+            nodes.extend(_floor_div(tensor, f"{p}__factor", f"{p}__scaled"))
+        else:
+            nodes.append(oh.make_node(op, inputs=[tensor, f"{p}__factor"], outputs=[f"{p}__scaled"]))
+        return f"{p}__scaled"
 
-    def _emit_diff(diff_tensor: str, p: str, a_col: str, out_base: str) -> None:
+    def _emit_diff(diff_tensor: str, p: str, diff_unit: str, out_base: str) -> None:
+        per_hour, per_day = _UNIT_PER[diff_unit]
+        divisors = {
+            "d": per_day, "h": per_hour, "m": _UNIT_PER_MIN[diff_unit], "s": _UNIT_PER_SEC[diff_unit]
+        }
         for unit in transformer.units:
-            divisor = _unit_divisor(a_col, unit)
             div_init = f"{p}__div_{unit}"
             out_name = output_names.get(f"{out_base}__{_UNIT_NAMES[unit]}", f"{out_base}__{_UNIT_NAMES[unit]}")
             initializers.append(onnx.numpy_helper.from_array(
-                np.array([divisor], dtype=np.int64), name=div_init
+                np.array([divisors[unit]], dtype=np.int64), name=div_init
             ))
             nodes.append(oh.make_node("Div", inputs=[diff_tensor, div_init], outputs=[out_name]))
 
@@ -839,9 +870,14 @@ def _df_to_onnx_nodes(
             if a not in input_names or b not in input_names:  # pragma: no cover
                 continue
             p = f"{input_names[a]}__DF__{b}"
+            unit_a, unit_b = _physical_unit(transformer, a), _physical_unit(transformer, b)
+            # Like Polars, subtract in the coarser time unit; dates take the other one's unit.
+            diff_unit = next((u for u in ("ms", "us", "ns") if u in (unit_a, unit_b)), "ms")
+            left = _to_unit(input_names[a], f"{p}__a", unit_a, diff_unit)
+            right = _to_unit(input_names[b], f"{p}__b", unit_b, diff_unit)
             diff = f"{p}__diff"
-            nodes.append(oh.make_node("Sub", inputs=[input_names[a], input_names[b]], outputs=[diff]))
-            _emit_diff(diff, p, a, f"{a}_minus_{b}")
+            nodes.append(oh.make_node("Sub", inputs=[left, right], outputs=[diff]))
+            _emit_diff(diff, p, diff_unit, f"{a}_minus_{b}")
 
     if transformer.reference_dates:
         for col, ref_phys in transformer._reference_dates_physical.items():
@@ -854,7 +890,9 @@ def _df_to_onnx_nodes(
             ))
             diff = f"{p}__diff"
             nodes.append(oh.make_node("Sub", inputs=[input_names[col], ref_init], outputs=[diff]))
-            _emit_diff(diff, p, col, f"{col}_since_ref")
+            col_unit = _physical_unit(transformer, col)
+            diff_unit = "ms" if col_unit == "date" else col_unit
+            _emit_diff(_to_unit(diff, p, col_unit, diff_unit), p, diff_unit, f"{col}_since_ref")
 
     return nodes, initializers
 
@@ -875,7 +913,7 @@ def _get_date_days(ts_in: str, p: str, unit: str, nodes: list, initializers: lis
     upd_name = f"{p}__upd_cal"
     days_name = f"{p}__date_days"
     initializers.append(onnx.numpy_helper.from_array(np.array([per_day], dtype=np.int64), name=upd_name))
-    nodes.append(oh.make_node("Div", inputs=[ts_in, upd_name], outputs=[days_name]))
+    nodes.extend(_floor_div(ts_in, upd_name, days_name))
     return days_name
 
 
@@ -1124,7 +1162,7 @@ def _tbf_to_onnx_nodes(
             continue
         ts_in = input_names[col]
         p = f"{ts_in}__TBF"
-        unit = transformer._dt_units.get(col, "us") if hasattr(transformer, "_dt_units") else "us"
+        unit = _physical_unit(transformer, col)
 
         if not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[ts_in], outputs=[output_names[col]]))
@@ -1381,8 +1419,14 @@ def _dtd_to_onnx_nodes(
         ref_col = transformer.reference_date
         assert isinstance(ref_col, str)
         ref_input = input_names.get(ref_col, ref_col)
-        ref_dtype = (getattr(transformer, "_input_dtypes", {}) or {}).get(ref_col)
-        ref_time_unit = getattr(ref_dtype, "time_unit", "us") or "us"
+        ref_time_unit = _physical_unit(transformer, ref_col)
+        if ref_time_unit == "ns":  # Polars returns ns + duration[μs] in μs
+            ref_time_unit = "us"
+            initializers.append(
+                onnx.numpy_helper.from_array(np.array([1_000], dtype=np.int64), name="__dtd_ns_per_us")
+            )
+            nodes.extend(_floor_div(ref_input, "__dtd_ns_per_us", "__dtd_ref_us"))
+            ref_input = "__dtd_ref_us"
     else:
         # Fixed datetime → always produces datetime[μs] (pl.lit default)
         ref_time_unit = "us"
@@ -1562,19 +1606,14 @@ def _hf_to_onnx_nodes(
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
         # Determine ticks-per-day divisor from fitted dtype
-        dtype = (getattr(transformer, "_input_dtypes", {}) or {}).get(col)
-        if dtype == pl.Date:
-            tpd = None  # Date physical is already days since epoch
-        else:
-            time_unit = getattr(dtype, "time_unit", None) or "us"
-            tpd = _US_PER_DAY.get(time_unit, _US_PER_DAY["us"])
+        tpd = _US_PER_DAY[_physical_unit(transformer, col)]
 
         # Convert ticks → days
         if tpd is not None:
             tpd_name = f"{p}__tpd"
             initializers.append(onnx.numpy_helper.from_array(np.array([tpd], dtype=np.int64), name=tpd_name))
             days_name = f"{p}__days"
-            nodes.append(oh.make_node("Div", inputs=[in_name, tpd_name], outputs=[days_name]))
+            nodes.extend(_floor_div(in_name, tpd_name, days_name))
         else:
             days_name = in_name  # Date is already in days
 

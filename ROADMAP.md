@@ -32,6 +32,8 @@ What gators does not do yet, as a list of independent work items.
 | 8 | O2 | ONNX serving at least as fast as Polars on large batches for every pipeline | onnx_converters | partial |
 | 9 | N2 | Missing-value indicator option on the imputers | imputers | done |
 | 10 | N3 | Target transformation with inverse for regression | pipeline | done |
+| 11 | M1 | AutoML for XGBoost and LightGBM: dtype-based preprocessing plan, tuning and refit | automl (new module) | done |
+| 12 | M2 | AutoML benchmark against FLAML and AutoGluon | benchmarks | done |
 
 ## Open work
 
@@ -57,6 +59,13 @@ What gators does not do yet, as a list of independent work items.
 | N1 | List, Array and Struct columns | `sklearn.preprocessing.MultiLabelBinarizer`; Polars `list.*`, `arr.*`, `struct.unnest` | Tags, event sequences and nested JSON arrive as list and struct columns in Polars. Users need multi-hot encoding, list aggregates (length, sum, mean, contains) and flattening. | No transformer reads `pl.List`, `pl.Array` or `pl.Struct` columns. |
 | N2 | Missing-value indicator option on the imputers | `sklearn.impute.SimpleImputer(add_indicator=True)`; `feature_engine` `AddMissingIndicator` | Keeps missingness visible to the model in the same step that removes it. | `IsNull` adds indicator columns as a separate step placed before the imputer. No imputer has an `add_indicator` option. |
 | N3 | Target transformation with inverse for regression | `sklearn.compose.TransformedTargetRegressor` | Log or Box-Cox on a skewed target, with predictions mapped back. | `LabelEncoder` covers class labels. The scalers can be applied to `y` by hand, but nothing ties the forward and inverse transforms of a regression target to a pipeline. Depends on P2. |
+
+### M. AutoML
+
+| ID | Feature | Reference | Why it matters | What exists today |
+|---|---|---|---|---|
+| M1 | AutoML for XGBoost and LightGBM | FLAML, AutoGluon | Choosing the encoders for each column, tuning with early stopping and keeping the target out of the validation folds is repeated work that is easy to get wrong. | A `Pipeline` can end with an XGBoost or LightGBM model, but the user picks every step, and early stopping needs a validation set preprocessed by hand. |
+| M2 | AutoML benchmark | AMLB (`openml/automlbenchmark`) | Without a comparison on real data, nobody can tell whether `AutoGBT` is competitive or where it loses. | `AutoGBT` has only been checked on small scikit-learn datasets. |
 
 ### O. ONNX export
 

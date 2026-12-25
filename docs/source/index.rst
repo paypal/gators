@@ -243,6 +243,7 @@ What Can Gators Do?
 * 📐 :doc:`Decomposition <api/decomposition>` - PCA and truncated SVD (2)
 * ✨ :doc:`Feature Selection <api/feature_selection>` - Correlation, stability, IV, mutual information, permutation, k-best, model-based, RFE (11)
 * 🔗 :doc:`Pipeline <api/pipeline>` - Chain transformers and a final model, model handoff, data-quality checks (3)
+* 🤖 :doc:`AutoML <api/automl>` - Preprocessing chosen from the column dtypes, and a tuned XGBoost or LightGBM model
 * 📤 **ONNX Export** - Export most fitted pipelines to ONNX for language-agnostic inference (see the :doc:`ONNX Export API <api/onnx_converters>` for the exceptions)
   
 

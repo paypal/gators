@@ -159,10 +159,10 @@ class MathFeatures(_BaseTransformer):
             Transformed DataFrame.
         """
         new_columns = []
-        for group in self.groups:
-            name = f"{'_'.join(group)}"
+        # Not read from `_column_mapping`: ["a_b", "c"] and ["a", "b_c"] have the same key there.
+        for group, name in zip(self.groups, self.new_column_names or [], strict=True):
             for op in self.func:
-                new = f"{self._column_mapping[name][0]}_{op}"
+                new = f"{name}_{op}"
                 new_columns.append(
                     OPERATION_FUNCTIONS[op]([pl.col(col) for col in group])
                     .cast(pl.Float64)

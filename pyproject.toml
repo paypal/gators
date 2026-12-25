@@ -47,6 +47,10 @@ dependencies = [
 tree = [
     "lightgbm>=4.0.0",
 ]
+automl = [
+    "lightgbm>=4.0.0",
+    "xgboost>=2.0.0",
+]
 dev = [
     "pytest>=8.0.0",
     "pytest-cov>=5.0.0",
@@ -66,6 +70,7 @@ notebook = [
 onnx = [
     "onnx>=1.14.0,<1.19",
     "onnxruntime>=1.16.0",
+    "onnxmltools>=1.13.0",
 ]
 # String custom ops, needed to run (not to export) the string feature converters.
 onnx-extensions = [
@@ -76,7 +81,7 @@ benchmarks = [
     "feature-engine>=1.9.0",
     "pandas>=2.0.0",
 ]
-all = ["gators[dev,notebook,tree,onnx,benchmarks]"]
+all = ["gators[dev,notebook,tree,automl,onnx,benchmarks]"]
 
 [project.urls]
 Homepage = "https://github.com/paypal/Gators/"

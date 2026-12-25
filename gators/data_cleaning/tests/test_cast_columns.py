@@ -276,3 +276,16 @@ def test_cast_columns_datetime_options_not_modified_by_fit():
 def test_cast_columns_datetime_options_validation(kwargs):
     with pytest.raises(ValueError):
         CastColumns(**kwargs)
+
+
+@pytest.mark.parametrize("dtype", [pl.Date, pl.Datetime])
+def test_cast_columns_strict_date_parsing(dtype):
+    X = pl.DataFrame({"d": ["2024-01-02", "soon"]})
+    options = {"subset": ["d"], "dtype": dtype, "format": "%Y-%m-%d"}
+    if dtype == pl.Datetime:
+        X = X.with_columns(pl.col("d") + " 00:00")
+        options["format"] = "%Y-%m-%d %H:%M"
+    with pytest.raises(pl.exceptions.InvalidOperationError):
+        CastColumns(**options).fit_transform(X)
+    result = CastColumns(**options, strict=False).fit_transform(X)
+    assert result["d"].is_null().to_list() == [False, True]

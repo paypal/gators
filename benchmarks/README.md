@@ -252,3 +252,155 @@ See [results/onnx_summary.md](results/onnx_summary.md) for full per-pipeline tab
 - The `feature_generation_str` transformers whose graphs need `onnxruntime-extensions`, such as
   `Length` or `NGram` (see ONNX Export in the root README). They are slower than Polars on large
   batches of distinct texts.
+
+## AutoML benchmark
+
+`run_automl_benchmarks.py` measures the predictive quality of `gators.automl.AutoGBT` against
+FLAML, AutoGluon and three baselines on real data. It follows the protocol of the
+[AutoML Benchmark](https://github.com/openml/automlbenchmark) (AMLB), which AutoGluon also reports.
+
+### Methodology
+
+- **Data**: 12 OpenML datasets of the AMLB suites, four each of binary, multiclass and regression,
+  with 736 to 53,940 rows. They were chosen for their size and column types before any framework
+  was run. `--suite amlb` runs all 104 AMLB datasets instead.
+- **Folds**: the first 3 of 10 shuffled folds, stratified for classification, and the same for every
+  framework. No framework sees the test rows before predicting.
+- **Budget**: 30 seconds per fit and all threads, one fit at a time, each in its own process.
+  `AutoGBT` and FLAML search until the budget is spent; the baselines ignore it. Frameworks may
+  overrun, so the actual fit times are reported.
+- **Metrics**: as in AMLB, AUC for binary, log loss for multiclass and RMSE for regression. Each
+  framework is told to optimize that metric.
+- **Settings**: defaults otherwise. AutoGluon runs with two presets, `medium_quality` and
+  `best_quality`, because the second one is designed for longer budgets.
+- **Baselines**: the constant predictor (class shares or mean), a random forest of 500 trees, and
+  XGBoost with default settings and native categories.
+- **Aggregation**: scores are averaged over the folds of a dataset. *Mean rank* averages the rank on
+  each dataset. *Normalized score* is 0 for the constant predictor and 1 for the best framework on
+  the dataset, averaged over the datasets. A failed run counts as the constant predictor.
+
+### Results
+
+Apple M4 (10 cores, 24 GB), macOS 26.7.3, Python 3.12.10; gators 1.4.0, xgboost 2.1.4,
+lightgbm 4.7.0, autogluon.tabular 1.6.4, flaml 2.8.0, scikit-learn 1.9.1.
+
+| Framework | Mean rank | Normalized score | Best on | Failed runs | Median fit (s) | Median predict (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| AutoGluon (best_quality) | 1.83 | 0.990 | 5 | 0 | 31.6 | 0.459 |
+| gators AutoGBT | 2.00 | 0.990 | 5 | 0 | 30.6 | 0.011 |
+| AutoGluon (medium_quality) | 2.67 | 0.972 | 2 | 0 | 30.2 | 0.042 |
+| FLAML | 4.33 | -0.005 | 0 | 0 | 31.2 | 0.008 |
+| XGBoost (default settings) | 5.00 | 0.894 | 0 | 0 | 0.2 | 0.003 |
+| Random forest (500 trees) | 5.25 | 0.901 | 0 | 0 | 0.7 | 0.044 |
+| Constant predictor | 6.92 | 0.000 | 0 | 0 | 0.0 | 0.000 |
+
+`AutoGBT` ranks second on mean rank (2.00), between AutoGluon `best_quality` (1.83) and
+`medium_quality` (2.67); its normalized score equals that of `best_quality` (0.990). It beats FLAML,
+default XGBoost and the random forest on all 12 datasets. It is best on `credit-g`, `churn`, `car`,
+`okcupid-stem` and `abalone`. It predicts faster than AutoGluon (median 0.011 s, against 0.042 s and
+0.459 s).
+
+| Dataset | Rows | Metric | Constant predictor | Random forest (500 trees) | XGBoost (default settings) | gators AutoGBT | FLAML | AutoGluon (medium_quality) | AutoGluon (best_quality) |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| credit-g | 1,000 | auc | 0.5 | 0.8051 | 0.769 | **0.8086** | 0.7852 | 0.7844 | 0.7981 |
+| churn | 5,000 | auc | 0.5 | 0.9011 | 0.91 | **0.9135** | 0.9085 | 0.9053 | 0.9091 |
+| Amazon_employee_access | 32,769 | auc | 0.5 | 0.8425 | 0.8477 | 0.8815 | 0.8801 | 0.8813 | **0.8841** |
+| adult | 48,842 | auc | 0.5 | 0.9141 | 0.9302 | 0.9338 | 0.9319 | 0.9339 | **0.9345** |
+| eucalyptus | 736 | logloss | 1.564 | 0.7804 | 0.9883 | 0.7464 | 0.7776 | 0.7389 | **0.6744** |
+| car | 1,728 | logloss | 0.8324 | 0.1402 | 0.02271 | **0.003992** | 9.603 | 0.01728 | 0.01056 |
+| jungle_chess_2pcs_raw_endgame_complete | 44,819 | logloss | 0.9349 | 0.4407 | 0.2464 | 0.1657 | 0.2268 | 0.2249 | **0.1633** |
+| okcupid-stem | 50,789 | logloss | 0.7789 | 0.594 | 0.6076 | **0.5567** | 0.5657 | 0.559 | 0.5606 |
+| Moneyball | 1,232 | rmse | 88.56 | 23.83 | 28.61 | 21.36 | 22.02 | 21.22 | **20.91** |
+| house_prices_nominal | 1,460 | rmse | 82,396 | 31,044 | 30,704 | 29,108 | 30,998 | **28,039** | 29,020 |
+| abalone | 4,177 | rmse | 3.247 | 2.181 | 2.259 | **2.09** | 2.147 | 2.142 | 2.127 |
+| diamonds | 53,940 | rmse | 3,990 | 541.9 | 541.7 | 531.2 | 540.4 | **518.9** | 523.8 |
+
+Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
+
+### Caveats
+
+- **Short budget.** 30 seconds is far below the 1 and 4 hours of AMLB. AutoGluon `best_quality` in
+  particular is built for longer runs, so expect other gaps at larger budgets.
+- **Small gaps are noise.** With 3 folds, only consistent differences mean much. Against FLAML,
+  `AutoGBT` is better on 32 of the 36 folds, against AutoGluon `medium_quality` on 22 and against
+  `best_quality` on 19.
+- **FLAML on `car`.** In 2 of 3 folds FLAML selects a LightGBM model with a learning rate of 1.0,
+  which diverges when it is refitted on all rows (log loss 16.4 and 12.4). Plain LightGBM with the
+  same parameters diverges too. The scores are kept, and they alone pull the normalized score of
+  FLAML down to -0.005. Without `car` it is 0.957, against 0.989 for `AutoGBT`, which still ranks
+  second on mean rank (2.09).
+- **Overruns.** `AutoGBT` stops its search at the budget but refits the best model afterwards. Its
+  slowest fit took 36 seconds, against 34 for AutoGluon and 43 for FLAML.
+- **Datasets used in development.** `AutoGBT` was improved after earlier runs of this benchmark: a
+  better search, then LightGBM, then pair features. The changes were checked on other folds of the
+  same 12 datasets, whose training rows include the test rows used here, so its scores may be
+  slightly optimistic. The rule that keeps or drops the pair features was also checked on 8 other
+  AMLB datasets. The other frameworks were not rerun.
+- **Not the official AMLB results.** The folds are not the official OpenML splits, and 12 datasets
+  are a small part of the suites.
+- **One final model.** `AutoGBT` keeps the best single XGBoost or LightGBM model, while AutoGluon
+  combines several model families.
+
+### Reproducing
+
+AutoGluon and FLAML have strict requirements, so use a separate environment:
+
+```bash
+python3.12 -m venv automl-env && source automl-env/bin/activate
+pip install -e ".[automl]" pandas "flaml[automl]" "autogluon.tabular[lightgbm,catboost,xgboost,ray]"
+python benchmarks/run_automl_benchmarks.py            # about 70 minutes
+```
+
+Frameworks that are not installed are skipped. `--frameworks`, `--datasets`, `--folds`, `--budget`
+and `--threads` change the run, and `--rerun autogbt` repeats a framework after its code changed.
+Every finished fit is saved, so an interrupted run resumes. The longer AMLB setting is:
+
+```bash
+python benchmarks/run_automl_benchmarks.py --suite amlb --folds 10 --budget 3600
+```
+
+The script writes `results/automl/automl_results.csv` (one row per fit) and
+`results/automl/automl_summary.md`.
+
+### Prediction time: Python vs ONNX
+
+`run_automl_onnx_benchmarks.py` times the predictions of a fitted `AutoGBT`, preprocessing included,
+in Python (Polars, then XGBoost or LightGBM) and as the single ONNX graph of `AutoGBT.to_onnx()`.
+
+- **Models**: one fit per dataset above, on the first fold with 30 seconds.
+- **Correctness first**: both versions predict all test rows of the fold before anything is timed,
+  and a dataset fails if they differ by more than 1e-4 (absolute for probabilities, relative for
+  regressions). The largest difference was 8.3e-06.
+- **Timing**: median of at least 5 calls after 2 warm-up calls, from a Polars frame of raw columns to
+  NumPy predictions or, for ONNX, to the output frame of `run_session`. Batches are drawn
+  from the test rows with replacement.
+
+| Rows per call | Python (ms), 1 thread | ONNX (ms), 1 thread | ONNX speedup*, 1 thread | ONNX faster on, 1 thread | ONNX speedup*, 10 threads | ONNX faster on, 10 threads |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1.89 | 0.35 | 4.24x | 12 of 12 | 2.63x | 11 of 12 |
+| 10 | 2.03 | 0.45 | 3.65x | 12 of 12 | 4.37x | 12 of 12 |
+| 100 | 2.74 | 1.69 | 1.70x | 10 of 12 | 1.56x | 7 of 12 |
+| 1,000 | 7.81 | 9.87 | 0.87x | 6 of 12 | 0.94x | 4 of 12 |
+| 10,000 | 45.1 | 89.2 | 0.66x | 5 of 12 | 0.61x | 3 of 12 |
+| 100,000 | 415 | 896 | 0.59x | 4 of 12 | 0.50x | 3 of 12 |
+
+*Geometric mean over the datasets of Python time / ONNX time. The times are medians over the datasets.
+
+**ONNX suits online serving, Python batch scoring.** For single rows most of the Python time is
+preprocessing, which ONNX makes much cheaper. On large batches the trees dominate, and XGBoost and
+LightGBM usually evaluate them faster than ONNX Runtime. `jungle_chess` and `abalone`, both LightGBM
+models, are the exceptions: there ONNX is faster at every size,
+on one and on ten threads. For single rows, open the session
+with one thread, as ten threads were slower on every dataset.
+
+- One model per dataset was timed. The model type, its number of trees and its features differ
+  between the datasets, so this does not compare XGBoost with LightGBM.
+- `jungle_chess` was fitted and timed again after the run, because the computer went to sleep during
+  its first timing. The computer ran on battery power.
+
+See [results/automl/automl_onnx_summary.md](results/automl/automl_onnx_summary.md) for each dataset.
+
+```bash
+pip install -e ".[automl,onnx,benchmarks]"
+python benchmarks/run_automl_onnx_benchmarks.py       # about 15 minutes
+```

@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **AutoML**: `AutoGBT` plans the preprocessing from the column dtypes, tunes XGBoost
+  and LightGBM with cross-validation and early stopping, and refits the best model on all rows. The search mixes random settings
+  with small changes to the best one, runs the folds in parallel, gives small data fewer threads and
+  stops at `time_budget`. `FeaturePlanner`
+  does the planning alone and returns an ordinary `Pipeline`. It imputes missing values and adds
+  indicators (`impute=None` leaves them to the model), and derives calendar, cyclic and
+  business-time features from dates, plus holidays with `holiday_country`. `pair_features` adds
+  differences and ratios of numeric columns and counts of category pairs; `AutoGBT` keeps them only
+  if they clearly improve the cross-validation score. Needs the new
+  `automl` extra (M1).
+- **ONNX export of AutoML models**: `AutoGBT.to_onnx()` returns the preprocessing and the best
+  XGBoost or LightGBM model as one graph. The `onnx` extra now installs `onnxmltools`, which
+  converts the model. `benchmarks/run_automl_onnx_benchmarks.py` times its predictions against
+  Python (M2).
+- **AutoML benchmark**: `benchmarks/run_automl_benchmarks.py` compares `AutoGBT` with FLAML,
+  AutoGluon and three baselines on OpenML datasets, following the AutoML Benchmark protocol (M2).
+- **Lenient date parsing**: `CastColumns(strict=False)` turns strings that do not match the
+  date format into nulls instead of raising (M1).
 - **Model handoff**: `ModelHandoff` converts a frame to a C-contiguous NumPy array, integer
   category codes or an Arrow table, with the column order and dtypes recorded in `fit`; it lists
   the category columns in `categorical_features_` and `categorical_indices_` (P4).
@@ -133,6 +151,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ONNX export accepts pipelines with `Categorical` or `Enum` inputs, which it now declares as
+  strings. The graph was invalid before.
+- ONNX graphs of `CombineFeatures` spell a null as `"null"`, as Polars does, so a later encoder
+  finds the combined category. An empty string is spelled the same way, because ONNX cannot tell
+  the two apart. Export models again to get it.
+- ONNX export with `nullable=True` keeps nulls in integer, Boolean, date and time columns, which are
+  otherwise fed as 0 or `False`. It is a new option of `pipeline_to_onnx` and `pipeline_to_scoring_onnx`, and
+  `AutoGBT.to_onnx()` uses it.
+- ONNX graphs of datetime features in a pipeline read `Date`, `Time` and `ms`/`ns` columns in their own
+  unit, not as microseconds: this gave wrong weekdays, hours, holidays and differences. Differences
+  between columns with different units, and `DurationToDatetime` with an `ms` or `ns` reference, are
+  fixed too. `NumericImputer` graphs fill integer columns with the rounded statistic,
+  and `CyclicFeatures` graphs look up the sines Polars computes, so trees split on the same side
+  as in Python. `RenameColumns` as a first step no longer declares dates as floats.
+- ONNX graphs of datetime features give the right parts for datetimes before 1970 that are not at
+  midnight; they rounded epoch values toward 1970 instead of down.
+- ONNX graphs of `CastColumns` turn a null string into a null number, and `run_session` accepts
+  `Time` columns.
+- **`MathFeatures` name clash**: two groups whose joined column names are equal, such as
+  `["a_b", "c"]` and `["a", "b_c"]`, no longer make `transform` fail.
+- `NumericImputer` ignores NaN when it computes the mean or median. One NaN in a float column made
+  the mean fall back to 0, and shifted the median.
 - ONNX export: discretizers put integer values in the wrong bin when a bin edge was fractional.
   Export these models again to get the fix.
 - `NGram` and `TfidfFeatures` no longer fail with a duplicate-column error when two terms map

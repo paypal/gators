@@ -15,7 +15,13 @@ graphs that use the custom ops of ``onnxruntime-extensions``. Install it with
 exporting does not need it. These graphs read a null string as ``""``.
 
 A final model is not exported: export ``pipeline[:-1]`` and join the model's own ONNX export with
-``pipeline_to_scoring_onnx``.
+``pipeline_to_scoring_onnx``. ``AutoGBT.to_onnx`` does this for its best XGBoost or LightGBM model.
+
+ONNX integers and Booleans have no null, so ``run_session`` feeds a null as 0 or ``False``, and a null
+date or time as 0. Export with ``nullable=True``, as ``AutoGBT.to_onnx`` does, to keep nulls in these
+columns: they are then declared as floating point, where a null is NaN. If you call ONNX Runtime
+yourself, feed dates and times as their integer epoch values cast to float64. A float64 holds
+present-day nanosecond datetimes only to within 128 ns; ``ms`` and ``us`` are exact.
 
 Graph Export
 ------------

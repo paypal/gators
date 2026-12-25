@@ -117,9 +117,11 @@ def _is_model(step: Any) -> bool:
 
 
 def _takes_frame(model: Any) -> bool:
-    """Return True if ``model`` is or wraps a Pipeline, which needs the Polars frame."""
-    if model is None or isinstance(model, Pipeline):
-        return model is not None
+    """Return True if ``model`` is or wraps an estimator that needs the Polars frame."""
+    if model is None:
+        return False
+    if isinstance(model, Pipeline) or getattr(model, "_takes_polars_frame", False):
+        return True
     return _takes_frame(getattr(model, "regressor", None))
 
 

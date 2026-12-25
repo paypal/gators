@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import polars as pl
 
+from ..data_cleaning import CastColumns
+from ..feature_generation_dt import DiffFeatures, DurationToDatetime
 from ..pipeline.pipeline import Pipeline
 from ..transformer._base_transformer import _BaseTransformer
 from ._converters import (
@@ -188,10 +190,63 @@ def to_onnx_graph(
     return model
 
 
+def _temporal_sources(
+    transformer: _BaseTransformer, output_cols: list[str], masks: dict[str, str]
+) -> dict[str, list[str]]:
+    """Return, for each output column computed from nullable temporal columns, those columns."""
+    sources: dict[str, list[str]] = {}
+    if isinstance(transformer, DiffFeatures):
+        parents = {f"{a}_minus_{b}": [a, b] for a, b in transformer.column_pairs or []}
+        parents |= {f"{col}_since_ref": [col] for col in transformer.reference_dates or {}}
+    else:
+        parents = {}
+    shared = []
+    if isinstance(transformer, DurationToDatetime) and transformer._is_column_reference:
+        shared = [str(transformer.reference_date)]
+    for key, names in getattr(transformer, "_column_mapping", {}).items():
+        if isinstance(names, list):
+            masked = [col for col in [*parents.get(key, [key]), *shared] if col in masks]
+            sources |= dict.fromkeys(names, masked)
+    # Any other temporal column goes through unchanged, or is cast in place.
+    return {
+        col: found for col in output_cols if (found := sources.get(col, [col] if col in masks else []))
+    }
+
+
+def _null_row_output(transformer: _BaseTransformer) -> pl.DataFrame:
+    """Return what a fitted transformer gives for a row of nulls."""
+    dtypes = transformer._input_dtypes
+    return transformer.transform(pl.DataFrame({col: [None] for col in dtypes}, schema=dtypes))
+
+
+def _fill_where(
+    mask: str, value: Any, raw: str, raw_type: int, output: str
+) -> tuple[list[onnx.NodeProto], list[onnx.TensorProto], int]:
+    """Write ``value`` where ``mask`` is true and ``raw`` elsewhere.
+
+    ONNX integers and Booleans have no null: they become floating point, where a null is NaN.
+    """
+    out_type = raw_type
+    if raw_type == TensorProto.BOOL:
+        out_type = TensorProto.FLOAT
+    elif raw_type == TensorProto.INT64 and value is None:
+        out_type = TensorProto.DOUBLE
+    if value is None:
+        value = "" if out_type == TensorProto.STRING else float("nan")
+    fill = oh.make_tensor(f"{output}__null_fill", out_type, [], [value])
+    nodes = []
+    if out_type != raw_type:
+        nodes.append(oh.make_node("Cast", [raw], [f"{raw}_cast"], to=out_type))
+        raw = f"{raw}_cast"
+    nodes.append(oh.make_node("Where", [mask, fill.name, raw], [output]))
+    return nodes, [fill], out_type
+
+
 def pipeline_to_onnx(
     pipeline: Pipeline,
     errors: str = "raise",
     float_datatype: str = "float64",
+    nullable: bool = False,
 ) -> onnx.ModelProto:
     """Export a fitted Gators Pipeline to a single ONNX ModelProto.
 
@@ -217,6 +272,12 @@ def pipeline_to_onnx(
         How to handle unsupported steps or strategies.
         ``'raise'`` – raise :class:`OnnxNotSupportedError` immediately.
         ``'coerce'`` – emit Identity pass-through nodes so the graph stays valid.
+    nullable : bool, default False
+        Whether integer, Boolean, date and time columns may hold nulls. ONNX integers and
+        Booleans have no null, so by default ``run_session`` feeds a null as 0 or ``False``, and
+        a null date or time as 0. ``True`` declares these inputs as floating point, where a null
+        is NaN. Integers above 2**53 then lose precision, and nanosecond datetimes are rounded
+        to the nearest 256 ns.
 
     Returns
     -------
@@ -259,8 +320,15 @@ def pipeline_to_onnx(
         col: apply_float_dtype(get_input_onnx_type(pipeline, col), float_datatype)
         for col in columns
     }
+    temporal = [col for col in columns if nullable and pipeline._input_dtypes[col].is_temporal()]
+    as_double = {
+        col for col in columns if nullable and pipeline._input_dtypes[col].is_integer()
+    }.union(temporal)
+    graph_input_types |= dict.fromkeys(as_double, TensorProto.DOUBLE)
     for _, transformer in steps:
         for col in columns:
+            if col in as_double:
+                continue
             step_type = get_input_onnx_type(transformer, col)
             # Only promote to STRING if not already a known concrete type (BOOL, INT64, etc.);
             # later steps may see STRING because an earlier step cast it, not the raw input.
@@ -291,6 +359,10 @@ def pipeline_to_onnx(
                 TensorProto.INT64,
             ):
                 graph_input_types[col] = TensorProto.INT64
+    if nullable:
+        for col, onnx_type in graph_input_types.items():
+            if onnx_type == TensorProto.BOOL:
+                graph_input_types[col] = TensorProto.FLOAT
 
     # current_names tracks the ONNX tensor name for each column; current_columns tracks
     # the evolving column set (changes when a step adds/removes columns, e.g. OHE).
@@ -311,6 +383,22 @@ def pipeline_to_onnx(
     all_nodes: list = []
     all_initializers: list = []
 
+    # Converters compute on INT64 dates and times. A nullable one is split into an INT64 tensor,
+    # 0 where it is null, and a mask, which gives each result its value for a null further down.
+    null_masks: dict[str, str] = {}
+    if temporal:
+        all_initializers.append(oh.make_tensor("__null_time", TensorProto.DOUBLE, [], [0.0]))
+    for col in temporal:
+        name, mask = f"{col}__in", f"{col}__in_is_null"
+        all_nodes += [
+            oh.make_node("IsNaN", [name], [mask]),
+            oh.make_node("Where", [mask, "__null_time", name], [f"{name}_filled"]),
+            oh.make_node("Cast", [f"{name}_filled"], [f"{name}_int64"], to=TensorProto.INT64),
+        ]
+        current_names[col] = f"{name}_int64"
+        current_col_types[col] = TensorProto.INT64
+        null_masks[col] = mask
+
     for step_idx, (_, transformer) in enumerate(steps):
         is_last = step_idx == n_steps - 1
         output_cols = get_output_columns(transformer, current_columns)
@@ -319,19 +407,36 @@ def pipeline_to_onnx(
         else:
             step_output = {col: f"{col}__step{step_idx}" for col in output_cols}
 
+        # Results of nullable dates and times: the converter writes a raw tensor, which then gets
+        # the value Polars gives for a null. Columns that are still dates or times keep their mask,
+        # and are only filled when they leave the graph.
+        sources = _temporal_sources(transformer, output_cols, null_masks) if null_masks else {}
+        null_values: dict[str, Any] = {}
+        still_temporal = set(sources)
+        if any(cols != [col] for col, cols in sources.items()) or (
+            sources and isinstance(transformer, CastColumns)
+        ):
+            null_row = _null_row_output(transformer)
+            still_temporal = {col for col in sources if null_row.schema[col].is_temporal()}
+            null_values = {col: null_row[col][0] for col in sources if col not in still_temporal}
+        if is_last:
+            null_values |= dict.fromkeys(still_temporal)
+        converter_output = step_output | {col: f"{step_output[col]}__raw" for col in null_values}
+
         # Temporarily override _input_dtypes so converters create initializers that
         # match the *actual ONNX tensor types* flowing through the graph rather than
         # the Polars-stored types (which diverge after encoder steps).
         orig_dtypes = transformer._input_dtypes
         # Store original fitted dtypes so converters (e.g. CastColumns) can check source types.
         transformer.__dict__["_onnx_orig_input_dtypes"] = orig_dtypes
+        transformer.__dict__["_onnx_nullable"] = nullable
         transformer._input_dtypes = {
             col: _onnx_to_pl.get(current_col_types.get(col, TensorProto.FLOAT), pl.Float32)
             for col in current_columns
         }
         try:
             nodes, initializers = to_onnx_nodes(
-                transformer, current_names, step_output, errors=errors
+                transformer, current_names, converter_output, errors=errors
             )
             # Update current_col_types while _input_dtypes reflects the virtual types,
             # so pass-through columns keep their upstream ONNX type correctly.
@@ -355,9 +460,30 @@ def pipeline_to_onnx(
         finally:
             transformer._input_dtypes = orig_dtypes
             transformer.__dict__.pop("_onnx_orig_input_dtypes", None)
+            transformer.__dict__.pop("_onnx_nullable", None)
 
         all_nodes.extend(nodes)
         all_initializers.extend(initializers)
+        next_masks: dict[str, str] = {}
+        for col, cols in sources.items():
+            mask = null_masks[cols[0]]
+            for other in cols[1:]:
+                both = f"{step_output[col]}__{other}_or_null"
+                all_nodes.append(oh.make_node("Or", [mask, null_masks[other]], [both]))
+                mask = both
+            if col in still_temporal:
+                next_masks[col] = mask
+            if col in null_values:
+                nodes, initializers, current_col_types[col] = _fill_where(
+                    mask,
+                    null_values[col],
+                    converter_output[col],
+                    current_col_types[col],
+                    step_output[col],
+                )
+                all_nodes.extend(nodes)
+                all_initializers.extend(initializers)
+        null_masks = next_masks
         current_names = step_output
         current_columns = output_cols
 
@@ -383,6 +509,7 @@ def pipeline_to_scoring_onnx(
     feature_columns: list[str],
     errors: str = "raise",
     float_datatype: str = "float64",
+    nullable: bool = False,
 ) -> onnx.ModelProto:
     """Chain a Gators preprocessing Pipeline with an ONNX ML model (XGBoost/LightGBM).
 
@@ -404,6 +531,9 @@ def pipeline_to_scoring_onnx(
         at training time.
     errors : {'coerce', 'raise'}, default 'coerce'
         Forwarded to ``pipeline_to_onnx``.
+    nullable : bool, default False
+        Forwarded to ``pipeline_to_onnx``: whether integer, Boolean, date and time columns may
+        hold nulls.
 
     Returns
     -------
@@ -430,7 +560,9 @@ def pipeline_to_scoring_onnx(
     """
 
     # 1. Export preprocessing graph
-    preprocessing = pipeline_to_onnx(pipeline, errors=errors, float_datatype=float_datatype)
+    preprocessing = pipeline_to_onnx(
+        pipeline, errors=errors, float_datatype=float_datatype, nullable=nullable
+    )
 
     # 2. Identify the ML model's first input tensor (the feature matrix)
     ml_input_name = model_onnx.graph.input[0].name
@@ -518,7 +650,7 @@ def _int64_expr(expr: pl.Expr, dtype: Any) -> pl.Expr:
     """Expression body of :func:`_to_int64`."""
     if dtype == pl.Boolean:
         return expr.cast(pl.Int64).fill_null(-1)
-    if hasattr(dtype, "time_unit") or dtype == pl.Date:
+    if dtype.is_temporal():
         return expr.to_physical().fill_null(0).cast(pl.Int64)
     return expr.fill_null(0).cast(pl.Int64)
 
@@ -545,6 +677,8 @@ def _feed_expr(col: str, dtype: Any, tensor_type: str) -> pl.Expr:
     if tensor_type == "tensor(int64)":
         return _int64_expr(expr, dtype)
     float_dtype = pl.Float64 if tensor_type == "tensor(double)" else pl.Float32
+    if dtype.is_temporal():
+        expr = expr.to_physical()
     return expr.cast(float_dtype).fill_null(float("nan"))
 
 

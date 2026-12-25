@@ -31,10 +31,7 @@ TargetEncoder:
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
-import polars as pl
 
 from ..encoders._base_encoder import _BaseEncoder
 from ..encoders._table_encoder import _TableEncoder
@@ -45,6 +42,7 @@ from ..encoders.target_encoder import TargetEncoder
 from ._converters import (
     get_input_onnx_type,
     get_output_onnx_type,
+    is_string_like,
     resolve_declared_output_dtype,
     to_onnx_nodes,
 )
@@ -175,7 +173,7 @@ def _encoder_input_onnx_type(transformer: _BaseEncoder, col: str) -> int:
         # A String, Categorical or Enum column keeps STRING.
         if first_key.lower() in ("true", "false"):
             col_dtype = (transformer._input_dtypes or {}).get(col)
-            if not _is_string_dtype(col_dtype):
+            if not is_string_like(col_dtype):
                 return TensorProto.FLOAT
         return TensorProto.STRING
     return TensorProto.FLOAT
@@ -216,11 +214,6 @@ def _ohe_output_onnx_type(transformer: OneHotEncoder, col: str) -> int:
     return dtype_onnx_type(transformer.dtype)
 
 
-def _is_string_dtype(dtype: Any) -> bool:
-    """Return True for a String, Categorical or Enum Polars dtype (fed to ONNX as strings)."""
-    return dtype is not None and dtype.base_type() in (pl.String, pl.Categorical, pl.Enum)
-
-
 def _lookup_nodes(
     transformer: _BaseEncoder,
     col: str,
@@ -244,11 +237,11 @@ def _lookup_nodes(
     is_bool_str = (
         isinstance(first_key, str)
         and first_key.lower() in ("true", "false")
-        and not _is_string_dtype(col_dtype)
+        and not is_string_like(col_dtype)
     )
     # With no known category (e.g. all dropped by ``min_count``) the fitted dtype decides the
     # key type, and one placeholder key keeps the LabelEncoder valid: every value is unknown.
-    if first_key is None and _is_string_dtype(col_dtype):
+    if first_key is None and is_string_like(col_dtype):
         first_key = ""
         mapping = mapping or {"": default}
     if isinstance(first_key, bool):
@@ -670,12 +663,12 @@ def _target_encoder_input_onnx_type(transformer: TargetEncoder, col: str) -> int
     if col not in known:
         return TensorProto.FLOAT
     first_key = next((k for k in known[col] if k is not None), None)
-    if first_key is None and _is_string_dtype((transformer._input_dtypes or {}).get(col)):
+    if first_key is None and is_string_like((transformer._input_dtypes or {}).get(col)):
         return TensorProto.STRING
     if isinstance(first_key, str):
         # Unreachable for TargetEncoder (Boolean columns learn bool keys); kept for safety.
         if first_key.lower() in ("true", "false"):
-            if not _is_string_dtype((transformer._input_dtypes or {}).get(col)):  # pragma: no cover
+            if not is_string_like((transformer._input_dtypes or {}).get(col)):  # pragma: no cover
                 return TensorProto.FLOAT
         return TensorProto.STRING
     return TensorProto.FLOAT

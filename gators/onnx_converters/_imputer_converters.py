@@ -157,7 +157,10 @@ def _numeric_imputer_to_onnx_nodes(
             if col in input_names and isinstance(stat, (int, float, Decimal))
         }
 
+    fitted_dtypes = transformer.__dict__.get("_onnx_orig_input_dtypes") or transformer._input_dtypes
     for col, fill_val in col_fills.items():
+        if col in fitted_dtypes and fitted_dtypes[col].is_integer():
+            fill_val = float(round(fill_val))  # transform() keeps integer columns integer
         in_name = input_names[col]
         if transformer.inplace:
             out_name = output_names.get(col, col)

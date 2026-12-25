@@ -94,6 +94,11 @@ def _onnx_type_to_numpy(onnx_type: int) -> type:
     return np.float32
 
 
+def is_string_like(dtype) -> bool:
+    """Return True for a String, Categorical or Enum Polars dtype (fed to ONNX as strings)."""
+    return dtype is not None and dtype.base_type() in (pl.String, pl.Categorical, pl.Enum)
+
+
 @singledispatch
 def get_input_onnx_type(transformer, col: str) -> int:
     """Return the ONNX TensorProto dtype expected for input column ``col``.
@@ -103,7 +108,7 @@ def get_input_onnx_type(transformer, col: str) -> int:
     """
     dtypes = getattr(transformer, "_input_dtypes", {})
     dtype = dtypes.get(col)
-    if dtype in (pl.String, pl.Utf8):  # string columns must never fall through to DOUBLE
+    if is_string_like(dtype):  # string columns must never fall through to DOUBLE
         return TensorProto.STRING
     return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
 
@@ -124,7 +129,7 @@ def resolve_declared_output_dtype(transformer, col: str) -> int | None:
     if col not in output_dtypes:
         return None
     dtype = output_dtypes[col]
-    if dtype in (pl.String, pl.Utf8):
+    if is_string_like(dtype):
         return TensorProto.STRING
     if dtype in (pl.Float32, pl.Float64):
         return TensorProto.UNDEFINED
@@ -159,7 +164,7 @@ def get_output_onnx_type(transformer, col: str) -> int:
     orig = reverse.get(col)
     if orig is not None:
         dtype = dtypes.get(orig)
-        if dtype in (pl.String, pl.Utf8):
+        if is_string_like(dtype):
             return TensorProto.STRING  # pragma: no cover
         return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
     return TensorProto.UNDEFINED

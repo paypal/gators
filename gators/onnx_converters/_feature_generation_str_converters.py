@@ -423,9 +423,8 @@ def _cf_to_onnx_nodes(
     For a group ['a', 'b', 'c'] with sep='_': StringConcat(a, '_') → StringConcat(_, b) →
     StringConcat(_, '_') → StringConcat(_, c).
 
-    Note: null values arrive as '' (empty string) from the ONNX runtime, whereas
-    the Polars transformer converts nulls to the string "null". Test with non-null
-    data to avoid this discrepancy.
+    A null is fed to ONNX as '' and is spelled "null" in the combined value, as in the
+    Polars transformer. An empty string is therefore also spelled "null".
     """
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
@@ -455,16 +454,43 @@ def _cf_to_onnx_nodes(
         )
     )
 
+    # Spell nulls (fed as "") the way Polars does, once per source column
+    null_name = f"__cf_null_{id(transformer)}"
+    initializers.append(
+        onnx.numpy_helper.from_array(np.array(["null"], dtype=object), name=null_name)
+    )
+    spelled: dict[str, str] = {}
+    for k, col in enumerate(dict.fromkeys(c for g in transformer.column_groups for c in g)):
+        code, is_null = f"__cf_c{k}_null_code", f"__cf_c{k}_is_null"
+        spelled[col] = f"__cf_c{k}_spelled"
+        nodes.append(
+            oh.make_node(
+                "LabelEncoder",
+                inputs=[input_names[col]],
+                outputs=[code],
+                domain="ai.onnx.ml",
+                keys_strings=[""],
+                values_int64s=[1],
+                default_int64=0,
+            )
+        )
+        nodes.append(oh.make_node("Cast", inputs=[code], outputs=[is_null], to=TensorProto.BOOL))
+        nodes.append(
+            oh.make_node(
+                "Where", inputs=[is_null, null_name, input_names[col]], outputs=[spelled[col]]
+            )
+        )
+
     for i, group in enumerate(transformer.column_groups):
         assert transformer.new_column_names is not None
         new_col = transformer.new_column_names[i]
         out_name = output_names.get(new_col, new_col)
 
         # Start with the first column
-        current = input_names[group[0]]
+        current = spelled[group[0]]
 
         for j, col in enumerate(group[1:], start=1):
-            col_in = input_names[col]
+            col_in = spelled[col]
             with_sep = f"__cf_g{i}_s{j}_sep"
             nodes.append(oh.make_node("StringConcat", inputs=[current, sep_name], outputs=[with_sep]))
             is_last = j == len(group) - 1

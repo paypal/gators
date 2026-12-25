@@ -267,6 +267,10 @@ class NumericImputer(_BaseTransformer):
                 new: X.schema[old] for old, news in self._column_mapping.items() for new in news
             }
 
+        def _without_nan(c: str) -> pl.Expr:
+            # NaN is imputed, so it must not enter the statistics either.
+            return pl.col(c).fill_nan(None) if X.schema[c].is_float() else pl.col(c)
+
         # Only compute statistics for strategies that need them
         if self.strategy == "constant":
             self._statistics = dict.fromkeys(self._subset, self.value)
@@ -275,7 +279,7 @@ class NumericImputer(_BaseTransformer):
         elif self.strategy == "median":
             # Compute all medians in single pass
             median_results = X.select(
-                [_keep_temporal_dtype(pl.col(c).median(), X.schema[c]) for c in self._subset]
+                [_keep_temporal_dtype(_without_nan(c).median(), X.schema[c]) for c in self._subset]
             ).row(0)
             self._statistics = {
                 col: _clean_stat(val, X.schema[col])
@@ -284,7 +288,7 @@ class NumericImputer(_BaseTransformer):
         elif self.strategy in ("mean", "min", "max"):
             results = X.select(
                 [
-                    _keep_temporal_dtype(getattr(pl.col(c), self.strategy)(), X.schema[c])
+                    _keep_temporal_dtype(getattr(_without_nan(c), self.strategy)(), X.schema[c])
                     for c in self._subset
                 ]
             ).row(0)

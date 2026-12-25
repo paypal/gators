@@ -89,6 +89,43 @@ pip install -e ".[onnx,benchmarks]"
 python benchmarks/run_onnx_benchmarks.py
 ```
 
+A fitted `AutoGBT`, with its preprocessing and best model in one graph, over 12 OpenML datasets:
+
+| Rows per call | Python (ms), 1 thread | ONNX (ms), 1 thread | ONNX speedup*, 1 thread | ONNX faster on, 1 thread | ONNX speedup*, 10 threads | ONNX faster on, 10 threads |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1.89 | 0.35 | 4.24x | 12 of 12 | 2.63x | 11 of 12 |
+| 10 | 2.03 | 0.45 | 3.65x | 12 of 12 | 4.37x | 12 of 12 |
+| 100 | 2.74 | 1.69 | 1.70x | 10 of 12 | 1.56x | 7 of 12 |
+| 1,000 | 7.81 | 9.87 | 0.87x | 6 of 12 | 0.94x | 4 of 12 |
+| 10,000 | 45.1 | 89.2 | 0.66x | 5 of 12 | 0.61x | 3 of 12 |
+| 100,000 | 415 | 896 | 0.59x | 4 of 12 | 0.50x | 3 of 12 |
+
+*Geometric mean over the datasets of Python time / ONNX time. The times are medians over the datasets.
+
+ONNX suits online serving and Python batch scoring. See
+[benchmarks/README.md](benchmarks/README.md#prediction-time-python-vs-onnx) for the details, or run
+`python benchmarks/run_automl_onnx_benchmarks.py`.
+
+### AutoML
+
+`AutoGBT` against other AutoML libraries on 12 OpenML datasets, with 3 folds each and 30 seconds
+per fit. The normalized score is 0 for a constant predictor and 1 for the best framework:
+
+| Framework | Mean rank | Normalized score | Best on | Median predict (s) |
+|---|---:|---:|---:|---:|
+| AutoGluon (best_quality) | 1.83 | 0.990 | 5 | 0.459 |
+| gators AutoGBT | 2.00 | 0.990 | 5 | 0.011 |
+| AutoGluon (medium_quality) | 2.67 | 0.972 | 2 | 0.042 |
+| FLAML | 4.33 | -0.005 | 0 | 0.008 |
+| XGBoost (default settings) | 5.00 | 0.894 | 0 | 0.003 |
+| Random forest (500 trees) | 5.25 | 0.901 | 0 | 0.044 |
+| Constant predictor | 6.92 | 0.000 | 0 | 0.000 |
+
+`AutoGBT` ranks between the two AutoGluon presets, which combine several model families. FLAML's
+normalized score comes from one dataset on which its final model diverged; without that dataset it
+is 0.957, against 0.989 for `AutoGBT`. The budget is short, there are few folds, and `AutoGBT` was
+improved on these datasets, so small gaps mean little.
+
 See [`benchmarks/`](benchmarks/) for full methodology, caveats, and raw results.
 
 ## �🛠️ What Can Gators Do?
@@ -307,6 +344,35 @@ a `pl.LazyFrame`, so the whole pipeline becomes one Polars query that runs on `c
 X_out = fitted_pipeline.transform(pl.scan_parquet("big.parquet")).collect(engine="streaming")
 ```
 
+### 🤖 AutoML
+- `AutoGBT` - Preprocess, tune and train an XGBoost or LightGBM model from a raw Polars frame
+- `FeaturePlanner` - Choose the preprocessing of a tree model from the column dtypes
+
+```python
+from gators.automl import AutoGBT            # pip install "gators[automl]"
+
+auto = AutoGBT(n_trials=20, metric="auc").fit(X_train, y_train)
+auto.plan_                                   # role and transformers of each column
+auto.leaderboard_                            # one row per trial
+predictions = auto.predict(X_test)           # labels of y_train
+auto.best_pipeline_                          # ordinary gators Pipeline
+auto.to_onnx()                               # preprocessing and model in one ONNX graph
+```
+
+The search tries both libraries and keeps the better model. `model="xgboost"` or `model="lightgbm"`
+keeps it to one.
+
+It also tries pair features: the difference and ratio of numeric columns, and how often two
+categories occur together. They are kept only if they clearly improve the cross-validation score;
+`pair_features=True` or `False` fixes the choice.
+
+Integer codes look like quantities, so name them:
+`AutoGBT(planner=FeaturePlanner(roles={"store_id": "categorical"}))`.
+
+Numeric nulls get the mean and categories the constant `"MISSING"`, with indicator columns for the
+imputed numbers. `FeaturePlanner(impute=None)` leaves the nulls to the model instead, and
+`holiday_country="US"` adds holiday features to the dates.
+
 ### 📤 ONNX Export
 Export a fitted `Pipeline` or single transformer to a validated ONNX graph for low-latency, language-agnostic inference:
 
@@ -325,6 +391,8 @@ Most transformers are supported. These are not:
 - `MultiHotEncoder`, `ListFeatures` and `UnnestStruct`, whose list and struct inputs are not tensors.
 - `DataQualityCheck` and `ModelHandoff`, which check or convert the frame, and
   `LabelEncoder`, which encodes the target `y`, not `X`.
+- `AutoGBT` and `FeaturePlanner`, which wrap a pipeline. Export a fitted `AutoGBT`, its model
+  included, with `auto.to_onnx()`; for `FeaturePlanner`, export its `pipeline_`.
 - A final model. Export the steps before it (`pipeline_to_onnx(pipeline[:-1])`), then join the
   model's own export with `pipeline_to_scoring_onnx`.
 
