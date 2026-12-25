@@ -113,18 +113,20 @@ per fit. The normalized score is 0 for a constant predictor and 1 for the best f
 
 | Framework | Mean rank | Normalized score | Best on | Median predict (s) |
 |---|---:|---:|---:|---:|
-| AutoGluon (best_quality) | 1.83 | 0.990 | 5 | 0.459 |
-| gators AutoGBT | 2.00 | 0.990 | 5 | 0.011 |
+| gators AutoGBT | 1.92 | 0.989 | 4 | 0.008 |
+| AutoGluon (best_quality) | 2.08 | 0.990 | 4 | 0.459 |
 | AutoGluon (medium_quality) | 2.67 | 0.972 | 2 | 0.042 |
-| FLAML | 4.33 | -0.005 | 0 | 0.008 |
-| XGBoost (default settings) | 5.00 | 0.894 | 0 | 0.003 |
-| Random forest (500 trees) | 5.25 | 0.901 | 0 | 0.044 |
+| FLAML | 4.33 | -0.010 | 0 | 0.008 |
+| XGBoost (default settings) | 4.92 | 0.894 | 1 | 0.003 |
+| Random forest (500 trees) | 5.17 | 0.901 | 1 | 0.044 |
 | Constant predictor | 6.92 | 0.000 | 0 | 0.000 |
 
-`AutoGBT` ranks between the two AutoGluon presets, which combine several model families. FLAML's
-normalized score comes from one dataset on which its final model diverged; without that dataset it
-is 0.957, against 0.989 for `AutoGBT`. The budget is short, there are few folds, and `AutoGBT` was
-improved on these datasets, so small gaps mean little.
+`AutoGBT` is about level with AutoGluon `best_quality`, which combines several model families, and
+predicts faster. FLAML's normalized score comes from one dataset on which its final model diverged;
+without that dataset it is 0.957, against 0.988 for `AutoGBT`. On 12 other datasets that were not
+used to develop `AutoGBT`, the normalized scores are 0.953 for `AutoGBT`, 0.955 and 0.946 for the two
+AutoGluon presets, and 0.916 for FLAML (one fold each). The budget is short and there are few folds,
+so small gaps mean little.
 
 See [`benchmarks/`](benchmarks/) for full methodology, caveats, and raw results.
 
@@ -365,6 +367,11 @@ keeps it to one.
 It also tries pair features: the difference and ratio of numeric columns, and how often two
 categories occur together. They are kept only if they clearly improve the cross-validation score;
 `pair_features=True` or `False` fixes the choice.
+
+`time_budget=30` limits the whole fit to about 30 seconds, including the refit of the best model on
+all rows. `ensemble_size=5` blends up to 5 of the best models instead of keeping one, which makes
+predictions slower. Shallow trees then correct the blend, but only if that clearly improves the
+cross-validation score (`auto.stacked_` tells whether they are used).
 
 Integer codes look like quantities, so name them:
 `AutoGBT(planner=FeaturePlanner(roles={"store_id": "categorical"}))`.

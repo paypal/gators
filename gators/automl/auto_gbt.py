@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Automatic preprocessing, tuning and training of gradient-boosted trees."""
 
+import functools
 import importlib
 import inspect
 import itertools
 import math
 import time
 import warnings
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any, ClassVar, Literal, cast
 
@@ -30,6 +31,7 @@ from ..encoders import LabelEncoder
 from ..pipeline.model_handoff import ModelHandoff
 from ..pipeline.pipeline import Pipeline
 from ..transformer._base_transformer import _as_target, _BaseTransformer
+from ._stacking import Stacker
 from ._task import Task, infer_task
 from .feature_planner import FeaturePlanner, _accepted
 
@@ -89,6 +91,8 @@ _FIRST_TRIAL: dict[str, dict[str, Any]] = {
         "reg_lambda": 1.0,
     },
 }
+# Learning rate of these trials under a time budget: a good model in a third of the rounds.
+_FAST_RATE = 0.3
 # Range of each parameter of the default search, and whether it is searched on a log scale.
 # A low `min_child_weight` matters for classification: the hessian of a row tends to 0 as its
 # prediction becomes certain, so a limit of 1 stops the trees early on nearly noiseless targets.
@@ -117,9 +121,42 @@ _RANGES: dict[str, dict[str, tuple[float, float, bool]]] = {
 _INTEGERS = {"max_depth", "num_leaves", "min_child_samples"}
 # Random trials before the search starts to refine the best setting.
 _N_EXPLORE = 5
-# Pair features are kept if they improve the first setting by more than this many standard errors
-# of the differences between folds. Smaller gains rarely last, and the added columns slow each trial.
+# Settings that are tried side by side. The size does not follow the number of threads,
+# so that the search gives the same result on any machine.
+_BATCH = 8
+# Best settings that a blend chooses its members from. More of them cost time and add little.
+_N_CANDIDATES = 12
+# Times a member is added to a blend; the best blend on the way is kept.
+_N_PICKS = 12
+# Validation rows of each fold that choose the members of a blend.
+_BLEND_ROWS = 5_000
+# Share of the time budget that the members of a blend may keep for their refit.
+_BLEND_SHARE = 0.3
+# Rounds of the trees that correct a blend: a first try, which most data does not pass, then all.
+_STACK_ROUNDS = (50, 300)
+_STACK_STEP = 10
+# Largest number of validation rows for these trees, and of rows x features x classes.
+_STACK_ROWS = 50_000
+_STACK_CELLS = 20_000_000
+# Share of the time budget that they may take.
+_STACK_SHARE = 0.1
+# Parameters of the user that a correction trained without them would undo.
+_NOT_STACKED = {
+    "class_weight",
+    "interaction_constraints",
+    "is_unbalance",
+    "monotone_constraints",
+    "objective",
+    "scale_pos_weight",
+}
+# Pair features, and the correction of a blend, are kept if they improve the first setting, or the
+# blend, by more than this many standard errors of the differences between folds. Smaller gains
+# rarely last, and the added columns slow each trial.
 _MIN_PAIR_GAIN = 2.0
+# Under a time budget, the parts of one validation fold can stand in for the folds, if each of the
+# `_N_PARTS` parts has this many rows.
+_N_PARTS = 5
+_PART_ROWS = 200
 # Width of a refinement step, as a share of the range.
 _STEP = 0.15
 # Matrix cells that keep one thread busy. More threads slow down small data.
@@ -201,8 +238,10 @@ class AutoGBT(_BaseTransformer):
     (see ``FeaturePlanner``), tunes XGBoost and LightGBM by cross-validation with early stopping,
     then refits the preprocessing and the best model on all rows. The search tries a default
     setting of each library and a few random ones, and then alternates between small changes to
-    the best setting and new random ones. It also tries each setting with or without features made
-    of pairs of columns (see ``pair_features``).
+    the best setting and new random ones. It scores several settings at once on a single fold, and
+    cross-validates only the best of them on all folds. It also decides whether to add features
+    made of pairs of columns (see ``pair_features``). With ``ensemble_size`` above 1, the
+    predictions are the weighted average of several of the models that the search tried.
 
     In each fold the preprocessing is fitted on the training rows only, and target encodings of
     those rows are out of fold, so the target does not leak into the scores.
@@ -222,11 +261,13 @@ class AutoGBT(_BaseTransformer):
         ``"error"``. Regression: ``"rmse"`` (default), ``"mae"``, ``"mape"``.
     n_trials : int, default=20
         Number of hyperparameter settings to try, all libraries included. The first one of each
-        library is a fixed default setting.
+        library is a fixed default setting. After these, only the settings that rank among the best
+        ones on a first fold are run on the others.
     time_budget : float or None, default=None
-        Seconds after which the search ends. A trial still running then is discarded, except the
-        first one, which is always completed. The final refit comes on top, so ``fit`` can take
-        longer.
+        Seconds that ``fit`` aims to take, refit included. The search starts with fast settings on
+        a single fold, stops the models that would leave no time for the refit, and keeps them with
+        the rounds they reached. The time of the refit is an estimate, and a first model is always
+        trained, so ``fit`` can take longer on large data. The result depends on the machine.
     cv : int or splitter, default=5
         Number of shuffled folds, stratified for classification, or any scikit-learn splitter.
         Use ``TimeSeriesSplit`` for rows in time order, and ``GroupKFold`` with
@@ -234,7 +275,8 @@ class AutoGBT(_BaseTransformer):
     max_estimators : int, default=2000
         Largest number of boosting rounds.
     early_stopping_rounds : int, default=50
-        Rounds without improvement on the validation fold after which boosting stops.
+        Rounds without improvement on the validation fold after which boosting stops, for a
+        learning rate of 0.1 or less. Larger rates need proportionally fewer rounds, at least 10.
     search_space : dict or None, default=None
         Parameters mapped to a list of values or a scipy distribution. It replaces the default
         space, and then every trial is a random draw from it. It needs ``model`` to name the
@@ -247,16 +289,26 @@ class AutoGBT(_BaseTransformer):
         estimator.
     pair_features : bool or "auto", default="auto"
         Whether to add differences, ratios and joint frequencies of pairs of columns (see
-        ``FeaturePlanner``). ``"auto"`` lets the search decide by cross-validation: the default
-        setting of the best library is tried with them, and they are kept for the later trials
-        only if they clearly improve it on the folds. Otherwise that trial cannot be the best one,
-        and comes last in ``leaderboard_``. With a ``search_space``, each trial draws the choice.
+        ``FeaturePlanner``). ``"auto"`` lets the search decide: the default setting of
+        the best library is tried with them on one fold, then on the others if it does better
+        there, and they are kept for the later trials only if the gain is clear. Under a
+        ``time_budget``, a clear gain across the parts of one large fold is enough. Otherwise that
+        trial cannot be the best one, and comes last in ``leaderboard_``. With a ``search_space``,
+        each trial draws the choice.
         They add up to 168 columns; False saves their time and memory on large data.
+    ensemble_size : int, default=1
+        Largest number of models to blend. Above 1, models are added to the best one, one at a
+        time, as long as that improves the metric of the average prediction on the validation
+        folds; each is refitted on all rows. Shallow trees trained on the validation predictions
+        then correct the blend, but only if that clearly improves the metric across the folds (see
+        ``stacked_``). It needs at least 3 folds, and is skipped if ``model_params`` or
+        ``search_space`` sets the objective, class weights or constraints. A blend is often more
+        accurate than its best model, but it takes longer to fit and to predict.
     random_state : int, default=0
         Seed of the folds, the search and the models.
     n_jobs : int, default=-1
-        Largest number of threads; ``-1`` uses all cores. The folds of a trial run in parallel,
-        and small data gets fewer threads, because more would slow the training down. The folds
+        Largest number of threads; ``-1`` uses all cores. Folds and settings run in parallel,
+        and small data gets fewer threads, because more would slow the training down. They
         run one after another on a GPU or with XGBoost ``callbacks`` in ``model_params``.
     verbose : bool, default=False
         Print one line per trial.
@@ -285,6 +337,8 @@ class AutoGBT(_BaseTransformer):
     - Requires xgboost, lightgbm or both: ``pip install "gators[automl]"`` installs both.
     - ``best_score_`` is slightly optimistic, because the folds that score a trial also stop its
       boosting and select it. Keep a holdout set to report performance.
+    - ``best_pipeline_``, ``best_params_``, ``best_score_`` and ``feature_importances_`` describe
+      the best single model, also when the predictions come from a blend.
     - ``best_pipeline_`` is an ordinary ``Pipeline``. For classification its model predicts
       integer codes, whose labels are ``classes_``; ``AutoGBT.predict`` returns the labels.
     - Trees cannot extrapolate: a regression target with a trend needs to be detrended first.
@@ -307,6 +361,7 @@ class AutoGBT(_BaseTransformer):
     model_params: dict[str, Any] | None = None
     planner: FeaturePlanner | None = None
     pair_features: bool | Literal["auto"] = "auto"
+    ensemble_size: Annotated[int, Field(ge=1)] = 1
     random_state: int = 0
     n_jobs: int = -1
     verbose: bool = False
@@ -314,6 +369,9 @@ class AutoGBT(_BaseTransformer):
     _metric: str = PrivateAttr(default="")
     _label_encoder: LabelEncoder | None = PrivateAttr(default=None)
     _best_pipeline: Pipeline | None = PrivateAttr(default=None)
+    # Weight and model of each member of the blend; the first one is the model of the pipeline.
+    _members: list[tuple[float, Any]] = PrivateAttr(default_factory=list)
+    _stacker: Stacker | None = PrivateAttr(default=None)
     _best_library: str = PrivateAttr(default="")
     _best_params: dict[str, Any] = PrivateAttr(default_factory=dict)
     _best_score: float = PrivateAttr(default=math.nan)
@@ -385,10 +443,21 @@ class AutoGBT(_BaseTransformer):
 
     @property
     def leaderboard_(self) -> pl.DataFrame:
-        """One row per trial, best first: library, scores, rounds, seconds, pairs, parameters."""
+        """One row per trial: library, weight, scores, folds, rounds, seconds, pairs, parameters.
+
+        The trials run on all folds come first, best first. The others were stopped earlier, and
+        their scores on fewer folds do not compare with those. ``seconds`` adds up the folds, and
+        ``weight`` is the share of the trial in the blend.
+        """
         self.check_is_fitted()
         assert self._leaderboard is not None
         return self._leaderboard
+
+    @property
+    def stacked_(self) -> bool:
+        """Whether shallow trees correct the predictions of the blend (see ``ensemble_size``)."""
+        self.check_is_fitted()
+        return self._stacker is not None
 
     @property
     def plan_(self) -> pl.DataFrame:
@@ -451,49 +520,254 @@ class AutoGBT(_BaseTransformer):
 
         plans = self._plan_preprocessing(X, target)
         splits = self._split(X, target, groups)
-        # Keyed like `plans`. The matrices with pairs are only made if a trial needs them.
-        folds: dict[bool, list[dict[str, Any]]] = {}
+        # Keyed like `plans`, then by fold. They are only made when a trial needs them.
+        folds: dict[bool, dict[int, dict[str, Any]]] = {pairs: {} for pairs in plans}
+
+        def prepare(pairs: bool, i: int) -> dict[str, Any]:
+            return self._prepare_fold(X, target, weight, splits[i], plans[pairs][0])
+
         trials: list[dict[str, Any]] = []
         higher = _METRICS[cast(str, self._task)][self._metric][2]
         end = math.inf if self.time_budget is None else start + self.time_budget
-        for library, pairs, params in self._sample_params(
-            list(libraries), list(plans), trials, higher
-        ):
-            if trials and time.perf_counter() > end:
-                break
-            if pairs not in folds:
-                folds[pairs] = self._prepare_folds(X, target, weight, splits, plans[pairs][0])
-            deadline = end if trials else math.inf
-            trial = self._run_trial(
-                libraries[library], library, len(trials), params, folds[pairs], deadline
-            )
-            if trial is None:
-                break
-            trials.append({**trial, "pair_features": pairs})
+        everywhere = range(len(splits))
+        for i, batch in enumerate(self._sample_batches(list(libraries), list(plans), trials)):
+            new = [
+                {"trial": n, "model": library, "pair_features": pairs, "params": params}
+                for n, (library, pairs, params) in enumerate(batch, len(trials))
+            ]
+            trials += new
+            best = _best_trial(trials, higher)
+            incumbent = [best] if best else []
+            if i == 1 and self.search_space is None and len(plans) > 1 and best:
+                self._try_pairs(libraries, best, new[0], everywhere, folds, prepare, trials, end)
+            elif i == 0 and math.isfinite(end):
+                # A usable model first. The other folds only matter if there is time to compare.
+                self._run_trials(libraries, new, [0], folds, prepare, trials, end)
+            else:
+                self._run_trials(
+                    libraries, incumbent + new, everywhere, folds, prepare, trials, end
+                )
+            trials[:] = [t for t in trials if "scores" in t]
+            if self.ensemble_size == 1 and i:
+                for result in (f for t in trials for f in t["folds"].values()):
+                    result.pop("predicted", None)
             if self.verbose:
-                self._print_trial(trials[-1])
+                for trial in new:
+                    self._print_trial(trial)
+            if time.perf_counter() > end - self._reserve(trials, higher):
+                break
 
-        scored = _eligible(trials)
-        if not scored:
+        best = _best_trial(trials, higher)
+        if best is None:
             raise ValueError(
                 f"AutoGBT: no trial has a finite {self._metric}. A validation fold may hold a "
                 "single class; use fewer or stratified folds."
             )
-        best = _best_trial(scored, higher)
+        prepared = folds[best["pair_features"]]
+        members = [(1.0, best)]
+        stacker = None
+        if self.ensemble_size > 1:
+            members = _blend(
+                trials,
+                best,
+                prepared,
+                self._metric,
+                higher,
+                self.ensemble_size,
+                lambda chosen: (
+                    time.perf_counter() + self._refit_seconds(chosen) + self._stack_seconds() < end
+                ),
+            )
+            latest = end - self._refit_seconds([trial for _, trial in members])
+            stacker = self._fit_stacker(libraries, members, prepared, latest)
+        for share, trial in members:
+            trial["weight"] = share
         self._best_score = best["mean_score"]
         self._best_library = best["model"]
         self._best_params = {**best["params"], "n_estimators": best["n_estimators"]}
         self._leaderboard = _leaderboard(trials, higher)
-
-        model = self._make_model(
-            libraries[self._best_library], self._best_library, best["params"], best["n_estimators"]
-        )
-        preprocessing, self._plan = plans[best["pair_features"]]
-        width = folds[best["pair_features"]][0]["X"].shape[1]
-        model.set_params(n_jobs=self._n_threads(self._best_library, X.height * width))
-        self._best_pipeline = Pipeline(steps=[*clone(preprocessing).steps, ("model", model)])
-        self._best_pipeline.fit(X, target, sample_weight=weight)
+        steps, self._plan = plans[best["pair_features"]]
+        self._refit(libraries, members, clone(steps), X, target, weight)
+        self._stacker = stacker
         return self
+
+    def _refit_seconds(self, trials: Sequence[dict[str, Any]]) -> float:
+        """Estimate the seconds that a refit of ``trials`` side by side takes, from their folds."""
+        n_parallel = 1 if self._is_sequential() else min(len(trials), self._n_workers())
+        seconds = [
+            t["refit_seconds"]
+            * math.sqrt(
+                t["refit_threads"]
+                / max(1, min(t["refit_threads"], self._n_workers() // n_parallel))
+            )
+            for t in trials
+            if "refit_seconds" in t
+        ]
+        if not seconds:
+            return 0.0
+        fitting = sum(seconds) if n_parallel == 1 else max(seconds)
+        return fitting + max(t.get("preparation_seconds", 0.0) for t in trials)
+
+    def _reserve(self, trials: list[dict[str, Any]], higher: bool) -> float:
+        """Return the seconds of the time budget that the search must leave for the refit."""
+        best = _best_trial(trials, higher)
+        if self.time_budget is None or best is None:
+            return 0.0
+        single = self._refit_seconds([best])
+        if self.ensemble_size == 1:
+            return single
+        sign = 1 if higher else -1
+        ranked = sorted(
+            (t for t in _eligible(trials) if t["pair_features"] == best["pair_features"]),
+            key=lambda t: (t["n_folds"], sign * t["mean_score"]),
+            reverse=True,
+        )
+        blend = self._refit_seconds(ranked[: self.ensemble_size])
+        return max(single, min(blend, _BLEND_SHARE * self.time_budget)) + self._stack_seconds()
+
+    def _stack_seconds(self) -> float:
+        """Return the seconds of the time budget kept for the trees that correct a blend."""
+        if self.time_budget is None or not self._can_stack():
+            return 0.0
+        return _STACK_SHARE * self.time_budget
+
+    def _can_stack(self) -> bool:
+        """Whether the parameters allow trees to correct the predictions."""
+        chosen = {*(self.model_params or {}), *(self.search_space or {})}
+        return self.ensemble_size > 1 and not chosen & _NOT_STACKED
+
+    def _fit_stacker(
+        self,
+        libraries: dict[str, Any],
+        members: list[tuple[float, dict[str, Any]]],
+        folds: dict[int, dict[str, Any]],
+        latest: float,
+    ) -> Stacker | None:
+        """Return shallow trees that correct the blend of ``members``, or ``None``.
+
+        They learn from the validation predictions of the members. Trees fitted without a fold
+        correct the predictions on it, which sets the number of rounds, and shows whether the gain
+        is clear. They are dropped if they would not be ready at ``latest``.
+        """
+        indices = sorted(members[0][1]["folds"])
+        if not self._can_stack() or len(indices) < 3:
+            return None
+        task = cast(str, self._task)
+        higher = _METRICS[task][self._metric][2]
+        width = members[0][1]["folds"][indices[0]]["predicted"].shape[-1]
+        n_outputs = width if task == "multiclass" else 1
+        n_rows = min(_STACK_ROWS, _STACK_CELLS // (len(members) * n_outputs**2))
+        step = math.ceil(sum(len(folds[i]["y_valid"]) for i in indices) / n_rows)
+        rows, y = (
+            np.concatenate([folds[i][key][::step] for i in indices]) for key in ("rows", "y_valid")
+        )
+        weight = None
+        if folds[indices[0]]["weight_valid"] is not None:
+            weight = np.concatenate([folds[i]["weight_valid"][::step] for i in indices])
+        predictions = [
+            np.concatenate([t["folds"][i]["predicted"][::step] for i in indices])
+            for _, t in members
+        ]
+        blend = np.average(predictions, axis=0, weights=[share for share, _ in members])
+        numbers = np.repeat(indices, [len(folds[i]["rows"][::step]) for i in indices])
+        # With some splitters a row is validated in several folds.
+        parts = [
+            (~np.isin(rows, rows[numbers == i]), np.flatnonzero(numbers == i)) for i in indices
+        ]
+        if any(
+            not train.any() or (task != "regression" and len(np.unique(y[train])) < width)
+            for train, _ in parts
+        ):
+            return None
+
+        library = next(iter(libraries))
+        objective = _OBJECTIVES[library]["mae" if self._metric == "mae" else task]
+        n_parallel = min(len(parts), self._n_workers())
+
+        def fit(kept: Any, n_rounds: int, n_threads: int) -> Stacker:
+            stacker = Stacker(libraries[library], task, objective, self.random_state)
+            return stacker.fit(
+                [p[kept] for p in predictions],
+                blend[kept],
+                y[kept],
+                None if weight is None else weight[kept],
+                n_rounds,
+                n_threads,
+            )
+
+        def score(part: tuple[Any, Any], n_rounds: int) -> list[float]:
+            """Score the blend, then its correction every few rounds, on one fold."""
+            train, valid = part
+            stacker = fit(train, n_rounds, self._n_workers() // n_parallel)
+            inputs = [p[valid] for p in predictions], blend[valid]
+            corrected = (
+                stacker.predict(*inputs, n) for n in range(_STACK_STEP, n_rounds + 1, _STACK_STEP)
+            )
+            return [
+                _validation_score(
+                    self._metric, y[valid], p, None if weight is None else weight[valid]
+                )
+                for p in (inputs[1], *corrected)
+            ]
+
+        sign = 1 if higher else -1
+        seconds = 0.0
+        for previous, n_rounds in zip((0, *_STACK_ROUNDS), _STACK_ROUNDS, strict=False):
+            # The final trees, on all rows, take about as long as those of the folds side by side.
+            if (
+                time.perf_counter() + (2 * seconds * n_rounds / previous if previous else 0)
+                > latest
+            ):
+                return None
+            start = time.perf_counter()
+            with ThreadPoolExecutor(n_parallel) as pool:
+                scores = np.array(list(pool.map(score, parts, [n_rounds] * len(parts))))
+            seconds = time.perf_counter() - start
+            means = sign * scores.mean(axis=0)
+            top = int(means[1:].argmax()) + 1
+            if not means[top] > means[0]:
+                return None
+        if not _clear_gain(scores[:, 0].tolist(), scores[:, top].tolist(), higher):
+            return None
+        if self.verbose:
+            print(
+                f"[AutoGBT] shallow trees on the blend · {self._metric} "
+                f"{scores[:, 0].mean():.5f} -> {scores[:, top].mean():.5f}"
+            )
+        return fit(slice(None), top * _STACK_STEP, self._n_workers())
+
+    def _refit(
+        self,
+        libraries: dict[str, Any],
+        members: list[tuple[float, dict[str, Any]]],
+        preprocessing: Pipeline,
+        X: pl.DataFrame,
+        y: pl.Series,
+        weight: Any,
+    ) -> None:
+        """Fit the preprocessing once and the models of ``members`` side by side, on all rows."""
+        accepted = _accepted(preprocessing, weight)
+        matrix: Any = preprocessing.fit_transform(X, y, sample_weight=accepted)
+        labels = y.to_numpy()
+        n_parallel = 1 if self._is_sequential() else min(len(members), self._n_workers())
+
+        def refit(trial: dict[str, Any]) -> Any:
+            library = trial["model"]
+            model = self._make_model(
+                libraries[library], library, trial["params"], trial["n_estimators"]
+            )
+            model.set_params(n_jobs=self._n_threads(library, matrix.size, n_parallel))
+            return model.fit(matrix, labels, sample_weight=weight)
+
+        with ThreadPoolExecutor(n_parallel) as pool:
+            models = list(pool.map(refit, [trial for _, trial in members]))
+        self._members = [(share, m) for (share, _), m in zip(members, models, strict=True)]
+        # All its steps are fitted, on these columns.
+        pipeline = Pipeline(steps=[*preprocessing.steps, ("model", models[0])])
+        pipeline._is_fitted = True
+        pipeline._input_columns = list(preprocessing._input_columns)
+        pipeline._input_dtypes = dict(preprocessing._input_dtypes)
+        self._best_pipeline = pipeline
 
     def _prepare_target(self, X: pl.DataFrame, y: Any) -> pl.Series:
         """Check the target, set the task and the metric, and encode class labels."""
@@ -578,46 +852,42 @@ class AutoGBT(_BaseTransformer):
                 )
         return splits
 
-    def _prepare_folds(
+    def _prepare_fold(
         self,
         X: pl.DataFrame,
         y: pl.Series,
         weight: Any,
-        splits: list[tuple[Any, Any]],
+        split: tuple[Any, Any],
         preprocessing: Pipeline,
-    ) -> list[dict[str, Any]]:
-        """Preprocess each fold once; every trial then reuses the matrices."""
+    ) -> dict[str, Any]:
+        """Preprocess a fold; every trial then reuses the matrices."""
+        start = time.perf_counter()
+        train, valid = split
         labels = y.to_numpy()
-        folds = []
-        for train, valid in splits:
-            steps = clone(preprocessing)
-            w_train = None if weight is None else weight[train]
-            X_train = steps.fit_transform(
-                X[train], y[train], sample_weight=_accepted(steps, w_train)
-            )
-            folds.append(
-                {
-                    "X": X_train,
-                    "y": labels[train],
-                    "sample_weight": w_train,
-                    "X_valid": steps.transform(X[valid]),
-                    "y_valid": labels[valid],
-                    "weight_valid": None if weight is None else weight[valid],
-                }
-            )
-        return folds
+        steps = clone(preprocessing)
+        w_train = None if weight is None else weight[train]
+        X_train = steps.fit_transform(X[train], y[train], sample_weight=_accepted(steps, w_train))
+        return {
+            "rows": valid,
+            "X": X_train,
+            "y": labels[train],
+            "sample_weight": w_train,
+            "X_valid": steps.transform(X[valid]),
+            "y_valid": labels[valid],
+            "weight_valid": None if weight is None else weight[valid],
+            # Rows of the refit for each row of this fold.
+            "growth": X.height / len(train),
+            "seconds": time.perf_counter() - start,
+        }
 
-    def _sample_params(
-        self,
-        libraries: list[str],
-        choices: list[bool],
-        trials: list[dict[str, Any]],
-        higher: bool,
-    ) -> Iterator[tuple[str, bool, dict[str, Any]]]:
-        """Yield the library, whether to pair columns, and the setting of each trial.
+    def _sample_batches(
+        self, libraries: list[str], choices: list[bool], trials: list[dict[str, Any]]
+    ) -> Iterator[list[tuple[str, bool, dict[str, Any]]]]:
+        """Yield the settings to try side by side: library, whether to pair columns, parameters.
 
         ``choices`` holds the possible values of the second one, and ``trials`` the results so far.
         """
+        higher = _METRICS[cast(str, self._task)][self._metric][2]
         fixed = set(self.model_params or {})
         if self.search_space is not None:
             space = {k: v for k, v in self.search_space.items() if k not in fixed}
@@ -626,50 +896,68 @@ class AutoGBT(_BaseTransformer):
             n_random = self.n_trials
             if all(isinstance(values, (list, tuple)) for values in space.values()):
                 n_random = min(n_random, math.prod(len(values) for values in space.values()))
-            for params in ParameterSampler(space, n_random, random_state=self.random_state):
-                pairs = bool(params.pop("pair_features", choices[0]))
-                yield (
+            settings = [
+                (
                     libraries[0],
-                    pairs,
+                    bool(params.pop("pair_features", choices[0])),
                     {k: v.item() if isinstance(v, np.generic) else v for k, v in params.items()},
                 )
+                for params in ParameterSampler(space, n_random, random_state=self.random_state)
+            ]
+            yield settings[:1]
+            for i in range(1, len(settings), _BATCH):
+                yield settings[i : i + _BATCH]
             return
 
-        def best_trial() -> dict[str, Any] | None:
-            scored = _eligible(trials)
-            return _best_trial(scored, higher) if scored else None
-
         def first(library: str) -> dict[str, Any]:
-            return {k: v for k, v in _FIRST_TRIAL[library].items() if k not in fixed}
+            params = dict(_FIRST_TRIAL[library])
+            if self.time_budget is not None:
+                params["learning_rate"] = _FAST_RATE
+            return {k: v for k, v in params.items() if k not in fixed}
 
-        for library in libraries[: self.n_trials]:
-            yield library, choices[0], first(library)
+        yield [(library, choices[0], first(library)) for library in libraries[: self.n_trials]]
         n_left = self.n_trials - len(libraries)
         pairs = choices[0]
         if len(choices) > 1 and n_left > 0:
-            best = best_trial()
+            best = _best_trial(trials, higher)
             library = best["model"] if best else libraries[0]
-            yield library, choices[1], first(library)
+            yield [(library, choices[1], first(library))]
             n_left -= 1
-            pairs = best is None or _clear_gain(best["scores"], trials[-1]["scores"], higher)
-            trials[-1]["rejected"] = not pairs
+            paired = next((t for t in trials if t["pair_features"] == choices[1]), None)
+            pairs = paired is not None and not paired.get("rejected", False)
         ranges = {
             library: {k: v for k, v in _RANGES[library].items() if k not in fixed}
             for library in libraries
         }
         rng = np.random.default_rng(self.random_state)
         turns = itertools.cycle(libraries)
-        for i in range(n_left):
-            best = best_trial()
-            if best and i >= _N_EXPLORE and (i - _N_EXPLORE) % 2 == 0:
-                yield best["model"], pairs, _draw(ranges[best["model"]], best["params"], rng)
-            else:
-                library = next(turns)
-                yield library, pairs, _draw(ranges[library], {}, rng)
+        for start in range(0, n_left, _BATCH):
+            best = _best_trial(trials, higher)
+            batch = []
+            for i in range(start, min(start + _BATCH, n_left)):
+                if best and i >= _N_EXPLORE and (i - _N_EXPLORE) % 2 == 0:
+                    library, near = best["model"], best["params"]
+                else:
+                    library, near = next(turns), {}
+                batch.append((library, pairs, _draw(ranges[library], near, rng)))
+            yield batch
+
+    def _n_workers(self) -> int:
+        """Return the largest number of threads."""
+        return effective_n_jobs(self.n_jobs or -1)
+
+    def _is_sequential(self) -> bool:
+        """Whether the models must be trained one after another."""
+        options = self.model_params or {}
+        return bool(
+            str(options.get("device") or "cpu") != "cpu"
+            or options.get("callbacks")
+            or "device" in (self.search_space or {})
+        )
 
     def _n_threads(self, library: str, cells: int, n_parallel: int = 1) -> int:
         """Return the threads of a ``library`` model for a matrix of ``cells`` values."""
-        available = effective_n_jobs(self.n_jobs or -1) // n_parallel
+        available = self._n_workers() // n_parallel
         return max(1, min(available, 1 + cells // _CELLS_PER_THREAD[library]))
 
     def _make_model(
@@ -699,19 +987,30 @@ class AutoGBT(_BaseTransformer):
                 defaults["force_row_wise"] = True
         return cls(**{**defaults, **params, **(self.model_params or {})}, n_estimators=n_estimators)
 
+    def _patience(self, params: dict[str, Any]) -> int:
+        """Return the rounds without improvement that stop the boosting.
+
+        Large steps reach the best round sooner, and need fewer rounds to show that it is past.
+        """
+        rate = params.get("eta") or params.get("learning_rate") or 0.1
+        scaled = max(10, round(self.early_stopping_rounds * 0.1 / max(rate, 0.1)))
+        return min(self.early_stopping_rounds, scaled)
+
     def _fit_fold(
         self, module: Any, library: str, model: Any, fold: dict[str, Any], deadline: float
     ) -> int:
         """Fit ``model`` with early stopping, or until ``deadline``; return its best round."""
+        patience = self._patience(model.get_params())
         eval_set: dict[str, Any] = {"eval_set": [(fold["X_valid"], fold["y_valid"])]}
         w_valid = None if fold["weight_valid"] is None else [fold["weight_valid"]]
         if library == "xgboost":
 
             class Deadline(module.callback.TrainingCallback):  # type: ignore[misc]
                 def after_iteration(self, model: Any, epoch: int, evals_log: Any) -> bool:
-                    return time.perf_counter() > deadline
+                    # Early stopping has not seen the round that this ends.
+                    return epoch > 0 and time.perf_counter() > deadline
 
-            model.set_params(early_stopping_rounds=self.early_stopping_rounds)
+            model.set_params(early_stopping_rounds=patience)
             if math.isfinite(deadline):
                 model.set_params(callbacks=[*(model.callbacks or []), Deadline()])
             model.fit(
@@ -722,8 +1021,7 @@ class AutoGBT(_BaseTransformer):
                 verbose=False,
                 **eval_set,
             )
-            # The deadline may have stopped the model before its first evaluation.
-            return 0 if time.perf_counter() > deadline else model.best_iteration + 1
+            return int(model.best_iteration) + 1
 
         def stop_at_deadline(env: Any) -> None:
             if time.perf_counter() > deadline:
@@ -740,63 +1038,197 @@ class AutoGBT(_BaseTransformer):
             eval_metric=_METRICS[cast(str, self._task)][self._metric][1],
             callbacks=[
                 stop_at_deadline,
-                module.early_stopping(
-                    self.early_stopping_rounds, first_metric_only=True, verbose=False
-                ),
+                module.early_stopping(patience, first_metric_only=True, verbose=False),
             ],
             **eval_set,
         )
         return int(model.best_iteration_ or self.max_estimators)
 
-    def _run_trial(
+    def _run_fold(
         self,
         module: Any,
         library: str,
-        number: int,
         params: dict[str, Any],
-        folds: list[dict[str, Any]],
+        fold: dict[str, Any],
+        n_parallel: int,
         deadline: float,
     ) -> dict[str, Any] | None:
-        """Cross-validate one setting with early stopping; ``None`` if the deadline passed."""
-        start = time.perf_counter()
-        options = {**params, **(self.model_params or {})}
-        sequential = str(options.get("device") or "cpu") != "cpu" or options.get("callbacks")
-        n_parallel = 1 if sequential else min(len(folds), effective_n_jobs(self.n_jobs or -1))
+        """Train a setting on one fold and score it; ``None`` if ``deadline`` is already past.
 
-        def run(fold: dict[str, Any]) -> tuple[float, int]:
-            model = self._make_model(module, library, params, self.max_estimators)
-            model.set_params(n_jobs=self._n_threads(library, fold["X"].size, n_parallel))
-            best_round = self._fit_fold(module, library, model, fold, deadline)
-            if time.perf_counter() > deadline:
-                return math.nan, 0
-            predict = model.predict if self._task == "regression" else model.predict_proba
-            score = _validation_score(
-                self._metric, fold["y_valid"], predict(fold["X_valid"]), fold["weight_valid"]
+        A model that is still improving at ``deadline`` is scored with the rounds it has.
+        """
+        start = time.perf_counter()
+        if start > deadline:
+            return None
+        model = self._make_model(module, library, params, self.max_estimators)
+        model.set_params(n_jobs=self._n_threads(library, fold["X"].size, n_parallel))
+        best_round = self._fit_fold(module, library, model, fold, deadline)
+        n_rounds = best_round
+        if time.perf_counter() < deadline:  # not cut short, so the last rounds were patience
+            n_rounds = min(best_round + self._patience(model.get_params()), self.max_estimators)
+        fitting = time.perf_counter() - start
+        predict = model.predict if self._task == "regression" else model.predict_proba
+        predicted = predict(fold["X_valid"])
+        score = _validation_score(self._metric, fold["y_valid"], predicted, fold["weight_valid"])
+        result = {"score": score, "rounds": best_round, "seconds": time.perf_counter() - start}
+        # A refit has no rounds of patience.
+        result["useful_seconds"] = fitting * best_round / max(n_rounds, 1)
+        result["predicted"] = predicted.astype(np.float32)
+        return result
+
+    def _run_trials(
+        self,
+        libraries: dict[str, Any],
+        trials: list[dict[str, Any]],
+        indices: Sequence[int],
+        folds: dict[bool, dict[int, dict[str, Any]]],
+        prepare: Callable[[bool, int], dict[str, Any]],
+        known: list[dict[str, Any]],
+        end: float,
+    ) -> None:
+        """Run ``trials`` side by side on the folds ``indices``, and add the results to them.
+
+        They stop early enough to refit the best of the ``known`` trials, or any of these, before
+        ``end``. The first trial always gives a model.
+        """
+        limited = math.isfinite(end)
+        higher = _METRICS[cast(str, self._task)][self._metric][2]
+        latest = end - self._reserve(known, higher) if limited else math.inf
+        jobs = [(t, i) for t in trials for i in indices if i not in t.get("folds", {})]
+        n_workers = self._n_workers()
+
+        missing = sorted(
+            {(t["pair_features"], i) for t, i in jobs if i not in folds[t["pair_features"]]}
+        )
+        if limited and missing:
+            # Without the time to preprocess a fold, there is none to train on it either.
+            left = latest - time.perf_counter()
+            missing = [
+                (pairs, i)
+                for pairs, i in missing
+                if not folds[pairs] or min(f["seconds"] for f in folds[pairs].values()) < left
+            ]
+        if missing:
+            with ThreadPoolExecutor(
+                1 if self.n_jobs == 1 else min(len(missing), n_workers)
+            ) as pool:
+                made = pool.map(lambda key: prepare(*key), missing)
+                for (pairs, i), fold in zip(missing, made, strict=True):
+                    folds[pairs][i] = fold
+        jobs = [(t, i) for t, i in jobs if i in folds[t["pair_features"]]]
+        if not jobs:
+            return
+        n_parallel = 1 if self._is_sequential() else min(len(jobs), n_workers)
+        # Read before the threads start, since the results change them.
+        costs = {t["trial"]: self._refit_seconds([t]) for t in trials}
+
+        def run(job: tuple[dict[str, Any], int]) -> dict[str, Any] | None:
+            trial, i = job
+            library, fold = trial["model"], folds[trial["pair_features"]][i]
+            deadline = math.inf
+            if limited:
+                now = time.perf_counter()
+                if costs[trial["trial"]]:
+                    deadline = min(latest, end - costs[trial["trial"]])
+                else:
+                    # The refit takes `cost` seconds for each second of this training.
+                    cost = self._refit_cost(library, fold, n_parallel)
+                    spare = end - now - fold["seconds"] * fold["growth"]
+                    deadline = min(latest, now + spare / (1 + cost))
+                if trial["trial"] == 0 and "folds" not in trial:
+                    deadline = max(deadline, now + 0.05, now + 0.1 * cast(float, self.time_budget))
+            return self._run_fold(
+                libraries[library], library, trial["params"], fold, n_parallel, deadline
             )
-            return score, best_round
 
         with ThreadPoolExecutor(n_parallel) as pool:
-            scores, rounds = zip(*pool.map(run, folds), strict=True)
-        if time.perf_counter() > deadline:
-            return None
-        return {
-            "trial": number,
-            "model": library,
-            "mean_score": float(np.mean(scores)),
-            "std_score": float(np.std(scores)),
-            "scores": scores,
-            "n_estimators": max(1, round(float(np.mean(rounds)))),
-            "seconds": time.perf_counter() - start,
-            "params": params,
-        }
+            for (trial, i), result in zip(jobs, pool.map(run, jobs), strict=True):
+                if result is not None:
+                    fold = folds[trial["pair_features"]][i]
+                    cost = self._refit_cost(trial["model"], fold, n_parallel)
+                    result["refit_seconds"] = result["useful_seconds"] * cost
+                    trial.setdefault("folds", {})[i] = result
+        for trial in trials:
+            if done := trial.get("folds"):
+                results = [done[i] for i in sorted(done)]
+                trial["scores"] = [r["score"] for r in results]
+                trial["mean_score"] = float(np.mean(trial["scores"]))
+                trial["std_score"] = float(np.std(trial["scores"]))
+                trial["n_folds"] = len(results)
+                rounds = float(np.mean([r["rounds"] for r in results]))
+                trial["n_estimators"] = max(1, round(rounds))
+                trial["seconds"] = sum(r["seconds"] for r in results)
+                prepared = [folds[trial["pair_features"]][i] for i in done]
+                cells = round(prepared[0]["X"].size * prepared[0]["growth"])
+                trial["refit_seconds"] = float(np.mean([r["refit_seconds"] for r in results]))
+                trial["refit_threads"] = self._n_threads(trial["model"], cells)
+                trial["preparation_seconds"] = min(f["seconds"] * f["growth"] for f in prepared)
+
+    def _try_pairs(
+        self,
+        libraries: dict[str, Any],
+        plain: dict[str, Any],
+        paired: dict[str, Any],
+        everywhere: Sequence[int],
+        folds: dict[bool, dict[int, dict[str, Any]]],
+        prepare: Callable[[bool, int], dict[str, Any]],
+        known: list[dict[str, Any]],
+        end: float,
+    ) -> None:
+        """Run ``paired``, the trial ``plain`` with pair features, and mark it if it is rejected.
+
+        One fold is enough to reject the pairs. A gain is confirmed on all folds, except under a
+        time budget if it is clear on every part of a large fold.
+        """
+        higher = _METRICS[cast(str, self._task)][self._metric][2]
+        i = min(plain["folds"])
+        self._run_trials(libraries, [paired], [i], folds, prepare, known, end)
+        if "scores" not in paired:
+            return
+        paired["rejected"] = True
+        before, after = plain["folds"][i], paired["folds"][i]
+        if not _clear_gain([before["score"]], [after["score"]], higher):
+            return
+        fold = folds[plain["pair_features"]][i]
+        if math.isfinite(end) and len(fold["y_valid"]) >= _N_PARTS * _PART_ROWS:
+            before_parts, after_parts = (
+                [
+                    _validation_score(
+                        self._metric,
+                        fold["y_valid"][k::_N_PARTS],
+                        result["predicted"][k::_N_PARTS],
+                        None if fold["weight_valid"] is None else fold["weight_valid"][k::_N_PARTS],
+                    )
+                    for k in range(_N_PARTS)
+                ]
+                for result in (before, after)
+            )
+            if _clear_gain(before_parts, after_parts, higher):
+                paired["rejected"] = False
+                return
+        self._run_trials(libraries, [plain, paired], everywhere, folds, prepare, known, end)
+        shared = sorted(plain["folds"].keys() & paired["folds"].keys())
+        before, after = ([t["folds"][k]["score"] for k in shared] for t in (plain, paired))
+        paired["rejected"] = len(shared) < 2 or not _clear_gain(before, after, higher)
+
+    def _refit_cost(self, library: str, fold: dict[str, Any], n_parallel: int) -> float:
+        """Estimate the seconds of a refit, on all threads, for each second of training on ``fold``.
+
+        The time grows with the rows, and falls with the square root of the threads.
+        """
+        used = self._n_threads(library, fold["X"].size, n_parallel)
+        available = self._n_threads(library, round(fold["X"].size * fold["growth"]))
+        return float(fold["growth"] * math.sqrt(used / available))
 
     def _print_trial(self, trial: dict[str, Any]) -> None:
         """Print one line about a trial."""
+        if "scores" not in trial:
+            return
         model = trial["model"] + (" + pairs" if trial["pair_features"] else "")
         print(
             f"[AutoGBT] trial {trial['trial'] + 1}/{self.n_trials} · {model} · {self._metric} "
-            f"{trial['mean_score']:.5f} ± {trial['std_score']:.5f}  |  "
-            f"{trial['n_estimators']} rounds  ({trial['seconds']:.1f}s)"
+            f"{trial['mean_score']:.5f} ± {trial['std_score']:.5f} on {trial['n_folds']} fold(s)"
+            f"  |  {trial['n_estimators']} rounds  ({trial['seconds']:.1f}s)"
         )
 
     # Predict
@@ -814,10 +1246,27 @@ class AutoGBT(_BaseTransformer):
         numpy.ndarray
             One prediction per row; class labels are those of ``y`` in ``fit``.
         """
-        predicted = self.best_pipeline_.predict(X)
+        if self._is_single():
+            predicted = self.best_pipeline_.predict(X)
+        else:
+            predicted = self._predict_blend(X)
+            if self._label_encoder is not None:
+                predicted = predicted.argmax(axis=1)
         if self._label_encoder is None:
             return predicted
         return self.classes_[predicted.astype(int)]
+
+    def _is_single(self) -> bool:
+        """Whether the predictions are those of the best pipeline."""
+        return len(self._members) < 2 and self._stacker is None
+
+    def _predict_blend(self, X: pl.DataFrame) -> np.ndarray:
+        """Return the weighted mean of the predictions of all members, corrected if it helps."""
+        matrix = self.best_pipeline_[:-1].transform(X)
+        method = "predict" if self._label_encoder is None else "predict_proba"
+        predictions = [getattr(model, method)(matrix) for _, model in self._members]
+        blend = sum(share * p for (share, _), p in zip(self._members, predictions, strict=True))
+        return blend if self._stacker is None else self._stacker.predict(predictions, blend)
 
     @available_if(_is_classification)
     def predict_proba(self, X: pl.DataFrame) -> np.ndarray:
@@ -833,7 +1282,9 @@ class AutoGBT(_BaseTransformer):
         numpy.ndarray
             One row per row of ``X`` and one column per label of ``classes_``.
         """
-        return self.best_pipeline_.predict_proba(X)
+        if self._is_single():
+            return self.best_pipeline_.predict_proba(X)
+        return self._predict_blend(X)
 
     def score(self, X: pl.DataFrame, y: Any, sample_weight: Any = None) -> float:
         """Return the accuracy, or R² for a regression.
@@ -859,7 +1310,7 @@ class AutoGBT(_BaseTransformer):
         return float(metric(true, predicted, sample_weight=sample_weight))
 
     def to_onnx(self) -> Any:
-        """Export the preprocessing and the best model as one ONNX graph.
+        """Export the preprocessing and the best model, or the blend, as one ONNX graph.
 
         Needs ``pip install "gators[onnx]"``. Run the graph on raw rows with
         ``create_session`` and ``run_session`` of ``gators.onnx_converters``.
@@ -896,14 +1347,22 @@ class AutoGBT(_BaseTransformer):
 
         preprocessing = pipeline[:-2]  # without the handoff to NumPy and the model
         columns = list(preprocessing.get_feature_names_out())
-        options: dict[str, Any] = {
-            "initial_types": [("input", FloatTensorType([None, len(columns)]))],
-            "target_opset": 15,
-        }
-        if self.best_model_ == "xgboost":
-            model = onnxmltools.convert_xgboost(pipeline.steps[-1][1], **options)
-        else:
-            model = onnxmltools.convert_lightgbm(pipeline.steps[-1][1], zipmap=False, **options)
+
+        def convert(model: Any, width: int) -> Any:
+            options: dict[str, Any] = {
+                "initial_types": [("input", FloatTensorType([None, width]))],
+                "target_opset": 15,
+            }
+            if type(model).__name__.startswith("XGB"):
+                return onnxmltools.convert_xgboost(model, **options)
+            return onnxmltools.convert_lightgbm(model, zipmap=False, **options)
+
+        models = [convert(model, len(columns)) for _, model in self._members]
+        correction = None
+        if self._stacker is not None:
+            trees = convert(self._stacker.model, self._stacker.model.n_features_in_)
+            correction = functools.partial(self._stacker.onnx_nodes, trees)
+        model = _average_onnx(models, [share for share, _ in self._members], correction)
         return pipeline_to_scoring_onnx(preprocessing, model, columns, nullable=True)
 
     def _compute_feature_names_out(self) -> list[str]:
@@ -927,7 +1386,9 @@ class AutoGBT(_BaseTransformer):
 
 def _eligible(trials: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return the trials that can be the best one."""
-    return [t for t in trials if math.isfinite(t["mean_score"]) and not t.get("rejected")]
+    return [
+        t for t in trials if math.isfinite(t.get("mean_score", math.nan)) and not t.get("rejected")
+    ]
 
 
 def _clear_gain(before: Sequence[float], after: Sequence[float], higher: bool) -> bool:
@@ -937,15 +1398,135 @@ def _clear_gain(before: Sequence[float], after: Sequence[float], higher: bool) -
     return bool(np.mean(gains) > _MIN_PAIR_GAIN * error)
 
 
-def _best_trial(trials: list[dict[str, Any]], higher: bool) -> dict[str, Any]:
-    return (max if higher else min)(trials, key=lambda t: t["mean_score"])
+def _best_trial(trials: list[dict[str, Any]], higher: bool) -> dict[str, Any] | None:
+    """Return the best trial among those run on the most folds, or ``None``."""
+    sign = 1 if higher else -1
+    return max(
+        _eligible(trials), key=lambda t: (t["n_folds"], sign * t["mean_score"]), default=None
+    )
+
+
+def _blend(
+    trials: list[dict[str, Any]],
+    best: dict[str, Any],
+    folds: dict[int, dict[str, Any]],
+    metric: str,
+    higher: bool,
+    size: int,
+    fits: Callable[[list[dict[str, Any]]], bool] = lambda members: True,
+) -> list[tuple[float, dict[str, Any]]]:
+    """Return the weight and trial of each member of the blend, starting with ``best``.
+
+    Greedy ensemble selection (Caruana et al., 2004): the trial that improves the validation score
+    of the average the most is added, again and again, and its weight is how often it was. All
+    members share the preprocessing of ``best``, so that it runs once at prediction time. A trial
+    is only added while ``fits`` says that there is time to refit it with the others.
+    """
+    sign = 1 if higher else -1
+    candidates = [
+        t
+        for t in _eligible(trials)
+        if t["pair_features"] == best["pair_features"] and t["folds"].keys() == best["folds"].keys()
+    ]
+    candidates.sort(key=lambda t: sign * t["mean_score"], reverse=True)
+    candidates = candidates[:_N_CANDIDATES]
+
+    # Evenly spaced rows, which is enough to weigh a few models.
+    rows = {
+        i: slice(None, None, 1 + len(folds[i]["y_valid"]) // _BLEND_ROWS) for i in best["folds"]
+    }
+    true = {i: folds[i]["y_valid"][kept] for i, kept in rows.items()}
+    weights = {
+        i: None if folds[i]["weight_valid"] is None else folds[i]["weight_valid"][kept]
+        for i, kept in rows.items()
+    }
+    by_number = {t["trial"]: t for t in candidates}
+
+    def score(total: dict[int, Any], n: int) -> float:
+        scores = [_validation_score(metric, true[i], p / n, weights[i]) for i, p in total.items()]
+        return sign * float(np.mean(scores))
+
+    total = {i: fold["predicted"][rows[i]] for i, fold in best["folds"].items()}
+    picks = [best["trial"]]
+    top, n_kept = score(total, 1), 1
+    while len(picks) < _N_PICKS:
+        options = []
+        for trial in candidates:
+            chosen = set(picks) | {trial["trial"]}
+            if len(chosen) <= size and fits([by_number[n] for n in chosen]):
+                added = {i: p + trial["folds"][i]["predicted"][rows[i]] for i, p in total.items()}
+                options.append((score(added, len(picks) + 1), trial["trial"], added))
+        if not options:
+            break
+        current, number, total = max(options, key=lambda option: option[0])
+        picks.append(number)
+        # Smaller gains are within the noise, and each member slows the predictions down.
+        if current > top + 1e-4 * abs(top):
+            top, n_kept = current, len(picks)
+    picks = picks[:n_kept]
+    return [(picks.count(n) / n_kept, by_number[n]) for n in dict.fromkeys(picks)]
+
+
+def _average_onnx(
+    models: list[Any],
+    weights: list[float],
+    correct: Callable[[list[str], str, str], tuple[list[Any], list[Any]]] | None = None,
+) -> Any:
+    """Return an ONNX model whose output is the weighted mean of the outputs of ``models``.
+
+    ``correct`` gives the nodes and constants that turn the names of the outputs of the models, and
+    of their mean, into the final output.
+    """
+    if len(models) == 1 and correct is None:
+        return models[0]
+    from onnx import TensorProto, compose, helper
+
+    output = models[0].graph.output[-1].name  # after the label, for a classification
+    source = models[0].graph.input[0]
+    nodes, constants, scaled = [], [], []
+    for i, (model, weight) in enumerate(zip(models, weights, strict=True)):
+        prefix = f"member_{i}_"
+        graph = compose.add_prefix(model, prefix).graph
+        nodes.append(helper.make_node("Identity", [source.name], [graph.input[0].name]))
+        nodes += graph.node
+        constants += graph.initializer
+        constants.append(helper.make_tensor(f"{prefix}weight", TensorProto.FLOAT, [], [weight]))
+        scaled.append(f"{prefix}scaled")
+        nodes.append(helper.make_node("Mul", [prefix + output, f"{prefix}weight"], scaled[-1:]))
+    mean = output if correct is None else "blend"
+    nodes.append(helper.make_node("Sum", scaled, [mean]))
+    if correct is not None:
+        members = [f"member_{i}_{output}" for i in range(len(models))]
+        added, values = correct(members, mean, output)
+        nodes += added
+        constants += values
+    if len(models[0].graph.output) > 1:
+        label = models[0].graph.output[0].name
+        nodes.append(helper.make_node("ArgMax", [output], [label], axis=1, keepdims=0))
+    graph = helper.make_graph(
+        nodes, "GatorsBlend", [source], list(models[0].graph.output), initializer=constants
+    )
+    return helper.make_model(graph, opset_imports=list(models[0].opset_import))
 
 
 def _leaderboard(trials: list[dict[str, Any]], higher: bool) -> pl.DataFrame:
-    """Return the trials as a frame, best first and rejected last."""
-    hidden = {"params", "scores", "rejected"}
-    rows = [{**{k: v for k, v in t.items() if k not in hidden}, **t["params"]} for t in trials]
+    """Return the trials as a frame: rejected last, then the most folds, then the best score."""
+    shown = ("trial", "model", "mean_score", "std_score", "n_folds", "n_estimators", "seconds")
+    rows = [
+        {
+            **{k: t[k] for k in shown},
+            "weight": t.get("weight", 0.0),
+            "pair_features": t["pair_features"],
+            **t["params"],
+        }
+        for t in trials
+    ]
     rejected = pl.Series([bool(t.get("rejected")) for t in trials], dtype=pl.Boolean)
     return pl.DataFrame(rows, infer_schema_length=None, strict=False).sort(
-        rejected, "mean_score", descending=[False, higher], nulls_last=True, maintain_order=True
+        rejected,
+        "n_folds",
+        "mean_score",
+        descending=[False, True, higher],
+        nulls_last=True,
+        maintain_order=True,
     )

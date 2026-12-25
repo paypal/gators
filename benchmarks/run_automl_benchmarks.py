@@ -9,7 +9,13 @@ Usage
 -----
     python benchmarks/run_automl_benchmarks.py                              # default suite
     python benchmarks/run_automl_benchmarks.py --frameworks autogbt flaml --datasets 31 188
+    python benchmarks/run_automl_benchmarks.py --suite unseen --small-folds 10
+    python benchmarks/run_automl_benchmarks.py --frameworks autogbt --budget 1.5 5 30
     python benchmarks/run_automl_benchmarks.py --suite amlb --budget 3600 --folds 10
+
+``--suite unseen`` runs datasets that were not used to develop ``AutoGBT``. The summary also
+measures ``AutoGBT`` against ``automl_reference.csv``, scores that do not change when ``AutoGBT``
+does; ``--freeze-reference`` rewrites that file from the results.
 
 Each finished run is saved to ``automl_results.csv`` in ``--output-dir``, so an interrupted
 benchmark resumes where it stopped. Frameworks that are not installed are skipped. See
@@ -19,6 +25,7 @@ benchmark resumes where it stopped. Frameworks that are not installed are skippe
 from __future__ import annotations
 
 import argparse
+import importlib
 import importlib.metadata
 import importlib.util
 import json
@@ -64,10 +71,31 @@ DEFAULT_DATASETS = {
     42726: "regression",  # abalone: 4,177 rows
     42225: "regression",  # diamonds: 53,940 rows
 }
+# AMLB datasets that no version of AutoGBT was developed or checked on. They were chosen like the
+# others, before any framework was run on them. Keep them out of design decisions.
+UNSEEN_DATASETS = {
+    1464: "classification",  # blood-transfusion: 748 rows, 4 numeric columns
+    4534: "classification",  # PhishingWebsites: 11,055 rows, all categorical
+    1461: "classification",  # bank-marketing: 45,211 rows, mixed columns
+    41162: "classification",  # kick: 72,983 rows, missing values, high-cardinality columns
+    181: "classification",  # yeast: 1,484 rows, 10 classes
+    40982: "classification",  # steel-plates-fault: 1,941 rows, 7 classes
+    4538: "classification",  # GesturePhaseSegmentation: 9,873 rows, 5 classes
+    40668: "classification",  # connect-4: 67,557 rows, 3 classes, all categorical
+    541: "regression",  # socmob: 1,156 rows, mostly categorical
+    507: "regression",  # space_ga: 3,107 rows
+    42727: "regression",  # colleges: 7,063 rows, many missing values
+    42731: "regression",  # house_sales: 21,613 rows
+}
 AMLB_STUDIES = {271: "classification", 269: "regression"}
 
 # Metric of each task, as in AMLB, and whether larger is better.
 METRICS = {"binary": ("auc", True), "multiclass": ("logloss", False), "regression": ("rmse", False)}
+
+# Datasets with at most this many rows are small: a fold has few test rows, so its score is noisy.
+SMALL_ROWS = 2_000
+# Budget of the reference scores, in seconds.
+REFERENCE_BUDGET = 30.0
 
 RUN_KEY = ["framework", "dataset_id", "fold", "budget_s", "threads"]
 
@@ -222,6 +250,11 @@ FRAMEWORKS: dict[str, tuple[str, str, Callable[..., Predictor]]] = {
     ),
 }
 MODULES = {"scikit-learn": "sklearn", "autogluon.tabular": "autogluon.tabular"}
+# Imported before the clock starts: an import can take longer than a short budget.
+IMPORTS = {
+    "autogbt": ["gators.automl", "xgboost", "lightgbm"],
+    "random_forest": ["sklearn.ensemble"],
+}
 
 
 def is_installed(framework: str) -> bool:
@@ -239,7 +272,10 @@ def load_dataset(dataset_id: int, kind: str) -> tuple[str, pd.DataFrame, pd.Seri
     """Return the name, features, target and task of an OpenML dataset (cached on disk)."""
     from sklearn.datasets import fetch_openml
 
-    data = fetch_openml(data_id=dataset_id, as_frame=True, parser="auto")
+    try:
+        data = fetch_openml(data_id=dataset_id, as_frame=True, parser="auto")
+    except TypeError:  # the pandas parser of scikit-learn fails on some files with pandas 3
+        data = fetch_openml(data_id=dataset_id, as_frame=True, parser="liac-arff")
     X, y = data.data, data.target
     keep = y.notna().to_numpy()
     X, y = X.loc[keep].reset_index(drop=True), y.loc[keep].reset_index(drop=True)
@@ -290,7 +326,10 @@ def run_worker(job: dict[str, Any]) -> dict[str, Any]:
 
     result = {"dataset": name, "task": task, "rows": len(X), "columns": X.shape[1]}
     result["metric"] = METRICS[task][0]
+    package = FRAMEWORKS[job["framework"]][1]
     try:
+        for module in IMPORTS.get(job["framework"], [MODULES.get(package, package)]):
+            importlib.import_module(module)
         start = time.perf_counter()
         predict = FRAMEWORKS[job["framework"]][2](
             X_train,
@@ -460,15 +499,131 @@ def summarize(runs: pd.DataFrame) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_summary(results: pd.DataFrame, path: Path) -> str:
+def freeze_reference(results: pd.DataFrame) -> pd.DataFrame:
+    """Return the runs that later versions of AutoGBT are measured against.
+
+    These are the runs at ``REFERENCE_BUDGET`` on the folds that every framework has attempted.
+    """
+    runs = results[results["budget_s"] == REFERENCE_BUDGET]
+    runs = runs[runs["dataset_id"].isin([*DEFAULT_DATASETS, *UNSEEN_DATASETS])]
+    if missing := set(FRAMEWORKS) - set(runs["framework"]):
+        raise ValueError(f"The reference needs runs of every framework, not found: {missing}")
+    fold = ["dataset_id", "fold", "threads"]
+    complete = runs.groupby(fold)["framework"].transform("nunique") == len(FRAMEWORKS)
+    return runs[complete].sort_values([*fold, "framework"], ignore_index=True)
+
+
+def reference_gaps(runs: pd.DataFrame, reference: pd.DataFrame) -> pd.DataFrame:
+    """Return the gap of AutoGBT to the reference, for each budget and dataset.
+
+    The scale of a dataset is 0 for its best framework in the reference and 1 for the constant
+    predictor. It is fixed, so a gap below 0 means better than every framework of the reference.
+    Scores are averaged over the folds that are both in ``runs`` and in ``reference``.
+
+    Returns
+    -------
+    pd.DataFrame
+        One row per budget and dataset: ``gap``, ``frozen_gap`` (the gap of the AutoGBT of the
+        reference on the same folds), the number of ``folds`` and the mean and largest fit time.
+    """
+    index = ["dataset_id", "fold", "threads"]
+    ok = reference["status"] == "ok"
+    frozen = reference[ok].pivot(index=index, columns="framework", values="score")
+    # As in AMLB, a failed run counts as the constant predictor.
+    frozen = frozen.apply(lambda column: column.fillna(frozen["constant"]))
+    joined = runs[runs["framework"] == "autogbt"].join(frozen, on=index, how="inner")
+    joined["score"] = joined["score"].where(joined["status"] == "ok", joined["constant"])
+
+    rows = []
+    for (budget, dataset), folds in joined.groupby(["budget_s", "dataset"], sort=False):
+        means = folds[list(frozen.columns)].mean()
+        larger_is_better = dict(METRICS.values())[folds["metric"].iloc[0]]
+        best = means.max() if larger_is_better else means.min()
+        scale = best - means["constant"]
+        rows.append(
+            {
+                "budget_s": budget,
+                "dataset": dataset,
+                "rows": folds["rows"].iloc[0],
+                "folds": len(folds),
+                # Rounded, so that equal scores give equal gaps; + 0.0 turns -0.0 into 0.0.
+                "gap": round((best - folds["score"].mean()) / scale, 10) + 0.0,
+                "frozen_gap": round((best - means["autogbt"]) / scale, 10) + 0.0,
+                "fit_s": folds["fit_s"].mean(),
+                "max_fit_s": folds["fit_s"].max(),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def summarize_targets(runs: pd.DataFrame, reference: pd.DataFrame) -> str:
+    """Return the markdown tables of the score and the runtime of AutoGBT against the reference."""
+    gaps = reference_gaps(runs, reference)
+    if gaps.empty:
+        return ""
+    lines = [
+        "Gap to the best framework of the reference: 0 is that framework, 1 the constant "
+        "predictor. In the means, a gap below 0 counts as 0, so that a gain on one dataset does "
+        "not hide a loss on another. The fit time covers the whole fit, with the final refit.\n",
+        "| Budget (s) | Datasets | Folds | Mean gap | Mean gap without the largest | "
+        "Reference AutoGBT, mean gap | As good as reference AutoGBT on | Median fit (s) "
+        "| Longest fit (s) |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for budget, group in gaps.groupby("budget_s"):
+        gap = group["gap"].clip(lower=0)
+        rest = gap.sort_values().iloc[:-1].mean() if len(gap) > 1 else np.nan
+        matched = (group["gap"] <= group["frozen_gap"]).sum()
+        lines.append(
+            f"| {budget:g} | {len(group)} | {group['folds'].sum()} | {gap.mean():.4f} "
+            f"| {rest:.4f} | {group['frozen_gap'].mean():.4f} | {matched} of {len(group)} "
+            f"| {group['fit_s'].median():.1f} | {group['max_fit_s'].max():.1f} |"
+        )
+
+    budgets = sorted(gaps["budget_s"].unique())
+    lines += [
+        "\nGap on each dataset, and mean time of the shortest whole fit that is at least as good "
+        "as the AutoGBT of the reference.\n",
+        "| Dataset | Rows | Folds | Reference AutoGBT | "
+        + " | ".join(f"{b:g} s" for b in budgets)
+        + " | Time to match (s) |",
+        "|---|---:|---:|---:|" + "---:|" * (len(budgets) + 1),
+    ]
+    for dataset, group in gaps.sort_values(["rows", "budget_s"]).groupby("dataset", sort=False):
+        by_budget = group.set_index("budget_s")["gap"].reindex(budgets)
+        cells = ["–" if np.isnan(gap) else f"{gap:.4f}" for gap in by_budget]
+        matched = group[group["gap"] <= group["frozen_gap"]]
+        time_s = "not reached" if matched.empty else f"{matched['fit_s'].iloc[0]:.1f}"
+        folds = sorted(group["folds"].unique())
+        lines.append(
+            f"| {dataset} | {int(group['rows'].iloc[0]):,} | {'–'.join(map(str, folds))} "
+            f"| {group['frozen_gap'].iloc[-1]:.4f} | {' | '.join(cells)} | {time_s} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _suite_name(dataset_id: int) -> str:
+    if dataset_id in DEFAULT_DATASETS:
+        return "Development datasets"
+    return "Unseen datasets" if dataset_id in UNSEEN_DATASETS else "Other AMLB datasets"
+
+
+def write_summary(results: pd.DataFrame, path: Path, reference: pd.DataFrame | None = None) -> str:
     versions = sorted({v for cell in results["version"].dropna() for v in cell.split(", ")})
     text = (
         "# AutoML benchmark results\n\n"
         f"Generated on {platform.platform()}, Python {platform.python_version()}.\n\n"
         f"{', '.join(versions)}.\n"
     )
-    for (budget, threads), runs in results.groupby(["budget_s", "threads"]):
-        text += f"\n## {budget:g} s, {threads} threads\n\n{summarize(runs)}"
+    for suite, suite_runs in results.groupby(results["dataset_id"].map(_suite_name)):
+        for (budget, threads), runs in suite_runs.groupby(["budget_s", "threads"]):
+            if runs["framework"].nunique() > 1:  # one framework alone has nothing to compare
+                text += f"\n## {suite}, {budget:g} s, {threads} threads\n\n{summarize(runs)}"
+        if reference is not None:
+            for threads, runs in suite_runs.groupby("threads"):
+                if targets := summarize_targets(runs, reference):
+                    text += f"\n## {suite}, AutoGBT against the reference, {threads} threads\n"
+                    text += f"\n{targets}"
     path.write_text(text)
     return text
 
@@ -491,26 +646,40 @@ def parse_args() -> argparse.Namespace:
         description=__doc__.split("\n")[0], formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
     parser.add_argument("--frameworks", nargs="+", choices=FRAMEWORKS, default=list(FRAMEWORKS))
-    parser.add_argument("--suite", choices=["default", "amlb"], default="default")
+    parser.add_argument("--suite", choices=["default", "unseen", "amlb"], default="default")
     parser.add_argument(
         "--datasets", nargs="+", type=int, help="OpenML ids, to run part of a suite"
     )
     parser.add_argument("--folds", type=int, default=3, help=f"outer folds to run, of {N_SPLITS}")
-    parser.add_argument("--budget", type=float, default=30.0, help="seconds per fit")
+    parser.add_argument(
+        "--small-folds",
+        type=int,
+        help=f"outer folds on datasets of at most {SMALL_ROWS:,} rows, if more than --folds",
+    )
+    parser.add_argument(
+        "--budget", nargs="+", type=float, default=[30.0], help="seconds per fit, one or several"
+    )
     parser.add_argument("--threads", type=int, default=os.cpu_count(), help="threads per fit")
     parser.add_argument(
         "--rerun", nargs="+", choices=FRAMEWORKS, default=[], help="run these again, not resume"
     )
+    parser.add_argument(
+        "--freeze-reference",
+        action="store_true",
+        help=f"rewrite automl_reference.csv from the {REFERENCE_BUDGET:g} s results, after the runs",
+    )
     parser.add_argument("--output-dir", type=Path, default=RESULTS_DIR)
     args = parser.parse_args()
-    if not 1 <= args.folds <= N_SPLITS:
-        parser.error(f"--folds must be between 1 and {N_SPLITS}")
+    args.small_folds = max(args.folds, args.small_folds or 0)
+    if not 1 <= args.folds <= args.small_folds <= N_SPLITS:
+        parser.error(f"--folds and --small-folds must be between 1 and {N_SPLITS}")
     return args
 
 
 def main() -> None:
     args = parse_args()
-    suite = DEFAULT_DATASETS if args.suite == "default" else amlb_datasets()
+    suites = {"default": DEFAULT_DATASETS, "unseen": UNSEEN_DATASETS}
+    suite = suites[args.suite] if args.suite in suites else amlb_datasets()
     if args.datasets:
         if unknown := set(args.datasets) - set(suite):
             raise SystemExit(f"Not in the {args.suite} suite: {sorted(unknown)}")
@@ -531,11 +700,12 @@ def main() -> None:
             "dataset_id": dataset_id,
             "kind": kind,
             "fold": fold,
-            "budget_s": args.budget,
+            "budget_s": budget,
             "threads": args.threads,
         }
-        for fold in range(args.folds)
+        for fold in range(args.small_folds)
         for dataset_id, kind in suite.items()
+        for budget in args.budget
         for framework in frameworks
     ]
     jobs = [
@@ -553,6 +723,8 @@ def main() -> None:
             print(f"Skipped dataset {dataset_id}: {type(error).__name__}: {error}")
             unavailable.add(dataset_id)
             continue
+        if job["fold"] >= args.folds and len(X) > SMALL_ROWS:
+            continue
         row = {k: job[k] for k in RUN_KEY}
         row |= {"dataset": name, "task": task, "rows": len(X), "columns": X.shape[1]}
         row |= {"metric": METRICS[task][0], "version": package_version(job["framework"])}
@@ -566,8 +738,12 @@ def main() -> None:
             f"fit {row.get('fit_s', float('nan')):.1f} s, {row['status']}",
             flush=True,
         )
+    reference_path = args.output_dir / "automl_reference.csv"
+    if args.freeze_reference:
+        freeze_reference(results).to_csv(reference_path, index=False)
+    reference = pd.read_csv(reference_path) if reference_path.exists() else None
     if len(results):
-        print("\n" + write_summary(results, args.output_dir / "automl_summary.md"))
+        print("\n" + write_summary(results, args.output_dir / "automl_summary.md", reference))
 
 
 if __name__ == "__main__":

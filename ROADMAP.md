@@ -10,7 +10,7 @@ What gators does not do yet, as a list of independent work items.
   scikit-learn, feature-engine, category_encoders and Polars idioms) is
   finished. `CHANGELOG.md` `[Unreleased]` lists what each item added.
 - Every gap below was confirmed by reading or searching the code. Nothing
-  here has been prototyped.
+  still open here has been prototyped.
 - **Rank** is a judgement of how much the item matters to users of
   preprocessing libraries (1 = most). It is not based on usage statistics.
 - **Status** is `absent` when gators has nothing for it, and `partial` when
@@ -34,6 +34,10 @@ What gators does not do yet, as a list of independent work items.
 | 10 | N3 | Target transformation with inverse for regression | pipeline | done |
 | 11 | M1 | AutoML for XGBoost and LightGBM: dtype-based preprocessing plan, tuning and refit | automl (new module) | done |
 | 12 | M2 | AutoML benchmark against FLAML and AutoGluon | benchmarks | done |
+| 13 | M3 | AutoML benchmark that can measure the targets: frozen reference, unseen datasets, short budgets | benchmarks | done |
+| 14 | M5 | Blend the best trials, each refitted on all rows, with shallow trees that correct the blend | automl | done |
+| 15 | M6 | A time budget that covers the whole fit, and a cheap first model | automl | done |
+| 16 | M8 | Decide on pair features early | automl | done |
 
 ## Open work
 
@@ -62,10 +66,52 @@ What gators does not do yet, as a list of independent work items.
 
 ### M. AutoML
 
+#### AutoML targets
+
+The goal was a model 5× better, fitted 20× faster. AUC, log loss and RMSE cannot improve
+fivefold from the level before M3 to M8, so it was read as two targets. **Neither is met.**
+
+| Target | Before | Goal | Now |
+|---|---:|---:|---:|
+| Mean gap to the best framework (1 − normalized score), 30 s fits | 0.010 | 0.002 | 0.013 |
+| Time of the whole fit that matches the score of the earlier 30 s fits | 30 s | 1.5 s | not reached on average |
+
+Mean gap at each budget, against the frozen reference (0 is its best framework, 1 the constant
+predictor). "Before" is `AutoGBT` before M5 to M8, "now" is the default single model:
+
+| Datasets | Folds | Budget | Before | Now | Longest fit, before | Longest fit, now |
+|---|---:|---:|---:|---:|---:|---:|
+| Development | 3 | 1.5 s | 0.032 | 0.036 | 5.8 s | 1.8 s |
+| Development | 3 | 5 s | 0.027 | 0.025 | 7.0 s | 5.7 s |
+| Development | 3 | 30 s | 0.010 | 0.013 | 36.3 s | 35.3 s |
+| Unseen | 1 | 1.5 s | 0.058 | 0.093 | 52.4 s | 1.8 s |
+| Unseen | 1 | 5 s | 0.056 | 0.065 | 54.2 s | 5.6 s |
+| Unseen | 1 | 30 s | 0.047 | 0.050 | 50.7 s | 34.9 s |
+
+- **What improved is the time.** Fits now stay close to the budget. Before, a 1.5 s budget
+  could take 52 s (connect-4).
+- **At 30 s the score is about level**: slightly behind on both sets of datasets.
+- **At 1.5 s and 5 s the new version is less accurate on the unseen datasets.** Part of the
+  difference is that the earlier version overran these budgets.
+- **Blending with stacking** (`ensemble_size=5`) had a gap of 0.015 against 0.017 for the single
+  model on the development datasets (30 s, 2 folds), and 0.048 against 0.050 on the unseen ones.
+  Its predictions take longer, so it is an option and not the default.
+- **What is left of the gap** comes mostly from small datasets: eucalyptus (0.10) in development,
+  and socmob (0.29) and blood-transfusion (0.14) in the unseen datasets.
+- **Limits:** 3 folds per development dataset and one per unseen dataset, on a 10-core Apple M4.
+  Small differences are noise. Scores of every version tested are kept locally in
+  `benchmarks/results/automl/profiling_2026-12-25/`, which git ignores.
+
+#### Items
+
 | ID | Feature | Reference | Why it matters | What exists today |
 |---|---|---|---|---|
 | M1 | AutoML for XGBoost and LightGBM | FLAML, AutoGluon | Choosing the encoders for each column, tuning with early stopping and keeping the target out of the validation folds is repeated work that is easy to get wrong. | A `Pipeline` can end with an XGBoost or LightGBM model, but the user picks every step, and early stopping needs a validation set preprocessed by hand. |
 | M2 | AutoML benchmark | AMLB (`openml/automlbenchmark`) | Without a comparison on real data, nobody can tell whether `AutoGBT` is competitive or where it loses. | `AutoGBT` has only been checked on small scikit-learn datasets. |
+| M3 | Benchmark that can measure the targets | AMLB; `benchmarks/run_automl_benchmarks.py` | The normalized score is relative to the best framework of the same run, so it moves when AutoGBT improves. One dataset, eucalyptus (736 rows), makes up 66% of today's gap, so the score target would mostly measure that dataset. The 12 datasets were also used to develop AutoGBT. | 12 datasets, 3 of 10 folds, one 30 s budget. Needed: reference scores stored in the repository; datasets that were not used in development; all 10 folds on the small datasets; budgets of 1.5, 5 and 30 s; the time of the whole fit. |
+| M5 | Blend of refitted trials | Greedy ensemble selection (Caruana et al., 2004); AutoGluon | With weights chosen on the out-of-fold predictions and each member refitted on all rows, the blend beat the single refit on 9 of 12 datasets, tied on 1 and lost on 2. The refit matters: the same blend made of the fold models lost on 8 of 12. | `fit` keeps one model and discards the out-of-fold predictions. Add it as an option (`ensemble_size=1` by default) to keep `best_pipeline_`, `best_params_`, `feature_importances_` and `to_onnx` working. Members share one preprocessing step, or two with pair features. Prediction time grows with the number of members (up to 8 in the test), and today's 0.011 s against 0.459 s for AutoGluon `best_quality` is an advantage to protect. |
+| M6 | Whole-fit budget and cheap first model | FLAML's low-cost start | With a 1.5 s budget the fit took 1.8 s (median) and up to 4.0 s, and only 1 to 3 trials finished on 8 of 12 datasets. Its score matched the 30 s fit on 3 of 22 folds. A learning rate of 0.3 instead of 0.1 made the first model 1.5 to 2.5× faster, with a validation score at most 4% worse. | `time_budget` leaves out the refit, the first trial always runs to the end, and a trial cut by the deadline is thrown away. Reserve time for the refit from the measured cost of a fold, start at a high learning rate, and keep the folds a cut trial has finished. Preprocessing the folds one after the other took up to 1.5 s (house_prices, 79 columns), the whole budget: run them in parallel. |
+| M8 | Early decision on pair features | OpenFE; AutoGluon feature generation | On jungle_chess the test log loss of the fold models fell from 0.25 to 0.19 once pair features were used, but that trial finished 12.5 s into the fit. No 1.5 s fit reaches it. | Pairs are tried only after trials without them, on all folds, with up to 168 more columns. Compare the two plans on one fold with a cheap model, then keep only the pair columns that model uses. The early comparison and the pruning have not been measured. |
 
 ### O. ONNX export
 
@@ -100,6 +146,22 @@ Kept for reference, so they are not proposed again without a new reason.
     a sample. The fix would then be fitting a LazyFrame on the streaming engine, not
     `partial_fit`.
 
+- **AutoML speed-ups that measured too small or negative** (2026-12-25).
+  - Reusing the XGBoost and LightGBM datasets between trials: building them takes 1% to 10%
+    of the time of a fit.
+  - More threads per model: 10 threads were slower than 4 in all 10 cases tried (5 datasets,
+    both libraries), by 1.3 to 3.0×. Run more fits side by side instead.
+  - Averaging the fold models instead of refitting: worse than the refit on 9 of 12 datasets
+    (median loss 0.3% higher, 74% higher on car).
+  - M4, screening each setting on one fold and finishing only the best few: built, measured and
+    removed. The mean gap at 30 s was 0.023 with it and 0.017 without on the development datasets
+    (2 folds), and 0.078 against 0.050 on the unseen ones. One fold is too noisy to choose a
+    setting. Trying settings side by side and scaling `early_stopping_rounds` to the learning
+    rate, both part of M4, were kept.
+  - Keeping only the pair columns that a first model uses (part of M8): in a one-fold test on 7
+    datasets the model used nearly all of them. Dropping the least useful ones saved 10% to 30%
+    of the fitting time and sometimes hurt the score.
+
 ## Execution notes
 
 - **One item per session.** The items touch different modules, except where
@@ -112,6 +174,8 @@ Kept for reference, so they are not proposed again without a new reason.
     start it after P4 and P2 are merged.
   - P3 and T2 both add fitted state to `_BaseTransformer`, so build P3
     first. T2's profile can then be saved with the format P3 defines.
+  - Judge later AutoML changes with `benchmarks/run_automl_benchmarks.py` against the frozen
+    reference. Tune on the development datasets, and keep the unseen ones for the final check.
 - **ONNX converters.** Give every new transformer or option an ONNX
   converter when it can run row by row. If it cannot, add it to the
   README's list of exceptions.

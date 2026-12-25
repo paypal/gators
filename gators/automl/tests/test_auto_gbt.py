@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import math
 import pickle
 import sys
 import time
@@ -10,7 +11,13 @@ from sklearn.base import clone, is_classifier, is_regressor
 from sklearn.model_selection import GroupKFold, KFold, TimeSeriesSplit, cross_val_score, ShuffleSplit
 
 from gators.automl import AutoGBT, FeaturePlanner
-from gators.automl.auto_gbt import _RANGES, _clear_gain, _draw, _validation_score
+from gators.automl.auto_gbt import (
+    _RANGES,
+    _blend,
+    _clear_gain,
+    _draw,
+    _validation_score,
+)
 from gators.pipeline import Pipeline
 
 pytest.importorskip("xgboost")
@@ -133,20 +140,16 @@ def test_time_budget_keeps_the_first_trial(X, labels):
     assert auto.leaderboard_.height == 1
 
 
-def test_time_budget_discards_the_running_trial(X, labels, library, monkeypatch):
-    # From the second trial on, a trial needs far longer than the budget.
-    options = {**FAST, "early_stopping_rounds": 1_000_000}
-    original = AutoGBT._run_trial
-
-    def run_trial(self, module, library, number, *args):
-        self.max_estimators = 1_000_000 if number else 20
-        return original(self, module, library, number, *args)
-
-    monkeypatch.setattr(AutoGBT, "_run_trial", run_trial)
+def test_time_budget_covers_the_refit(X, labels, library):
+    # The first model never stops on its own, so it is cut short and keeps its rounds.
+    options = {**FAST, "early_stopping_rounds": 1_000_000, "max_estimators": 1_000_000}
     start = time.perf_counter()
-    auto = AutoGBT(model=library, **options, time_budget=1.0).fit(X, labels)
-    assert auto.leaderboard_["trial"].to_list() == [0]
-    assert time.perf_counter() - start < 20
+    auto = AutoGBT(model=library, pair_features=False, **options, time_budget=2.0)
+    auto.fit(X, labels)
+    assert time.perf_counter() - start < 6
+    first = auto.leaderboard_.filter(pl.col("trial") == 0)
+    assert first["learning_rate"].item() == 0.3
+    assert 1 < auto.best_params_["n_estimators"] < 1_000_000
 
 
 def test_auto_searches_both_libraries(X, labels):
@@ -158,6 +161,22 @@ def test_auto_searches_both_libraries(X, labels):
     assert models[:2] == models[3:5] == ["xgboost", "lightgbm"]
     assert board["model"][0] == auto.best_model_
     assert not {"num_leaves", "max_depth"} <= set(auto.best_params_)
+
+
+def test_every_setting_runs_on_all_folds(X, labels, library):
+    # One fold is too noisy to drop a setting.
+    auto = AutoGBT(model=library, pair_features=False, **{**FAST, "n_trials": 12}).fit(X, labels)
+    board = auto.leaderboard_
+    assert board["n_folds"].to_list() == [3] * 12
+    assert auto.best_score_ == board["mean_score"].min()
+
+
+def test_patience_follows_the_learning_rate():
+    auto = AutoGBT(early_stopping_rounds=50)
+    rates = [None, 0.02, 0.1, 0.2, 0.3, 1.0]
+    assert [auto._patience({"learning_rate": r}) for r in rates] == [50, 50, 50, 25, 17, 10]
+    assert auto._patience({"learning_rate": None, "eta": 0.2}) == 25
+    assert AutoGBT(early_stopping_rounds=5)._patience({"learning_rate": 0.3}) == 5
 
 
 def test_auto_uses_the_installed_library(X, labels, monkeypatch):
@@ -317,15 +336,14 @@ def test_search_keeps_pair_features_that_help(difference, library):
 
 def test_search_drops_pair_features_that_do_not_help(difference, monkeypatch):
     X, y = difference
-    original = AutoGBT._run_trial
+    original = AutoGBT._run_fold
 
-    def penalized(self, module, library, number, params, folds, deadline):
-        trial = original(self, module, library, number, params, folds, deadline)
-        trial["mean_score"] += 10.0 * (folds[0]["X"].shape[1] > 2)
-        trial["scores"] = [trial["mean_score"]] * 2
-        return trial
+    def penalized(self, module, library, params, fold, *args):
+        result = original(self, module, library, params, fold, *args)
+        result["score"] += 10.0 * (fold["X"].shape[1] > 2)
+        return result
 
-    monkeypatch.setattr(AutoGBT, "_run_trial", penalized)
+    monkeypatch.setattr(AutoGBT, "_run_fold", penalized)
     auto = AutoGBT(**{**FAST, "n_trials": 4}).fit(X, y)
     assert auto.leaderboard_["pair_features"].to_list() == [False, False, False, True]
     assert auto.get_feature_names_out() == ["p", "q"]
@@ -355,18 +373,68 @@ def test_pair_trials_share_the_folds(difference):
     assert len(seen) == 1
 
 
+def _pair_folds(monkeypatch, X, y, penalty=0.0, **options):
+    """Fit two trials, without and with pairs, and return the folds that each one ran."""
+    original = AutoGBT._run_fold
+    folds = {False: 0, True: 0}
+
+    def counted(self, module, library, params, fold, *args):
+        result = original(self, module, library, params, fold, *args)
+        pairs = fold["X"].shape[1] > 2
+        folds[pairs] += 1
+        result["score"] += penalty * pairs
+        return result
+
+    monkeypatch.setattr(AutoGBT, "_run_fold", counted)
+    auto = AutoGBT(**{**FAST, "model": "xgboost", "n_trials": 2, **options}).fit(X, y)
+    return folds, bool(auto.leaderboard_["pair_features"][0])
+
+
+def test_one_fold_rejects_pair_features(difference, monkeypatch):
+    folds, kept = _pair_folds(monkeypatch, *difference, penalty=10.0)
+    assert not kept
+    assert folds[True] == 1
+
+
+def test_pair_features_are_confirmed_on_all_folds(difference, monkeypatch):
+    folds, kept = _pair_folds(monkeypatch, *difference)
+    assert kept
+    assert folds[True] == folds[False] > 1
+
+
+def test_large_fold_accepts_pair_features_under_a_time_budget(monkeypatch):
+    rng = np.random.default_rng(0)
+    X = pl.DataFrame({"p": rng.normal(size=6_000), "q": rng.normal(size=6_000)})
+    y = (X["p"] > X["q"]).cast(pl.Int8)
+    confirmed = []
+    original = AutoGBT._run_trials
+
+    def spy(self, libraries, trials, indices, *args):
+        confirmed.append((len(trials), len(indices)))
+        return original(self, libraries, trials, indices, *args)
+
+    monkeypatch.setattr(AutoGBT, "_run_trials", spy)
+    _, kept = _pair_folds(monkeypatch, X, y, time_budget=60.0)
+    assert kept
+    assert confirmed[1] == (1, 1)  # the pair trial on one fold
+    assert not any(n_trials == 2 for n_trials, _ in confirmed[:2])
+
+
 def test_uncertain_gain_of_pair_features_is_rejected(difference, monkeypatch):
     X, y = difference
-    original = AutoGBT._run_trial
+    original = AutoGBT._run_fold
+    first_fold = []
 
-    def uneven(self, module, library, number, params, folds, deadline):
-        trial = original(self, module, library, number, params, folds, deadline)
+    def uneven(self, module, library, params, fold, *args):
+        result = original(self, module, library, params, fold, *args)
         # Better on average with pairs, but only because of one of the folds.
-        trial["scores"] = [0.5, 0.1, 0.5] if folds[0]["X"].shape[1] > 2 else [0.5, 0.5, 0.5]
-        trial["mean_score"] = float(np.mean(trial["scores"]))
-        return trial
+        pairs = fold["X"].shape[1] > 2
+        if pairs:
+            first_fold.append(id(fold))
+        result["score"] = 0.1 if pairs and id(fold) == first_fold[0] else 0.5
+        return result
 
-    monkeypatch.setattr(AutoGBT, "_run_trial", uneven)
+    monkeypatch.setattr(AutoGBT, "_run_fold", uneven)
     auto = AutoGBT(**{**FAST, "n_trials": 5}).fit(X, y)
     assert auto.leaderboard_["pair_features"].to_list() == [False] * 4 + [True]
     assert auto.best_score_ == 0.5
@@ -402,6 +470,130 @@ def test_to_onnx(X, signal, library, task):
         assert (auto.classes_[out["label"].to_numpy()] == auto.predict(X)).all()
         probabilities = out["probabilities"].to_numpy()
         np.testing.assert_allclose(probabilities, auto.predict_proba(X), atol=1e-5)
+
+
+@pytest.mark.parametrize("task", ["binary", "multiclass", "regression"])
+def test_ensemble(X, signal, task):
+    rng = np.random.default_rng(1)
+    noisy = signal + rng.normal(size=N)
+    y = {
+        "binary": np.where(noisy > 0.5, "yes", "no"),
+        "multiclass": np.digitize(noisy, [0, 1]),
+        "regression": noisy,
+    }[task]
+    auto = AutoGBT(task=task, ensemble_size=3, pair_features=False, **{**FAST, "n_trials": 20}).fit(X, y)
+    board = auto.leaderboard_
+    members = board.filter(pl.col("weight") > 0)
+    assert 2 <= members.height <= 3
+    assert abs(board["weight"].sum() - 1.0) < 1e-10
+    assert members["pair_features"].n_unique() == 1
+    best = board.row(0, named=True)
+    assert best["weight"] > 0
+    assert auto.best_score_ == best["mean_score"]
+    if task == "regression":
+        assert not np.allclose(auto.predict(X), auto.best_pipeline_.predict(X))
+    else:
+        proba = auto.predict_proba(X)
+        np.testing.assert_allclose(proba.sum(axis=1), 1.0, atol=1e-5)
+        assert (auto.predict(X) == auto.classes_[proba.argmax(axis=1)]).all()
+    np.testing.assert_array_equal(pickle.loads(pickle.dumps(auto)).predict(X), auto.predict(X))
+
+    pytest.importorskip("onnxmltools")
+    pytest.importorskip("onnxruntime")
+    from gators.onnx_converters import create_session, run_session
+
+    out = run_session(create_session(auto.to_onnx()), X)
+    if task == "regression":
+        predicted = out["variable"].to_numpy().reshape(-1)
+        np.testing.assert_allclose(predicted, auto.predict(X), atol=1e-4)
+    else:
+        assert (auto.classes_[out["label"].to_numpy()] == auto.predict(X)).all()
+        np.testing.assert_allclose(out["probabilities"].to_numpy(), proba, atol=1e-5)
+
+
+def test_no_ensemble_by_default(X, binary):
+    assert binary.leaderboard_["weight"].to_list() == [1.0, 0.0]
+    np.testing.assert_array_equal(
+        binary.predict_proba(X), binary.best_pipeline_.predict_proba(X)
+    )
+
+
+# Too few trees to fit the signal, so that the trees on the blend clearly have something to add.
+UNDERFIT = {**FAST, "max_estimators": 3, "n_trials": 4, "ensemble_size": 2, "pair_features": False}
+
+
+@pytest.mark.parametrize("task", ["binary", "multiclass", "regression"])
+def test_stacked(X, signal, library, task):
+    y = {
+        "binary": np.where(signal > 0.5, "yes", "no"),
+        "multiclass": np.digitize(signal, [0, 1]),
+        "regression": 100 * signal,
+    }[task]
+    auto = AutoGBT(model=library, task=task, **UNDERFIT).fit(X, y, sample_weight=np.ones(N))
+    assert auto.stacked_
+    codes = y if task == "regression" else np.searchsorted(auto.classes_, y)
+    predict = auto.predict if task == "regression" else auto.predict_proba
+    corrected = _validation_score(auto.metric_, codes, predict(X), None)
+    stacker, auto._stacker = auto._stacker, None
+    assert corrected < _validation_score(auto.metric_, codes, predict(X), None)
+    auto._stacker = stacker
+    np.testing.assert_array_equal(pickle.loads(pickle.dumps(auto)).predict(X), auto.predict(X))
+
+    pytest.importorskip("onnxmltools")
+    pytest.importorskip("onnxruntime")
+    from gators.onnx_converters import create_session, run_session
+
+    out = run_session(create_session(auto.to_onnx()), X)
+    if task == "regression":
+        np.testing.assert_allclose(out["variable"].to_numpy().reshape(-1), auto.predict(X), rtol=1e-4)
+    else:
+        proba = auto.predict_proba(X)
+        np.testing.assert_allclose(proba.sum(axis=1), 1.0, atol=1e-6)
+        assert (auto.classes_[out["label"].to_numpy()] == auto.predict(X)).all()
+        np.testing.assert_allclose(out["probabilities"].to_numpy(), proba, atol=1e-5)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"ensemble_size": 1},
+        {"cv": 2},
+        {"model_params": {"scale_pos_weight": 2.0}},
+        {"search_space": {"monotone_constraints": [None]}},
+    ],
+)
+def test_not_stacked(X, labels, changes):
+    auto = AutoGBT(model="xgboost", **{**UNDERFIT, **changes}).fit(X, labels)
+    assert not auto.stacked_
+
+
+def test_not_stacked_without_clear_gain(X):
+    y = np.random.default_rng(3).normal(size=N)
+    assert not AutoGBT(model="xgboost", **UNDERFIT).fit(X, y).stacked_
+
+
+def test_blend_weights():
+    folds = [{"y_valid": np.array([1.0, 2.0, 3.0]), "weight_valid": None}]
+
+    def trial(number, errors, pairs=False):
+        predicted = (folds[0]["y_valid"] + errors).astype(np.float32)
+        score = _validation_score("rmse", folds[0]["y_valid"], predicted, None)
+        return {
+            "trial": number,
+            "pair_features": pairs,
+            "mean_score": score,
+            "folds": {0: {"predicted": predicted}},
+        }
+
+    # The errors of the second trial cancel those of the first one if it counts half as much.
+    trials = [
+        trial(0, np.array([1.0, -1.0, 1.0])),
+        trial(1, np.array([-2.0, 2.0, -2.0])),
+        trial(2, np.array([-1.1, 1.1, -1.1]), pairs=True),
+    ]
+    members = _blend(trials, trials[0], folds, "rmse", False, 3)
+    assert [(round(share, 3), t["trial"]) for share, t in members] == [(0.667, 0), (0.333, 1)]
+    assert [t["trial"] for _, t in _blend(trials, trials[0], folds, "rmse", False, 1)] == [0]
 
 
 @pytest.mark.parametrize("impute", ["mean", None])

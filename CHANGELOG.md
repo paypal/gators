@@ -19,12 +19,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   differences and ratios of numeric columns and counts of category pairs; `AutoGBT` keeps them only
   if they clearly improve the cross-validation score. Needs the new
   `automl` extra (M1).
+- **AutoML search**: `time_budget` now covers the whole fit, including the refit, and starts with a
+  faster first model (M6). `AutoGBT` tries several settings side by side, and scales the patience
+  of early stopping to the learning rate. One fold is enough to reject the pair features (M8).
+- **AutoML blends**: `AutoGBT(ensemble_size=5)` blends up to 5 of the best trials, each refitted on
+  all rows. The default of 1 keeps a single model, which predicts faster (M5).
+  Shallow trees trained on the validation predictions then correct the blend if that clearly
+  improves the cross-validation score; `stacked_` tells whether they are used, and `to_onnx`
+  exports them.
 - **ONNX export of AutoML models**: `AutoGBT.to_onnx()` returns the preprocessing and the best
   XGBoost or LightGBM model as one graph. The `onnx` extra now installs `onnxmltools`, which
   converts the model. `benchmarks/run_automl_onnx_benchmarks.py` times its predictions against
   Python (M2).
 - **AutoML benchmark**: `benchmarks/run_automl_benchmarks.py` compares `AutoGBT` with FLAML,
   AutoGluon and three baselines on OpenML datasets, following the AutoML Benchmark protocol (M2).
+  `--suite unseen` runs 12 datasets that were not used in development, `--budget` takes several
+  budgets, and `automl_reference.csv` holds fixed scores to measure later versions against (M3).
 - **Lenient date parsing**: `CastColumns(strict=False)` turns strings that do not match the
   date format into nulls instead of raising (M1).
 - **Model handoff**: `ModelHandoff` converts a frame to a C-contiguous NumPy array, integer
