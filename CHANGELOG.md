@@ -170,6 +170,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conditions and rules on integers no longer truncate a fractional value. Export these models again.
 - Scalers with `inplace=False, drop_columns=False`, and clippers with `inplace=False`, can be exported
   to ONNX.
+- ONNX graphs treat missing values as Polars does in `WeightedSumFeatures`, `RowStatisticsFeatures`,
+  `MathFeatures`, `HHIFeatures`, `EntropyFeatures`, `ConcentrationIndexFeatures` and
+  `GeneralizedRatioFeatures`, which gave NaN where Polars skips the null or the reverse, and in
+  `ComparisonFeatures`, `ConditionFeatures`, `RuleFeatures` and `ScalarMathFeatures` (`** 0`), which
+  gave a number where Polars gives null. `is_null` and `is_not_null` checks on string columns now
+  load. Export models again to get the fix.
 - ONNX graphs of clippers with only a lower or an upper bound no longer return NaN for every row.
 - ONNX graphs exported with `nullable=True` clip integers to the same bounds as Polars, and load when
   `IterativeImputer` or `KNNImputer` fills an integer column.

@@ -130,6 +130,147 @@ def _cast_numeric(bool_tensor: str, out: str, onnx_type: int) -> onnx.NodeProto:
     return oh.make_node("Cast", inputs=[bool_tensor], outputs=[out], to=onnx_type)
 
 
+# ── missing values ────────────────────────────────────────────────────────────
+# A null reaches the graph as NaN in float tensors and as "" in string tensors. Integer and
+# boolean tensors have no missing value.
+
+
+def _fill_missing(
+    names: list[str],
+    fill: float,
+    prefix: str,
+    onnx_type: int,
+    nodes: list,
+    initializers: list,
+    sources: list[str] | None = None,
+) -> list[str]:
+    """Replace each float tensor by ``fill`` where it (or its tensor in ``sources``) is NaN."""
+    fill_init = f"{prefix}__fill"
+    initializers.append(_make_init(fill_init, fill, onnx_type))
+    filled = []
+    for i, (name, source) in enumerate(zip(names, sources or names, strict=True)):
+        isnan, out = f"{prefix}__fill_isnan{i}", f"{prefix}__filled{i}"
+        nodes.append(oh.make_node("IsNaN", inputs=[source], outputs=[isnan]))
+        nodes.append(oh.make_node("Where", inputs=[isnan, fill_init, name], outputs=[out]))
+        filled.append(out)
+    return filled
+
+
+def _nan_where(
+    condition: str, value: str, out: str, prefix: str, onnx_type: int, nodes: list, inits: list
+) -> None:
+    """Write ``value`` to ``out``, with NaN (null) where ``condition`` holds."""
+    nan_init = f"{prefix}__nan"
+    inits.append(_make_init(nan_init, math.nan, onnx_type))
+    nodes.append(oh.make_node("Where", inputs=[condition, nan_init, value], outputs=[out]))
+
+
+def _bool_chain(op: str, names: list[str], prefix: str, nodes: list) -> str:
+    """Chain And/Or nodes over ``names`` and return the name of the result."""
+    running = names[0]
+    for i, name in enumerate(names[1:]):
+        out = f"{prefix}__{op.lower()}{i}"
+        nodes.append(oh.make_node(op, inputs=[running, name], outputs=[out]))
+        running = out
+    return running
+
+
+def _missing_flag(
+    names: list[str], onnx_type: int, prefix: str, nodes: list, initializers: list
+) -> str | None:
+    """Return a boolean tensor telling where any tensor is missing (None if none can be)."""
+    if onnx_type not in (TensorProto.FLOAT, TensorProto.DOUBLE, TensorProto.STRING):
+        return None
+    empty = f"{prefix}__empty"
+    if onnx_type == TensorProto.STRING:
+        initializers.append(oh.make_tensor(empty, TensorProto.STRING, [1], [b""]))
+    flags = []
+    for i, name in enumerate(names):
+        flag = f"{prefix}__missing{i}"
+        if onnx_type == TensorProto.STRING:
+            nodes.append(oh.make_node("Equal", inputs=[name, empty], outputs=[flag]))
+        else:
+            nodes.append(oh.make_node("IsNaN", inputs=[name], outputs=[flag]))
+        flags.append(flag)
+    return _bool_chain("Or", flags, f"{prefix}__any_missing", nodes)
+
+
+def _compare(
+    transformer: Any,
+    col: str,
+    op: str,
+    input_names: dict[str, str],
+    prefix: str,
+    nodes: list,
+    initializers: list,
+    other_column: str | None = None,
+    value: float | None = None,
+) -> tuple[str, str | None]:
+    """Compare a column with another one or a value.
+
+    Returns the boolean result and a boolean tensor telling where an operand is missing.
+    """
+    bool_out = f"{prefix}__bool"
+    if other_column is not None:
+        operands, onnx_type = comparable_inputs(
+            transformer, [col, other_column], input_names, prefix, nodes
+        )
+        columns = operands
+    else:
+        assert value is not None
+        columns, onnx_type = comparable_inputs(
+            transformer, [col], input_names, prefix, nodes, value=value
+        )
+        scalar_init = f"{prefix}__scalar"
+        initializers.append(_make_init(scalar_init, value, onnx_type))
+        operands = [*columns, scalar_init]
+    if op == "!=":
+        eq_out = f"{prefix}__eq"
+        nodes.append(oh.make_node("Equal", inputs=operands, outputs=[eq_out]))
+        nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
+    else:
+        nodes.append(oh.make_node(_CMP_ONNX_OPS[op], inputs=operands, outputs=[bool_out]))
+    return bool_out, _missing_flag(columns, onnx_type, prefix, nodes, initializers)
+
+
+def _cast_with_missing(
+    bool_tensor: str,
+    missing: str | None,
+    out: str,
+    prefix: str,
+    onnx_type: int,
+    nodes: list,
+    initializers: list,
+) -> None:
+    """Cast a boolean to 0/1, with NaN (null) where ``missing`` holds."""
+    if missing is None:
+        nodes.append(_cast_numeric(bool_tensor, out, onnx_type))
+        return
+    cast_out = f"{prefix}__cast"
+    nodes.append(_cast_numeric(bool_tensor, cast_out, onnx_type))
+    _nan_where(missing, cast_out, out, prefix, onnx_type, nodes, initializers)
+
+
+def _null_check(
+    transformer: Any,
+    col: str,
+    op: str,
+    input_names: dict[str, str],
+    out: str,
+    prefix: str,
+    nodes: list,
+) -> None:
+    """Write 1 to ``out`` where ``col`` is missing (``is_null``) or present (``is_not_null``)."""
+    in_name, onnx_type = input_names[col], get_input_onnx_type(transformer, col)
+    if op == "is_null":
+        nodes += _missing_indicator_nodes(in_name, out, onnx_type, TensorProto.FLOAT)
+        return
+    missing, present = f"{prefix}__missing", f"{prefix}__present"
+    nodes += _missing_indicator_nodes(in_name, missing, onnx_type, TensorProto.BOOL)
+    nodes.append(oh.make_node("Not", inputs=[missing], outputs=[present]))
+    nodes.append(_cast_numeric(present, out, TensorProto.FLOAT))
+
+
 # ── ScalarMathFeatures ────────────────────────────────────────────────────────
 
 
@@ -194,7 +335,14 @@ def _smf_to_onnx(
         elif op == "/":
             nodes.append(oh.make_node("Div", inputs=[in_name, s_init], outputs=[out_name]))
         elif op == "**":
-            nodes.append(oh.make_node("Pow", inputs=[in_name, s_init], outputs=[out_name]))
+            if scalar == 0:  # Pow(NaN, 0) is 1, but a null stays null
+                pow_out, missing = f"{p}__pow", f"{p}__missing"
+                nodes.append(oh.make_node("Pow", inputs=[in_name, s_init], outputs=[pow_out]))
+                nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[missing]))
+                onnx_type = get_input_onnx_type(transformer, col)
+                _nan_where(missing, pow_out, out_name, p, onnx_type, nodes, initializers)
+            else:
+                nodes.append(oh.make_node("Pow", inputs=[in_name, s_init], outputs=[out_name]))
         elif op == "//":
             # floor(x / scalar)
             div_out = f"{p}__div"
@@ -369,12 +517,20 @@ def _wsum_to_onnx(
         out_name = output_names.get(out_col, out_col)
         p = f"WSum__{'_'.join(group)}"
 
-        # Compute each weighted term: col_i * coeff_i
+        # Compute each weighted term: col_i * coeff_i (a missing value counts as 0)
         term_names: list[str] = []
-        for col, coeff in zip(group, coeffs, strict=False):
-            if col not in input_names:  # pragma: no cover
-                continue
-            in_name = input_names[col]
+        present = [
+            (col, coeff) for col, coeff in zip(group, coeffs, strict=False) if col in input_names
+        ]
+        filled = _fill_missing(
+            [input_names[col] for col, _ in present],
+            0.0,
+            p,
+            get_input_onnx_type(transformer, group[0]),
+            nodes,
+            initializers,
+        )
+        for (col, coeff), in_name in zip(present, filled, strict=True):
             coeff_init = f"{in_name}__{p}__c"
             term_out = f"{in_name}__{p}__term"
             initializers.append(
@@ -598,8 +754,9 @@ def _cmp_to_onnx(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """Comparison ops → bool → Cast(FLOAT).  is_null uses IsNaN."""
+    """Comparison ops → bool → Cast(FLOAT), null if an operand is."""
     nodes = _passthrough(input_names, output_names)
+    initializers: list[onnx.TensorProto] = []
 
     for col_a, col_b, op in zip(
         transformer.subset_a, transformer.subset_b, transformer.operators, strict=False
@@ -609,36 +766,20 @@ def _cmp_to_onnx(
         out_col = _cmp_col_name(col_a, col_b, op)
         out_name = output_names.get(out_col, out_col)
         p = f"{input_names[col_a]}__Cmp__{out_col}"
-        bool_out = f"{p}__bool"
 
         if op in ("is_null", "is_not_null"):
-            (in_a,), _ = comparable_inputs(
-                transformer, [col_a], input_names, p, nodes, value=math.nan
-            )
-        elif col_b in input_names:
-            (in_a, in_b), _ = comparable_inputs(transformer, [col_a, col_b], input_names, p, nodes)
-        else:  # pragma: no cover
+            _null_check(transformer, col_a, op, input_names, out_name, p, nodes)
+        elif col_b not in input_names:  # pragma: no cover
             continue
-
-        if op == "is_null":
-            nodes.append(oh.make_node("IsNaN", inputs=[in_a], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
-        elif op == "is_not_null":
-            isnan_out = f"{p}__isnan"
-            nodes.append(oh.make_node("IsNaN", inputs=[in_a], outputs=[isnan_out]))
-            nodes.append(oh.make_node("Not", inputs=[isnan_out], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
-        elif op == "!=":
-            eq_out = f"{p}__eq"
-            nodes.append(oh.make_node("Equal", inputs=[in_a, in_b], outputs=[eq_out]))
-            nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
         else:
-            onnx_op = _CMP_ONNX_OPS[op]
-            nodes.append(oh.make_node(onnx_op, inputs=[in_a, in_b], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
+            compared, missing = _compare(
+                transformer, col_a, op, input_names, p, nodes, initializers, other_column=col_b
+            )
+            _cast_with_missing(
+                compared, missing, out_name, p, TensorProto.FLOAT, nodes, initializers
+            )
 
-    return nodes, []
+    return nodes, initializers
 
 
 # ── ConditionFeatures ─────────────────────────────────────────────────────────
@@ -679,55 +820,27 @@ def _cond_to_onnx(
             continue
         out_name = output_names.get(out_col, out_col)
         p = f"{input_names[col]}__Cond__{out_col}"
-        bool_out = f"{p}__bool"
 
         if op in ("is_null", "is_not_null"):
-            (in_name,), _ = comparable_inputs(
-                transformer, [col], input_names, p, nodes, value=math.nan
-            )
-
-        if op == "is_null":
-            nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
-        elif op == "is_not_null":
-            isnan_out = f"{p}__isnan"
-            nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[isnan_out]))
-            nodes.append(oh.make_node("Not", inputs=[isnan_out], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
-        elif "other_column" in cond:
-            other_col = cond["other_column"]
-            if other_col not in input_names:  # pragma: no cover
-                continue
-            (in_name, in_b), _ = comparable_inputs(
-                transformer, [col, other_col], input_names, p, nodes
-            )
-            if op == "!=":
-                eq_out = f"{p}__eq"
-                nodes.append(oh.make_node("Equal", inputs=[in_name, in_b], outputs=[eq_out]))
-                nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
-            else:
-                nodes.append(
-                    oh.make_node(_CMP_ONNX_OPS[op], inputs=[in_name, in_b], outputs=[bool_out])
-                )
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
+            _null_check(transformer, col, op, input_names, out_name, p, nodes)
         else:
-            value = float(cond["value"])
-            (in_name,), onnx_type = comparable_inputs(
-                transformer, [col], input_names, p, nodes, value=value
+            other_col = cond.get("other_column")
+            if other_col is not None and other_col not in input_names:  # pragma: no cover
+                continue
+            compared, missing = _compare(
+                transformer,
+                col,
+                op,
+                input_names,
+                p,
+                nodes,
+                initializers,
+                other_column=other_col,
+                value=None if other_col is not None else float(cond["value"]),
             )
-            scalar_init = f"{p}__scalar"
-            initializers.append(_make_init(scalar_init, value, onnx_type))
-            if op == "!=":
-                eq_out = f"{p}__eq"
-                nodes.append(oh.make_node("Equal", inputs=[in_name, scalar_init], outputs=[eq_out]))
-                nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
-            else:
-                nodes.append(
-                    oh.make_node(
-                        _CMP_ONNX_OPS[op], inputs=[in_name, scalar_init], outputs=[bool_out]
-                    )
-                )
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
+            _cast_with_missing(
+                compared, missing, out_name, p, TensorProto.FLOAT, nodes, initializers
+            )
 
     return nodes, initializers
 
@@ -773,12 +886,12 @@ def _hhi_to_onnx_nodes(
             )
         )
 
-        # Sum all group columns
-        running = input_names[group[0]]
-        for i, col in enumerate(group[1:]):
-            add_out = f"{p}__gsum{i}"
-            nodes.append(oh.make_node("Add", inputs=[running, input_names[col]], outputs=[add_out]))
-            running = add_out
+        # Sum all group columns (a missing value counts as 0)
+        group_type = get_input_onnx_type(transformer, group[0])
+        sources = [input_names[col] for col in group]
+        filled = _fill_missing(sources, 0.0, p, group_type, nodes, initializers)
+        running = f"{p}__gsum"
+        _add_chain(filled, p, "gsum", running, nodes)
 
         # Add epsilon → total
         total_out = f"{p}__total"
@@ -794,6 +907,11 @@ def _hhi_to_onnx_nodes(
             )
             nodes.append(oh.make_node("Mul", inputs=[share_out, share_out], outputs=[sq_out]))
             sq_terms.append(sq_out)
+
+        # A missing column has no share
+        sq_terms = _fill_missing(
+            sq_terms, 0.0, f"{p}__sq", group_type, nodes, initializers, sources=sources
+        )
 
         # Sum the squared shares → HHI output
         if len(sq_terms) == 1:  # pragma: no cover  (column_groups requires ≥2 cols)
@@ -850,12 +968,12 @@ def _entropy_to_onnx_nodes(
             )
         )
 
-        # Sum all group columns
-        running = input_names[group[0]]
-        for i, col in enumerate(group[1:]):
-            add_out = f"{p}__gsum{i}"
-            nodes.append(oh.make_node("Add", inputs=[running, input_names[col]], outputs=[add_out]))
-            running = add_out
+        # Sum all group columns (a missing value counts as 0)
+        group_type = get_input_onnx_type(transformer, group[0])
+        sources = [input_names[col] for col in group]
+        filled = _fill_missing(sources, 0.0, p, group_type, nodes, initializers)
+        running = f"{p}__gsum"
+        _add_chain(filled, p, "gsum", running, nodes)
 
         # Add epsilon → total
         total_out = f"{p}__total"
@@ -960,45 +1078,47 @@ def _emit_row_agg(
     n = len(group)
     ins = [input_names[c] for c in group]
 
+    def filled(value: float) -> list[str]:
+        return _fill_missing(ins, value, prefix, onnx_type, nodes, initializers)
+
+    def count_present(out: str) -> None:
+        casts: list[str] = []
+        for i, nm in enumerate(ins):
+            isnan, not_, cast = (f"{prefix}__cnt_{part}{i}" for part in ("isnan", "not", "cast"))
+            nodes.append(oh.make_node("IsNaN", inputs=[nm], outputs=[isnan]))
+            nodes.append(oh.make_node("Not", inputs=[isnan], outputs=[not_]))
+            nodes.append(oh.make_node("Cast", inputs=[not_], outputs=[cast], to=onnx_type))
+            casts.append(cast)
+        _add_chain(casts, prefix, "cnt_add", out, nodes)
+
+    # As in Polars, missing values are skipped, and a row with nothing else gives null (NaN)
+    # except for a sum or a count.
     if op == "sum":
-        _add_chain(ins, prefix, "s", out_name, nodes)
+        _add_chain(filled(0.0), prefix, "s", out_name, nodes)
 
     elif op == "mean":
-        if n == 1:
-            nodes.append(oh.make_node("Identity", inputs=[ins[0]], outputs=[out_name]))
-        else:
-            sum_out = f"{prefix}__msum"
-            _add_chain(ins, prefix, "ms", sum_out, nodes)
-            n_init = f"{prefix}__mn"
-            initializers.append(_make_init(n_init, float(n), onnx_type))
-            nodes.append(oh.make_node("Div", inputs=[sum_out, n_init], outputs=[out_name]))
+        sum_out, count_out = f"{prefix}__msum", f"{prefix}__mcount"
+        _add_chain(filled(0.0), prefix, "ms", sum_out, nodes)
+        count_present(count_out)
+        nodes.append(oh.make_node("Div", inputs=[sum_out, count_out], outputs=[out_name]))
 
-    elif op == "min":
-        if n == 1:
-            nodes.append(oh.make_node("Identity", inputs=[ins[0]], outputs=[out_name]))
-        else:
-            nodes.append(oh.make_node("Min", inputs=ins, outputs=[out_name]))
-
-    elif op == "max":
-        if n == 1:
-            nodes.append(oh.make_node("Identity", inputs=[ins[0]], outputs=[out_name]))
-        else:
-            nodes.append(oh.make_node("Max", inputs=ins, outputs=[out_name]))
-
-    elif op == "range":
-        if n == 1:
-            nodes.append(
-                oh.make_node(
-                    "Mul",
-                    inputs=[ins[0], _mk_zero(prefix + "__rng", onnx_type, initializers)],
-                    outputs=[out_name],
-                )
-            )
-        else:
-            max_out, min_out = f"{prefix}__rng_max", f"{prefix}__rng_min"
-            nodes.append(oh.make_node("Max", inputs=ins, outputs=[max_out]))
-            nodes.append(oh.make_node("Min", inputs=ins, outputs=[min_out]))
-            nodes.append(oh.make_node("Sub", inputs=[max_out, min_out], outputs=[out_name]))
+    elif op in ("min", "max", "range"):
+        bounds: list[str] = []
+        for onnx_op, fill in (("Max", -math.inf), ("Min", math.inf)):
+            if op in (onnx_op.lower(), "range"):
+                bound, bound_prefix = f"{prefix}__{onnx_op}", f"{prefix}__{onnx_op}_in"
+                values = _fill_missing(ins, fill, bound_prefix, onnx_type, nodes, initializers)
+                nodes.append(oh.make_node(onnx_op, inputs=values, outputs=[bound]))
+                bounds.append(bound)
+        result = bounds[0]
+        if op == "range":
+            result = f"{prefix}__rng"
+            nodes.append(oh.make_node("Sub", inputs=bounds, outputs=[result]))
+        flags = [f"{prefix}__isnan{i}" for i in range(n)]
+        for nm, flag in zip(ins, flags, strict=True):
+            nodes.append(oh.make_node("IsNaN", inputs=[nm], outputs=[flag]))
+        all_missing = _bool_chain("And", flags, f"{prefix}__all_missing", nodes)
+        _nan_where(all_missing, result, out_name, prefix, onnx_type, nodes, initializers)
 
     elif op == "minus":
         if n == 1:
@@ -1047,38 +1167,35 @@ def _emit_row_agg(
                 running = curr
 
     elif op in ("std", "var"):
-        if n == 1:
-            nodes.append(
-                oh.make_node(
-                    "Mul",
-                    inputs=[ins[0], _mk_zero(prefix + "__sv", onnx_type, initializers)],
-                    outputs=[out_name],
-                )
-            )
+        mean_sum, count_out = f"{prefix}__sv_msum", f"{prefix}__sv_n"
+        mean_out = f"{prefix}__sv_mean"
+        _add_chain(filled(0.0), prefix, "sv_ms", mean_sum, nodes)
+        count_present(count_out)
+        nodes.append(oh.make_node("Div", inputs=[mean_sum, count_out], outputs=[mean_out]))
+        sq_outs: list[str] = []
+        for i, nm in enumerate(ins):
+            diff = f"{prefix}__sv_diff{i}"
+            sq = f"{prefix}__sv_sq{i}"
+            nodes.append(oh.make_node("Sub", inputs=[nm, mean_out], outputs=[diff]))
+            nodes.append(oh.make_node("Mul", inputs=[diff, diff], outputs=[sq]))
+            sq_outs.append(sq)
+        sq_outs = _fill_missing(
+            sq_outs, 0.0, f"{prefix}__sv_sq", onnx_type, nodes, initializers, sources=ins
+        )
+        sq_sum = f"{prefix}__sv_sqsum"
+        _add_chain(sq_outs, prefix, "sv_sqadd", sq_sum, nodes)
+        # Fewer than two values: 0 / 0 gives NaN
+        one_init, n_minus_1 = f"{prefix}__sv_one", f"{prefix}__sv_n1"
+        dof_out, var_out = f"{prefix}__sv_dof", f"{prefix}__sv_var"
+        initializers.append(_make_init(one_init, 1.0, onnx_type))
+        zero_init = _mk_zero(f"{prefix}__sv", onnx_type, initializers)
+        nodes.append(oh.make_node("Sub", inputs=[count_out, one_init], outputs=[n_minus_1]))
+        nodes.append(oh.make_node("Max", inputs=[n_minus_1, zero_init], outputs=[dof_out]))
+        nodes.append(oh.make_node("Div", inputs=[sq_sum, dof_out], outputs=[var_out]))
+        if op == "var":
+            nodes.append(oh.make_node("Identity", inputs=[var_out], outputs=[out_name]))
         else:
-            mean_sum = f"{prefix}__sv_msum"
-            _add_chain(ins, prefix, "sv_ms", mean_sum, nodes)
-            n_init = f"{prefix}__sv_n"
-            mean_out = f"{prefix}__sv_mean"
-            initializers.append(_make_init(n_init, float(n), onnx_type))
-            nodes.append(oh.make_node("Div", inputs=[mean_sum, n_init], outputs=[mean_out]))
-            sq_outs: list[str] = []
-            for i, nm in enumerate(ins):
-                diff = f"{prefix}__sv_diff{i}"
-                sq = f"{prefix}__sv_sq{i}"
-                nodes.append(oh.make_node("Sub", inputs=[nm, mean_out], outputs=[diff]))
-                nodes.append(oh.make_node("Mul", inputs=[diff, diff], outputs=[sq]))
-                sq_outs.append(sq)
-            sq_sum = f"{prefix}__sv_sqsum"
-            _add_chain(sq_outs, prefix, "sv_sqadd", sq_sum, nodes)
-            n1_init = f"{prefix}__sv_n1"
-            var_out = f"{prefix}__sv_var"
-            initializers.append(_make_init(n1_init, float(n - 1), onnx_type))
-            nodes.append(oh.make_node("Div", inputs=[sq_sum, n1_init], outputs=[var_out]))
-            if op == "var":
-                nodes.append(oh.make_node("Identity", inputs=[var_out], outputs=[out_name]))
-            else:
-                nodes.append(oh.make_node("Sqrt", inputs=[var_out], outputs=[out_name]))
+            nodes.append(oh.make_node("Sqrt", inputs=[var_out], outputs=[out_name]))
 
     elif op == "count_null":
         null_casts: list[str] = []
@@ -1104,7 +1221,7 @@ def _emit_row_agg(
     elif op == "count_nonzero":
         zero_init = _mk_zero(prefix + "__cnz", onnx_type, initializers)
         nz_casts: list[str] = []
-        for i, nm in enumerate(ins):
+        for i, nm in enumerate(filled(0.0)):
             eq = f"{prefix}__cnz_eq{i}"
             not_ = f"{prefix}__cnz_not{i}"
             cast = f"{prefix}__cnz_cast{i}"
@@ -1116,16 +1233,7 @@ def _emit_row_agg(
 
     elif op == "count":
         # count non-null values per row (RowStatisticsFeatures)
-        nn_casts: list[str] = []
-        for i, nm in enumerate(ins):
-            isnan = f"{prefix}__cnt_isnan{i}"
-            not_ = f"{prefix}__cnt_not{i}"
-            cast = f"{prefix}__cnt_cast{i}"
-            nodes.append(oh.make_node("IsNaN", inputs=[nm], outputs=[isnan]))
-            nodes.append(oh.make_node("Not", inputs=[isnan], outputs=[not_]))
-            nodes.append(oh.make_node("Cast", inputs=[not_], outputs=[cast], to=onnx_type))
-            nn_casts.append(cast)
-        _add_chain(nn_casts, prefix, "cnt_add", out_name, nodes)
+        count_present(out_name)
 
     elif op == "median":
         raise OnnxNotSupportedError("op='median' is not supported in ONNX (no standard median op).")
@@ -1249,7 +1357,10 @@ def _conc_to_onnx(
         onnx_type = get_input_onnx_type(transformer, num_col)
 
         denom_sum = f"{p}__dsum"
-        _add_chain([input_names[d] for d in denom_cols], p, "ds", denom_sum, nodes)
+        denoms = _fill_missing(
+            [input_names[d] for d in denom_cols], 0.0, p, onnx_type, nodes, initializers
+        )
+        _add_chain(denoms, p, "ds", denom_sum, nodes)
 
         if transformer.smoothing:
             one_init = f"{p}__one"
@@ -1299,21 +1410,27 @@ def _gratio_to_onnx(
         onnx_type = get_input_onnx_type(transformer, denom_cols[0])
         p = f"GRatio__{out_col}"
 
+        # A missing value counts as 0 in both sums.
+        denom_ins = _fill_missing(
+            [input_names[c] for c in denom_cols], 0.0, f"{p}__d", onnx_type, nodes, initializers
+        )
+
         # ── numerator ──
         if num_cols:
             if not all(c in input_names for c in num_cols):  # pragma: no cover
                 continue
+            num_ins = _fill_missing(
+                [input_names[c] for c in num_cols], 0.0, f"{p}__n", onnx_type, nodes, initializers
+            )
             num_terms: list[str] = []
-            for i, (col, coeff) in enumerate(zip(num_cols, num_coeffs, strict=False)):
+            for i, (in_name, coeff) in enumerate(zip(num_ins, num_coeffs, strict=False)):
                 if coeff == 1.0:
-                    num_terms.append(input_names[col])
+                    num_terms.append(in_name)
                 else:
                     c_init = f"{p}__nc{i}"
                     term = f"{p}__nt{i}"
                     initializers.append(_make_init(c_init, float(coeff), onnx_type))
-                    nodes.append(
-                        oh.make_node("Mul", inputs=[input_names[col], c_init], outputs=[term])
-                    )
+                    nodes.append(oh.make_node("Mul", inputs=[in_name, c_init], outputs=[term]))
                     num_terms.append(term)
             num_sum = f"{p}__nsum"
             _add_chain(num_terms, p, "ns", num_sum, nodes)
@@ -1332,23 +1449,19 @@ def _gratio_to_onnx(
             num_total = f"{p}__ntot"
             initializers.append(_make_init(zero_init, 0.0, onnx_type))
             initializers.append(_make_init(bias_init, float(bias), onnx_type))
-            nodes.append(
-                oh.make_node(
-                    "Mul", inputs=[input_names[denom_cols[0]], zero_init], outputs=[zero_mul]
-                )
-            )
+            nodes.append(oh.make_node("Mul", inputs=[denom_ins[0], zero_init], outputs=[zero_mul]))
             nodes.append(oh.make_node("Add", inputs=[zero_mul, bias_init], outputs=[num_total]))
 
         # ── denominator ──
         denom_terms: list[str] = []
-        for i, (col, coeff) in enumerate(zip(denom_cols, denom_coeffs, strict=False)):
+        for i, (in_name, coeff) in enumerate(zip(denom_ins, denom_coeffs, strict=False)):
             if coeff == 1.0:
-                denom_terms.append(input_names[col])
+                denom_terms.append(in_name)
             else:
                 c_init = f"{p}__dc{i}"
                 term = f"{p}__dt{i}"
                 initializers.append(_make_init(c_init, float(coeff), onnx_type))
-                nodes.append(oh.make_node("Mul", inputs=[input_names[col], c_init], outputs=[term]))
+                nodes.append(oh.make_node("Mul", inputs=[in_name, c_init], outputs=[term]))
                 denom_terms.append(term)
         denom_sum = f"{p}__dsum"
         _add_chain(denom_terms, p, "ds", denom_sum, nodes)
@@ -1540,7 +1653,11 @@ def _rule_to_onnx(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """AND/OR of per-condition boolean comparisons → Cast(FLOAT) per rule."""
+    """AND/OR of per-condition boolean comparisons → Cast(FLOAT) per rule.
+
+    As in Polars, a missing operand makes the rule null unless another condition decides it:
+    a false one for AND, a true one for OR.
+    """
     nodes = _passthrough(input_names, output_names)
     initializers: list[onnx.TensorProto] = []
 
@@ -1556,6 +1673,7 @@ def _rule_to_onnx(
         p = f"Rule{rule_idx}__{out_col}"
 
         cond_bools: list[str] = []
+        missing_flags: list[str] = []
         skip_rule = False
 
         for cond_idx, cond in enumerate(rule):
@@ -1565,65 +1683,49 @@ def _rule_to_onnx(
                 skip_rule = True
                 break
             cp = f"{p}__c{cond_idx}"
-            bool_out = f"{cp}__bool"
-
-            if "other_column" in cond:
-                other_col = cond["other_column"]
-                if other_col not in input_names:  # pragma: no cover
-                    skip_rule = True
-                    break
-                (in_name, in_b), _ = comparable_inputs(
-                    transformer, [col, other_col], input_names, cp, nodes
-                )
-                if op == "!=":
-                    eq_out = f"{cp}__eq"
-                    nodes.append(oh.make_node("Equal", inputs=[in_name, in_b], outputs=[eq_out]))
-                    nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
+            other_col = cond.get("other_column")
+            if other_col is not None and other_col not in input_names:  # pragma: no cover
+                skip_rule = True
+                break
+            # bool values: True→1.0, False→0.0 for float comparison
+            compared, missing = _compare(
+                transformer,
+                col,
+                op,
+                input_names,
+                cp,
+                nodes,
+                initializers,
+                other_column=other_col,
+                value=None if other_col is not None else float(cond["value"]),
+            )
+            if missing is not None:
+                # A missing condition is neutral here: true for AND, false for OR
+                missing_flags.append(missing)
+                known = f"{cp}__known"
+                if logic_op == "And":
+                    nodes.append(oh.make_node("Or", inputs=[compared, missing], outputs=[known]))
                 else:
-                    nodes.append(
-                        oh.make_node(_CMP_ONNX_OPS[op], inputs=[in_name, in_b], outputs=[bool_out])
-                    )
-            else:
-                # bool values: True→1.0, False→0.0 for float comparison
-                val = float(cond["value"])
-                (in_name,), onnx_type = comparable_inputs(
-                    transformer, [col], input_names, cp, nodes, value=val
-                )
-                scalar_init = f"{cp}__scalar"
-                initializers.append(_make_init(scalar_init, val, onnx_type))
-                if op == "!=":
-                    eq_out = f"{cp}__eq"
-                    nodes.append(
-                        oh.make_node("Equal", inputs=[in_name, scalar_init], outputs=[eq_out])
-                    )
-                    nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
-                else:
-                    nodes.append(
-                        oh.make_node(
-                            _CMP_ONNX_OPS[op], inputs=[in_name, scalar_init], outputs=[bool_out]
-                        )
-                    )
-
-            cond_bools.append(bool_out)
+                    present = f"{cp}__present"
+                    nodes.append(oh.make_node("Not", inputs=[missing], outputs=[present]))
+                    nodes.append(oh.make_node("And", inputs=[compared, present], outputs=[known]))
+                compared = known
+            cond_bools.append(compared)
 
         if skip_rule:  # pragma: no cover
             continue
 
-        # Combine booleans with AND or OR (binary op → chain for N > 2)
-        if len(cond_bools) == 1:
-            combined_bool = cond_bools[0]
-        else:
-            combined_bool = f"{p}__combined"
-            running = cond_bools[0]
-            for i, b in enumerate(cond_bools[1:]):
-                is_last = i == len(cond_bools) - 2
-                curr = combined_bool if is_last else f"{p}__logic{i}"
-                nodes.append(oh.make_node(logic_op, inputs=[running, b], outputs=[curr]))
-                running = curr
-
-        nodes.append(
-            _cast_numeric(combined_bool, out_name, _rule_output_onnx_type(transformer, out_col))
-        )
+        combined = _bool_chain(logic_op, cond_bools, f"{p}__logic", nodes)
+        undecided = None
+        if missing_flags:
+            any_missing = _bool_chain("Or", missing_flags, f"{p}__missing", nodes)
+            undecided, open_ = f"{p}__undecided", combined
+            if logic_op == "Or":
+                open_ = f"{p}__none_true"
+                nodes.append(oh.make_node("Not", inputs=[combined], outputs=[open_]))
+            nodes.append(oh.make_node("And", inputs=[open_, any_missing], outputs=[undecided]))
+        onnx_type = _rule_output_onnx_type(transformer, out_col)
+        _cast_with_missing(combined, undecided, out_name, p, onnx_type, nodes, initializers)
 
     return nodes, initializers
 

@@ -1084,7 +1084,7 @@ def test_math_std_var_single_col(op):
     t.fit(X)
     model = to_onnx_graph(t)
     onnx_out = run_onnx(model, X)
-    np.testing.assert_allclose(onnx_out[f"A_{op}"], np.zeros(3, dtype=np.float32), atol=1e-7)
+    np.testing.assert_allclose(onnx_out[f"A_{op}"], [np.nan] * 3, atol=1e-7)
 
 
 # DistanceFeatures: haversine with float32 input hits the simple Cos/Asin path
