@@ -8,7 +8,7 @@ What gators does not do yet, as a list of independent work items.
   transformers in 13 modules.
 - The previous roadmap (35 items, from a 2026-11-15 gap analysis against
   scikit-learn, feature-engine, category_encoders and Polars idioms) is
-  finished. `CHANGELOG.md` `[Unreleased]` lists what each item added.
+  finished. `CHANGELOG.md` `[2.0.0]` lists what each item added.
 - Every gap below was confirmed by reading or searching the code. Nothing
   still open here has been prototyped.
 - **Rank** is a judgement of how much the item matters to users of
@@ -16,7 +16,7 @@ What gators does not do yet, as a list of independent work items.
 - **Status** is `absent` when gators has nothing for it, and `partial` when
   something covers part of it. The detail tables say what exists, so only
   the missing part needs building. `done` items are listed in `CHANGELOG.md`
-  `[Unreleased]`; their detail rows describe the state before the work.
+  `[2.0.0]`; their detail rows describe the state before the work.
 
 ## Priority order
 

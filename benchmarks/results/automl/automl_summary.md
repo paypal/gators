@@ -2,7 +2,7 @@
 
 Generated on macOS-26.7.3-arm64-arm-64bit, Python 3.12.10.
 
-autogluon.tabular 1.6.4, flaml 2.8.0, gators 1.4.0, lightgbm 4.7.0, scikit-learn 1.9.1, xgboost 2.1.4.
+autogluon.tabular 1.6.4, flaml 2.8.0, gators 2.0.0, lightgbm 4.7.0, scikit-learn 1.9.1, xgboost 2.1.4.
 
 ## Development datasets, 30 s, 10 threads
 

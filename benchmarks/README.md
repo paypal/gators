@@ -51,7 +51,7 @@ number.
 - Hardware: Apple M4, 10 cores
 - OS: macOS 26.7.3 (arm64)
 - Python: 3.14.7
-- `gators` 1.4.0, `polars` 2.1.0, `scikit-learn` 1.9.1, `feature-engine` 1.9.4, `pandas` 3.1.1
+- `gators` 2.0.0, `polars` 2.1.0, `scikit-learn` 1.9.1, `feature-engine` 1.9.4, `pandas` 3.1.1
 
 ## Results
 
@@ -285,7 +285,7 @@ FLAML, AutoGluon and three baselines on real data. It follows the protocol of th
 
 ### Results
 
-Apple M4 (10 cores, 24 GB), macOS 26.7.3, Python 3.12.10; gators 1.4.0, xgboost 2.1.4,
+Apple M4 (10 cores, 24 GB), macOS 26.7.3, Python 3.12.10; gators 2.0.0, xgboost 2.1.4,
 lightgbm 4.7.0, autogluon.tabular 1.6.4, flaml 2.8.0, scikit-learn 1.9.1.
 
 | Framework | Mean rank | Normalized score | Best on | Failed runs | Median fit (s) | Median predict (s) |

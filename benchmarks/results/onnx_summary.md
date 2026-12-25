@@ -1,7 +1,7 @@
 # ONNX serving benchmark results
 Generated on macOS-26.7.3-arm64-arm-64bit-Mach-O, Python 3.14.7.
 
-`gators` 1.4.0, `polars` 2.1.0, `onnx` 1.18.0, `onnxruntime` 1.32.0.
+`gators` 2.0.0, `polars` 2.1.0, `onnx` 1.18.0, `onnxruntime` 1.32.0.
 
 Fit rows: 50,000. Serving rows sampled independently (seed=1) up to 100,000; each batch size is the first N rows of that serving set.
 

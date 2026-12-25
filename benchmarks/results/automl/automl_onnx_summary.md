@@ -1,6 +1,6 @@
 # AutoGBT prediction time: Python vs ONNX Runtime
 
-macOS-26.7.3-arm64-arm-64bit, 10 cores, Python 3.12.10, gators 1.4.0, polars 2.2.0, xgboost 3.5.0, lightgbm 4.7.0, onnxruntime 1.32.0, onnxmltools 1.17.0. 30 s per fit.
+macOS-26.7.3-arm64-arm-64bit, 10 cores, Python 3.12.10, gators 2.0.0, polars 2.2.0, xgboost 3.5.0, lightgbm 4.7.0, onnxruntime 1.32.0, onnxmltools 1.17.0. 30 s per fit.
 
 ## 1 thread
 

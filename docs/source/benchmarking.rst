@@ -36,7 +36,7 @@ Environment
 * Hardware: Apple M4, 10 cores
 * OS: macOS 26.7.3 (arm64)
 * Python: 3.14.7
-* ``gators`` 1.4.0, ``polars`` 2.1.0, ``scikit-learn`` 1.9.1, ``feature-engine`` 1.9.4, ``pandas`` 3.1.1
+* ``gators`` 2.0.0, ``polars`` 2.1.0, ``scikit-learn`` 1.9.1, ``feature-engine`` 1.9.4, ``pandas`` 3.1.1
 
 Results
 -------
@@ -229,7 +229,7 @@ Environment
 -----------
 
 * Hardware/OS/Python: macOS 26.7.3, arm64, Python 3.14.7
-* ``gators`` 1.4.0, ``polars`` 2.1.0, ``onnx`` 1.18.0, ``onnxruntime`` 1.32.0
+* ``gators`` 2.0.0, ``polars`` 2.1.0, ``onnx`` 1.18.0, ``onnxruntime`` 1.32.0
 * Fit rows: 50,000. Serving rows sampled independently (seed=1) up to 100,000; each batch size is the
   first N rows of that serving set.
 
@@ -811,7 +811,7 @@ following the protocol of the `AutoML Benchmark <https://github.com/openml/autom
 datasets, the same 3 folds for every framework, 30 seconds and 10 threads per fit. The normalized score is
 0 for the constant predictor and 1 for the best framework on a dataset.
 
-Apple M4 (10 cores, 24 GB), macOS 26.7.3, Python 3.12.10; gators 1.4.0, xgboost 2.1.4,
+Apple M4 (10 cores, 24 GB), macOS 26.7.3, Python 3.12.10; gators 2.0.0, xgboost 2.1.4,
 lightgbm 4.7.0, autogluon.tabular 1.6.4, flaml 2.8.0, scikit-learn 1.9.1.
 
 .. list-table::
