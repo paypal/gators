@@ -77,6 +77,9 @@ _DATE_FORMATS: list[tuple[Any, str]] = [
     # A literal Z keeps the UTC times naive, so they can be compared with the other columns.
     (pl.Datetime, "%Y-%m-%d %H:%M:%S%.fZ"),
     (pl.Datetime, "%Y-%m-%dT%H:%M:%S%.fZ"),
+    # Offsets such as +02:00, +0200 or +02, also mixed with Z. These parse to zoned UTC times.
+    (pl.Datetime, "%Y-%m-%d %H:%M:%S%.f%#z"),
+    (pl.Datetime, "%Y-%m-%dT%H:%M:%S%.f%#z"),
 ]
 # More date columns than this give no pairwise differences: their number grows quadratically.
 _MAX_PAIRED_DATES = 4
@@ -460,6 +463,9 @@ class FeaturePlanner(_BaseTransformer):
             used = [c for c in columns if c.role != "drop" and c.parse == (dtype, fmt)]
             cast = CastColumns(subset=names(used), dtype=dtype, format=fmt, strict=False)
             add(f"parse_{i}", cast, used)
+            if fmt and fmt.endswith("%#z"):
+                # Without the zone, the UTC times can be compared with the other columns.
+                add(f"to_utc_{i}", CastColumns(subset=names(used), dtype=dtype), used)
 
         self._add_time_steps(add, by_role)
 

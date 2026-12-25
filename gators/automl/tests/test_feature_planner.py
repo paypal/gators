@@ -369,3 +369,19 @@ def test_utc_strings_are_datetimes(fmt):
     parsed = FeaturePlanner().fit_transform(X.select("z"))
     expected = FeaturePlanner().fit_transform(X.select(z="naive"))
     assert_frame_equal(parsed, expected)
+
+
+@pytest.mark.parametrize("sep", ["T", " "])
+@pytest.mark.parametrize("offsets", [["+02:00"], ["-0530"], ["+02"], ["+01:00", "+02:00", "Z"]])
+def test_strings_with_an_offset_are_utc_datetimes(sep, offsets):
+    hours = {"+02:00": 2, "-0530": -5.5, "+02": 2, "+01:00": 1, "Z": 0}
+    utc = [START + dt.timedelta(hours=7 * i) for i in range(200)]
+    used = [offsets[i % len(offsets)] for i in range(200)]
+    local = [t + dt.timedelta(hours=hours[o]) for t, o in zip(utc, used, strict=True)]
+    text = [t.isoformat(sep) + o for t, o in zip(local, used, strict=True)]
+    X = pl.DataFrame({"z": text, "naive": utc})
+    expected = FeaturePlanner().fit_transform(X.with_columns(z="naive"))
+    planner = FeaturePlanner().fit(X)
+    assert planner.plan_["role"].to_list() == ["datetime", "datetime"]
+    assert_frame_equal(planner.transform(X), expected)
+    assert_frame_equal(planner.transform(X[:1]), expected[:1])
