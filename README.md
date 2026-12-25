@@ -130,7 +130,7 @@ so small gaps mean little.
 
 See [`benchmarks/`](benchmarks/) for full methodology, caveats, and raw results.
 
-## �🛠️ What Can Gators Do?
+## 🛠️ What Can Gators Do?
 
 ### 🧹 Data Cleaning (19)
 Clean and prepare your data with powerful transformers:

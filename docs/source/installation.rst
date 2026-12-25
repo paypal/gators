@@ -27,17 +27,13 @@ To also run exported string transformers such as ``NGram`` or ``Length`` (Python
 
     pip install "gators[onnx-extensions]"
 
-With tree-based discretizer support (LightGBM):
-
-.. code-block:: bash
-
-    pip install "gators[tree]"
-
 With automatic training of XGBoost and LightGBM models:
 
 .. code-block:: bash
 
     pip install "gators[automl]"
+
+The ``tree`` extra is kept for compatibility only: ``TreeBasedDiscretizer`` no longer needs LightGBM.
 
 With all optional dependencies:
 

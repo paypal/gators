@@ -825,20 +825,20 @@ lightgbm 4.7.0, autogluon.tabular 1.6.4, flaml 2.8.0, scikit-learn 1.9.1.
      - Failed runs
      - Median fit (s)
      - Median predict (s)
+   * - gators AutoGBT
+     - 1.92
+     - 0.989
+     - 4
+     - 0
+     - 29.9
+     - 0.008
    * - AutoGluon (best_quality)
-     - 1.83
+     - 2.08
      - 0.990
-     - 5
+     - 4
      - 0
      - 31.6
      - 0.459
-   * - gators AutoGBT
-     - 2.00
-     - 0.990
-     - 5
-     - 0
-     - 30.6
-     - 0.011
    * - AutoGluon (medium_quality)
      - 2.67
      - 0.972
@@ -848,22 +848,22 @@ lightgbm 4.7.0, autogluon.tabular 1.6.4, flaml 2.8.0, scikit-learn 1.9.1.
      - 0.042
    * - FLAML
      - 4.33
-     - -0.005
+     - -0.010
      - 0
      - 0
      - 31.2
      - 0.008
    * - XGBoost (default settings)
-     - 5.00
+     - 4.92
      - 0.894
-     - 0
+     - 1
      - 0
      - 0.2
      - 0.003
    * - Random forest (500 trees)
-     - 5.25
+     - 5.17
      - 0.901
-     - 0
+     - 1
      - 0
      - 0.7
      - 0.044
@@ -875,16 +875,13 @@ lightgbm 4.7.0, autogluon.tabular 1.6.4, flaml 2.8.0, scikit-learn 1.9.1.
      - 0.0
      - 0.000
 
-``AutoGBT`` ranks second on mean rank (2.00), between AutoGluon ``best_quality`` (1.83) and
-``medium_quality`` (2.67); its normalized score equals that of ``best_quality`` (0.990). It beats FLAML,
-default XGBoost and the random forest on all 12 datasets. It is best on ``credit-g``, ``churn``, ``car``,
-``okcupid-stem`` and ``abalone``. It predicts faster than AutoGluon (median 0.011 s, against 0.042 s and
-0.459 s).
+``AutoGBT`` has the best mean rank (1.92), just ahead of AutoGluon ``best_quality`` (2.08), and nearly
+the same normalized score (0.989 and 0.990). It beats FLAML on all 12 datasets, and default XGBoost
+and the random forest on 11. It is best on ``car``, ``jungle_chess``, ``okcupid-stem`` and ``abalone``. It
+predicts faster than AutoGluon (median 0.008 s, against 0.042 s and 0.459 s).
 
 AutoML scores by dataset
 ------------------------
-
-Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
 
 .. list-table::
    :header-rows: 1
@@ -904,9 +901,9 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 1,000
      - auc
      - 0.5
-     - 0.8051
+     - **0.8051**
      - 0.769
-     - **0.8086**
+     - 0.804
      - 0.7852
      - 0.7844
      - 0.7981
@@ -915,8 +912,8 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - auc
      - 0.5
      - 0.9011
-     - 0.91
-     - **0.9135**
+     - **0.91**
+     - 0.9098
      - 0.9085
      - 0.9053
      - 0.9091
@@ -926,7 +923,7 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 0.5
      - 0.8425
      - 0.8477
-     - 0.8815
+     - 0.8808
      - 0.8801
      - 0.8813
      - **0.8841**
@@ -936,7 +933,7 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 0.5
      - 0.9141
      - 0.9302
-     - 0.9338
+     - 0.934
      - 0.9319
      - 0.9339
      - **0.9345**
@@ -946,7 +943,7 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 1.564
      - 0.7804
      - 0.9883
-     - 0.7464
+     - 0.766
      - 0.7776
      - 0.7389
      - **0.6744**
@@ -956,7 +953,7 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 0.8324
      - 0.1402
      - 0.02271
-     - **0.003992**
+     - **0.008096**
      - 9.603
      - 0.01728
      - 0.01056
@@ -966,17 +963,17 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 0.9349
      - 0.4407
      - 0.2464
-     - 0.1657
+     - **0.1392**
      - 0.2268
      - 0.2249
-     - **0.1633**
+     - 0.1633
    * - okcupid-stem
      - 50,789
      - logloss
      - 0.7789
      - 0.594
      - 0.6076
-     - **0.5567**
+     - **0.556**
      - 0.5657
      - 0.559
      - 0.5606
@@ -996,7 +993,7 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 82,396
      - 31,044
      - 30,704
-     - 29,108
+     - 28,269
      - 30,998
      - **28,039**
      - 29,020
@@ -1006,7 +1003,7 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 3.247
      - 2.181
      - 2.259
-     - **2.09**
+     - **2.096**
      - 2.147
      - 2.142
      - 2.127
@@ -1016,10 +1013,147 @@ Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
      - 3,990
      - 541.9
      - 541.7
-     - 531.2
+     - 523.6
      - 540.4
      - **518.9**
      - 523.8
+
+Mean over the folds. AUC: higher is better. Log loss and RMSE: lower is better.
+
+AutoML on unseen datasets
+-------------------------
+
+The same comparison on 12 datasets that were not used to develop ``AutoGBT``, with one fold each:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 12 14 10 10 12 12
+
+   * - Framework
+     - Mean rank
+     - Normalized score
+     - Best on
+     - Failed runs
+     - Median fit (s)
+     - Median predict (s)
+   * - gators AutoGBT
+     - 2.17
+     - 0.953
+     - 4
+     - 0
+     - 30.1
+     - 0.009
+   * - AutoGluon (best_quality)
+     - 2.25
+     - 0.946
+     - 4
+     - 0
+     - 31.9
+     - 0.402
+   * - AutoGluon (medium_quality)
+     - 2.50
+     - 0.955
+     - 3
+     - 0
+     - 30.2
+     - 0.055
+   * - FLAML
+     - 4.00
+     - 0.916
+     - 0
+     - 0
+     - 30.8
+     - 0.008
+   * - Random forest (500 trees)
+     - 4.83
+     - 0.873
+     - 1
+     - 0
+     - 0.9
+     - 0.042
+   * - XGBoost (default settings)
+     - 5.25
+     - 0.817
+     - 0
+     - 0
+     - 0.3
+     - 0.003
+   * - Constant predictor
+     - 7.00
+     - 0.000
+     - 0
+     - 0
+     - 0.0
+     - 0.000
+
+``AutoGBT`` again has the best mean rank, but its normalized score is between those of the two
+AutoGluon presets. It beats AutoGluon ``best_quality`` on 5 datasets and ``medium_quality`` on 7. Its
+weakest result is ``socmob`` (RMSE 31.6, against 23.15 for the random forest). The scores of each
+dataset are in ``benchmarks/results/automl/automl_summary.md``.
+
+AutoML with short budgets
+-------------------------
+
+Mean gap of ``AutoGBT`` to the best framework of the frozen reference, which had 30 seconds. 0 is that
+framework and 1 the constant predictor. "Before" is the ``AutoGBT`` of the reference code:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 12 14 10 10 12 12
+
+   * - Datasets
+     - Folds
+     - Budget
+     - Gap, before
+     - Gap, now
+     - Longest fit, before
+     - Longest fit, now
+   * - Development
+     - 3
+     - 1.5 s
+     - 0.032
+     - 0.036
+     - 5.8 s
+     - 1.8 s
+   * - Development
+     - 3
+     - 5 s
+     - 0.027
+     - 0.025
+     - 7.0 s
+     - 5.7 s
+   * - Development
+     - 3
+     - 30 s
+     - 0.010
+     - 0.013
+     - 36.3 s
+     - 35.3 s
+   * - Unseen
+     - 1
+     - 1.5 s
+     - 0.058
+     - 0.093
+     - 52.4 s
+     - 1.8 s
+   * - Unseen
+     - 1
+     - 5 s
+     - 0.056
+     - 0.065
+     - 54.2 s
+     - 5.6 s
+   * - Unseen
+     - 1
+     - 30 s
+     - 0.047
+     - 0.050
+     - 50.7 s
+     - 34.9 s
+
+The budget now covers the whole fit, so fits stay close to it. At 30 seconds the scores are slightly
+behind the earlier version. On the unseen datasets they are clearly behind at 1.5 seconds and
+somewhat at 5 seconds, where the earlier version often ran over the budget.
 
 AutoML caveats
 --------------
@@ -1027,24 +1161,26 @@ AutoML caveats
 * **Short budget.** 30 seconds is far below the 1 and 4 hours of AMLB. AutoGluon ``best_quality`` in
   particular is built for longer runs, so expect other gaps at larger budgets.
 * **Small gaps are noise.** With 3 folds, only consistent differences mean much. Against FLAML,
-  ``AutoGBT`` is better on 32 of the 36 folds, against AutoGluon ``medium_quality`` on 22 and against
-  ``best_quality`` on 19.
+  ``AutoGBT`` is better on 31 of the 36 folds, against AutoGluon ``medium_quality`` on 23 and against
+  ``best_quality`` on 20. The unseen datasets have a single fold.
 * **FLAML on ``car``.** In 2 of 3 folds FLAML selects a LightGBM model with a learning rate of 1.0,
   which diverges when it is refitted on all rows (log loss 16.4 and 12.4). Plain LightGBM with the
   same parameters diverges too. The scores are kept, and they alone pull the normalized score of
-  FLAML down to -0.005. Without ``car`` it is 0.957, against 0.989 for ``AutoGBT``, which still ranks
-  second on mean rank (2.09).
-* **Overruns.** ``AutoGBT`` stops its search at the budget but refits the best model afterwards. Its
-  slowest fit took 36 seconds, against 34 for AutoGluon and 43 for FLAML.
+  FLAML down to -0.010. Without ``car`` it is 0.957, against 0.988 for ``AutoGBT``, which still has
+  the best mean rank (2.00).
+* **Overruns.** The budget of ``AutoGBT`` includes the final refit, whose time is estimated. Its
+  slowest 30-second fit took 35 seconds, against 34 for AutoGluon and 43 for FLAML.
 * **Datasets used in development.** ``AutoGBT`` was improved after earlier runs of this benchmark: a
-  better search, then LightGBM, then pair features. The changes were checked on other folds of the
-  same 12 datasets, whose training rows include the test rows used here, so its scores may be
-  slightly optimistic. The rule that keeps or drops the pair features was also checked on 8 other
+  better search, then LightGBM, then pair features, then the whole-fit budget. The changes were
+  checked on the same 12 datasets, some of them on the folds used here, so its scores there may be
+  optimistic. The unseen datasets are the fairer comparison, though not a perfectly
+  clean one: their results led to one change, removing a step that tested settings on one fold. The rule that keeps or drops the pair features was also checked on 8 other
   AMLB datasets. The other frameworks were not rerun.
 * **Not the official AMLB results.** The folds are not the official OpenML splits, and 12 datasets
   are a small part of the suites.
-* **One final model.** ``AutoGBT`` keeps the best single XGBoost or LightGBM model, while AutoGluon
-  combines several model families.
+* **One final model.** ``AutoGBT`` runs with its default of a single XGBoost or LightGBM model, while
+  AutoGluon combines several model families. ``ensemble_size=5`` blends several models: at 30 seconds
+  its gap was 0.048 against 0.050 on the unseen datasets, and its predictions took longer.
 
 AutoML prediction time: Python vs ONNX
 --------------------------------------
@@ -1122,6 +1258,8 @@ models, are the exceptions: there ONNX is faster at every size,
 on one and on ten threads. For single rows, open the session
 with one thread, as ten threads were slower on every dataset.
 
+* The models were fitted before the whole-fit budget and the early pair decision were added, and
+  were not timed again.
 * One model per dataset was timed. The model type, its number of trees and its features differ
   between the datasets, so this does not compare XGBoost with LightGBM.
 * ``jungle_chess`` was fitted and timed again after the run, because the computer went to sleep during

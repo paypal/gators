@@ -10,6 +10,7 @@
 
    installation
    quickstart
+   upgrading
 
 .. toctree::
    :maxdepth: 2
@@ -45,9 +46,10 @@ Key Features
 * 🔄 **Unified API**: Consistent sklearn-style ``.fit()`` and ``.transform()`` interface
 * 📦 **Production Ready**: Deploy the same Python code from notebook to production
 * 🎯 **Comprehensive**: 136 preprocessing transformers across 12 categories
-* 🔗 **Pipeline Support**: Chain transformers seamlessly with the Pipeline class
+* 🔗 **Pipeline Support**: Chain transformers, and a final model if you want one, with the Pipeline class
 * 💤 **Lazy Execution**: ``transform`` on a Polars ``LazyFrame`` returns a ``LazyFrame``, so a fitted pipeline runs as one optimised Polars query, streaming included
-* 📤 **ONNX Export**: Export fitted pipelines to ONNX for low-latency inference (most transformers supported; string transformers that need tokenization or fuzzy matching, and steps that read other rows or remove rows, can't convert)
+* 📤 **ONNX Export**: Export fitted pipelines to ONNX for low-latency inference (most transformers supported; steps that read other rows, remove rows or take list columns can't convert)
+* 🤖 **AutoML**: :class:`~gators.automl.AutoGBT` chooses the preprocessing, tunes XGBoost and LightGBM, and exports both as one ONNX graph
 * 🎓 **Easy to Learn**: If you know sklearn, you already know Gators
 
 Benchmarks
@@ -132,61 +134,61 @@ Polars (a speedup below 1x means ONNX is slower):
      - 100,000 rows: ONNX (ms)
      - ONNX speedup
    * - Impute, scale
-     - 0.33
+     - 0.34
      - 0.19
-     - 1.7x
-     - 0.69
-     - 0.55
+     - 1.8x
+     - 0.68
+     - 0.53
      - 1.3x
    * - Impute, clip, discretize
-     - 0.96
-     - 0.29
-     - 3.3x
-     - 1.71
-     - 2.39
-     - 0.72x
+     - 0.93
+     - 0.27
+     - 3.5x
+     - 1.68
+     - 1.35
+     - 1.2x
    * - Impute, one-hot encode, scale
-     - 1.16
-     - 0.47
-     - 2.5x
-     - 4.07
-     - 3.45
+     - 1.17
+     - 0.48
+     - 2.4x
+     - 4.08
+     - 3.49
      - 1.2x
    * - Impute, quantile transform
-     - 1.00
-     - 0.24
-     - 4.1x
-     - 9.19
-     - 18.3
+     - 1.01
+     - 0.23
+     - 4.4x
+     - 9.05
+     - 18.2
      - 0.50x
    * - Text flags, repeated texts
-     - 0.39
+     - 0.44
      - 0.19
-     - 2.1x
-     - 6.82
-     - 5.21
+     - 2.3x
+     - 6.83
+     - 5.08
      - 1.3x
    * - TF-IDF, repeated texts
-     - 2.11
-     - 0.29
-     - 7.3x
-     - 21.1
-     - 5.38
+     - 2.09
+     - 0.28
+     - 7.4x
+     - 21.0
+     - 5.32
      - 3.9x
    * - Text flags, mostly unique texts
-     - 0.45
-     - 0.19
-     - 2.4x
-     - 7.08
-     - 146.2
+     - 0.38
+     - 0.17
+     - 2.3x
+     - 7.21
+     - 144.3
      - 0.05x
    * - TF-IDF, mostly unique texts
-     - 2.07
-     - 0.25
-     - 8.2x
+     - 2.06
+     - 0.27
+     - 7.5x
      - 22.1
-     - 94.6
-     - 0.23x
+     - 92.6
+     - 0.24x
 
 ONNX is faster on single rows in every pipeline. On large batches it depends on the
 pipeline, and Polars is much faster on text that rarely repeats, because ``run_session``
@@ -196,6 +198,8 @@ longer at 100,000 rows.
 
 Measured on an Apple M4; see
 :doc:`benchmarking` for full methodology, environment details, and reproduction instructions.
+
+Upgrading from 1.4? See :doc:`upgrading` for the breaking changes in 2.0.0.
 
 Quick Start
 ===========
