@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import importlib
 import math
 import pickle
 import sys
@@ -13,7 +14,10 @@ from sklearn.model_selection import GroupKFold, KFold, TimeSeriesSplit, cross_va
 from gators.automl import AutoGBT, FeaturePlanner
 from gators.automl.auto_gbt import (
     _RANGES,
+    _ALIASES,
+    _FIRST_TRIAL,
     _blend,
+    _blend_sample,
     _clear_gain,
     _draw,
     _validation_score,
@@ -175,8 +179,71 @@ def test_patience_follows_the_learning_rate():
     auto = AutoGBT(early_stopping_rounds=50)
     rates = [None, 0.02, 0.1, 0.2, 0.3, 1.0]
     assert [auto._patience({"learning_rate": r}) for r in rates] == [50, 50, 50, 25, 17, 10]
-    assert auto._patience({"learning_rate": None, "eta": 0.2}) == 25
     assert AutoGBT(early_stopping_rounds=5)._patience({"learning_rate": 0.3}) == 5
+
+
+@pytest.mark.parametrize(
+    "model, params, names",
+    [
+        ("xgboost", {"eta": 0.01, "lambda": 9.0, "alpha": 3.0}, ["learning_rate", "reg_lambda"]),
+        ("lightgbm", {"eta": 0.01, "lambda_l2": 9.0}, ["learning_rate", "reg_lambda"]),
+    ],
+)
+def test_aliases_in_model_params_win(X, labels, model, params, names):
+    options = {**FAST, "n_trials": 8, "pair_features": False}
+    auto = AutoGBT(model=model, model_params=params, **options).fit(X, labels)
+    assert not {*names, *params} & set(auto.leaderboard_.columns)
+    fitted = auto.best_pipeline_.steps[-1][1].get_params()
+    assert [fitted[name] for name in names] == [0.01, 9.0]
+    assert auto.get_params()["model_params"] == params
+
+
+def test_aliases_match_the_library():
+    config = getattr(importlib.import_module("lightgbm.basic"), "_ConfigAliases", None)
+    if not hasattr(config, "_get_all_param_aliases"):
+        pytest.skip("this LightGBM does not list its aliases")
+    groups = [{name, *aliases} for name, aliases in config._get_all_param_aliases().items()]
+    for alias, name in _ALIASES["lightgbm"].items():
+        assert any({alias, name} <= group for group in groups), alias
+
+
+def test_alias_in_search_space(X, labels):
+    options = {**FAST, "pair_features": False, "model": "xgboost"}
+    space = {"eta": [0.1, 0.2], "max_depth": [2]}
+    auto = AutoGBT(search_space=space, **options).fit(X, labels)
+    assert sorted(auto.leaderboard_["learning_rate"]) == [0.1, 0.2]
+    fixed = AutoGBT(search_space=space, model_params={"learning_rate": 0.3}, **options)
+    assert "learning_rate" not in fixed.fit(X, labels).leaderboard_.columns
+
+
+def test_deadline_keeps_the_best_round(library):
+    # Labels that are mostly noise, so that the loss soon rises, and no early stopping.
+    rng = np.random.default_rng(0)
+    values = rng.normal(size=(1000, 10)).astype(np.float32)
+    y = (values[:, 0] + 2 * rng.normal(size=1000) > 0).astype(int)
+    fold = {
+        "X": values[:500],
+        "y": y[:500],
+        "sample_weight": None,
+        "X_valid": values[500:],
+        "y_valid": y[500:],
+        "weight_valid": None,
+    }
+    module = importlib.import_module(library)
+    auto = AutoGBT(model=library, early_stopping_rounds=1_000_000, n_jobs=1)
+    auto._task, auto._metric = "binary", "logloss"
+
+    def best_round(n_estimators, deadline):
+        model = auto._make_model(module, library, _FIRST_TRIAL[library], n_estimators)
+        return auto._fit_fold(module, library, model, fold, deadline), model
+
+    expected, full = best_round(200, math.inf)
+    assert expected < 100
+    cut, model = best_round(1_000_000, time.perf_counter() + 1.5)
+    assert cut == expected
+    np.testing.assert_allclose(
+        model.predict_proba(fold["X_valid"]), full.predict_proba(fold["X_valid"])
+    )
 
 
 def test_auto_uses_the_installed_library(X, labels, monkeypatch):
@@ -242,6 +309,29 @@ def test_splitters_and_groups(X, labels, signal):
     AutoGBT(**{**FAST, "cv": GroupKFold(4)}).fit(X, labels, groups=groups)
 
 
+@pytest.mark.parametrize("task", ["binary", "regression"])
+def test_groups_stay_in_one_fold(X, labels, signal, task):
+    groups = pl.Series([f"g{i % 30}" for i in range(N)])
+    y = labels if task == "binary" else pl.Series(signal)
+    auto = AutoGBT(**FAST)
+    splits = auto._split(X, auto._prepare_target(X, y), groups)
+    assert len(splits) == 3
+    values = groups.to_numpy()
+    for train, valid in splits:
+        assert not set(values[train]) & set(values[valid])
+    assert sorted(np.concatenate([valid for _, valid in splits])) == list(range(N))
+    auto.fit(X, y, groups=groups)
+
+
+def test_few_groups(X, labels, signal):
+    with pytest.warns(UserWarning, match="2 groups; using 2 folds instead of 3"):
+        AutoGBT(**FAST).fit(X, signal, groups=np.arange(N) % 2)
+    with pytest.raises(ValueError, match="single group"):
+        AutoGBT(**FAST).fit(X, labels, groups=np.zeros(N))
+    with pytest.raises(ValueError, match="one group per row"):
+        AutoGBT(**FAST).fit(X, labels, groups=[1, 2])
+
+
 def test_sample_weight_changes_the_model(X, labels, binary, library):
     weight = np.where(labels.to_numpy() == "yes", 20.0, 1.0)
     weighted = AutoGBT(model=library, **FAST).fit(X, labels, sample_weight=weight)
@@ -281,6 +371,7 @@ def test_rare_class_reduces_folds(X):
         (["a", "b"] * (N // 2), {"task": "regression"}, "must be numeric"),
         (["rare"] + ["a"] * (N - 1), {}, "single row"),
         (["a"] * (N // 2) + ["b"] * (N // 2), {"cv": KFold(2)}, "miss a class"),
+        ([0.0, 1.5, 2.5] * (N // 3), {"metric": "mape"}, "target is 0"),
     ],
 )
 def test_invalid_targets(X, y, options, match):
@@ -297,6 +388,7 @@ def test_invalid_targets(X, y, options, match):
         ({"model": "xgboost", "model_params": {"n_estimators": 5}}, ValueError),
         ({"model_params": {"max_depth": 5}}, ValueError),
         ({"model": "catboost"}, ValueError),
+        ({"model": "xgboost", "model_params": {"eta": 0.1, "learning_rate": 0.2}}, ValueError),
         ({"n_trials": 0}, ValueError),
     ],
 )
@@ -595,6 +687,47 @@ def test_blend_weights():
     members = _blend(trials, trials[0], folds, "rmse", False, 3)
     assert [(round(share, 3), t["trial"]) for share, t in members] == [(0.667, 0), (0.333, 1)]
     assert [t["trial"] for _, t in _blend(trials, trials[0], folds, "rmse", False, 1)] == [0]
+
+
+@pytest.mark.parametrize("metric", ["auc", "aucpr", "logloss"])
+def test_blend_sees_a_rare_class(metric):
+    # None of the few positives is on an evenly spaced row.
+    n = 60_000
+    y = np.zeros(n, dtype=int)
+    y[[i for i in range(1, n, 2000) if i % 13]] = 1
+    folds = {0: {"y_valid": y, "weight_valid": None}}
+
+    def trial(number):
+        noise = np.random.default_rng(number).random(n)
+        p = np.clip(0.3 * y + 0.6 * noise, 0.001, 0.999)
+        predicted = np.column_stack([1 - p, p]).astype(np.float32)
+        return {
+            "trial": number,
+            "pair_features": False,
+            "n_folds": 1,
+            "mean_score": _validation_score(metric, y, predicted, None),
+            "folds": {0: {"predicted": predicted}},
+        }
+
+    higher = metric != "logloss"
+    trials = [trial(k) for k in range(3)]
+    best = (max if higher else min)(trials, key=lambda t: t["mean_score"])
+    members = _blend(trials, best, folds, metric, higher, 3)
+    assert len(members) > 1
+    # The sample ranks the models like all rows do.
+    blend = sum(share * t["folds"][0]["predicted"] for share, t in members)
+    score = _validation_score(metric, y, blend, None)
+    assert score > best["mean_score"] if higher else score < best["mean_score"]
+
+
+@pytest.mark.parametrize("weight", [None, np.full(60_000, 2.0)])
+def test_blend_sample_weights_restore_the_class_shares(weight):
+    y = np.zeros(60_000, dtype=int)
+    y[:30] = 1
+    rows, weights = _blend_sample(y, weight, 2)
+    assert len(rows) < 6_000
+    assert y[rows].sum() == 30
+    assert abs(np.average(y[rows], weights=weights) - y.mean()) < 1e-10
 
 
 @pytest.mark.parametrize("impute", ["mean", None])

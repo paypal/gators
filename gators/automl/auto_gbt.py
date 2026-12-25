@@ -24,7 +24,13 @@ from sklearn.metrics import (
     r2_score,
     roc_auc_score,
 )
-from sklearn.model_selection import KFold, ParameterSampler, StratifiedKFold
+from sklearn.model_selection import (
+    GroupKFold,
+    KFold,
+    ParameterSampler,
+    StratifiedGroupKFold,
+    StratifiedKFold,
+)
 from sklearn.utils.metaestimators import available_if
 
 from ..encoders import LabelEncoder
@@ -119,6 +125,40 @@ _RANGES: dict[str, dict[str, tuple[float, float, bool]]] = {
     },
 }
 _INTEGERS = {"max_depth", "num_leaves", "min_child_samples"}
+# Other names that the libraries accept for the parameters that this module sets, searches or reads.
+_ALIASES: dict[str, dict[str, str]] = {
+    "xgboost": {
+        "eta": "learning_rate",
+        "alpha": "reg_alpha",
+        "lambda": "reg_lambda",
+        "min_split_loss": "gamma",
+    },
+    "lightgbm": {
+        alias: name
+        for name, aliases in {
+            "learning_rate": ("eta", "shrinkage_rate"),
+            "num_leaves": ("num_leaf", "max_leaves", "max_leaf", "max_leaf_nodes"),
+            "min_child_samples": (
+                "min_data_in_leaf",
+                "min_data_per_leaf",
+                "min_data",
+                "min_samples_leaf",
+            ),
+            "subsample": ("bagging_fraction", "bagging", "sub_row"),
+            "subsample_freq": ("bagging_freq",),
+            "colsample_bytree": ("feature_fraction", "sub_feature"),
+            "reg_lambda": ("lambda_l2", "lambda", "l2_regularization"),
+            "reg_alpha": ("lambda_l1", "l1_regularization"),
+            "objective": ("objective_type", "application", "app", "loss"),
+            "boosting_type": ("boosting", "boost"),
+            "is_unbalance": ("unbalance", "unbalanced_sets"),
+            "monotone_constraints": ("mc", "monotone_constraint", "monotonic_cst"),
+            "device": ("device_type",),
+            "verbosity": ("verbose",),
+        }.items()
+        for alias in aliases
+    },
+}
 # Random trials before the search starts to refine the best setting.
 _N_EXPLORE = 5
 # Settings that are tried side by side. The size does not follow the number of threads,
@@ -238,10 +278,10 @@ class AutoGBT(_BaseTransformer):
     (see ``FeaturePlanner``), tunes XGBoost and LightGBM by cross-validation with early stopping,
     then refits the preprocessing and the best model on all rows. The search tries a default
     setting of each library and a few random ones, and then alternates between small changes to
-    the best setting and new random ones. It scores several settings at once on a single fold, and
-    cross-validates only the best of them on all folds. It also decides whether to add features
-    made of pairs of columns (see ``pair_features``). With ``ensemble_size`` above 1, the
-    predictions are the weighted average of several of the models that the search tried.
+    the best setting and new random ones. It runs several settings side by side, each on
+    all folds. It also decides whether to add features made of pairs of columns (see
+    ``pair_features``). With ``ensemble_size`` above 1, the predictions are the weighted average
+    of several of the models that the search tried.
 
     In each fold the preprocessing is fitted on the training rows only, and target encodings of
     those rows are out of fold, so the target does not leak into the scores.
@@ -261,8 +301,8 @@ class AutoGBT(_BaseTransformer):
         ``"error"``. Regression: ``"rmse"`` (default), ``"mae"``, ``"mape"``.
     n_trials : int, default=20
         Number of hyperparameter settings to try, all libraries included. The first one of each
-        library is a fixed default setting. After these, only the settings that rank among the best
-        ones on a first fold are run on the others.
+        library is a fixed default setting. Each one is run on all folds, unless ``time_budget``
+        runs out.
     time_budget : float or None, default=None
         Seconds that ``fit`` aims to take, refit included. The search starts with fast settings on
         a single fold, stops the models that would leave no time for the refit, and keeps them with
@@ -270,8 +310,8 @@ class AutoGBT(_BaseTransformer):
         trained, so ``fit`` can take longer on large data. The result depends on the machine.
     cv : int or splitter, default=5
         Number of shuffled folds, stratified for classification, or any scikit-learn splitter.
-        Use ``TimeSeriesSplit`` for rows in time order, and ``GroupKFold`` with
-        ``fit(groups=)`` when rows of one entity must stay together.
+        With ``fit(groups=)``, a number also keeps the rows of each group in one fold. Use
+        ``TimeSeriesSplit`` for rows in time order.
     max_estimators : int, default=2000
         Largest number of boosting rounds.
     early_stopping_rounds : int, default=50
@@ -283,7 +323,8 @@ class AutoGBT(_BaseTransformer):
         library the parameters belong to.
     model_params : dict or None, default=None
         Fixed parameters, such as ``{"device": "cuda"}`` or ``{"scale_pos_weight": 10}``. They
-        take precedence over the search. It needs ``model`` too.
+        take precedence over the search, also under another name of the library, such as ``eta``
+        for ``learning_rate``. It needs ``model`` too.
     planner : FeaturePlanner or None, default=None
         Preprocessing options. Its ``task`` and ``pair_features`` are replaced by those of this
         estimator.
@@ -400,6 +441,17 @@ class AutoGBT(_BaseTransformer):
         for option in ("search_space", "model_params"):
             if clash := sorted(reserved & set(getattr(self, option) or {})):
                 raise ValueError(f"{option} cannot set {clash}: use the parameters of AutoGBT.")
+            self._named(option)
+
+    def _named(self, option: Literal["search_space", "model_params"]) -> dict[str, Any]:
+        """Return the parameters of ``option`` under the names that this module uses."""
+        named: dict[str, Any] = {}
+        for key, value in (getattr(self, option) or {}).items():
+            name = _ALIASES.get(self.model, {}).get(key, key)
+            if name in named:
+                raise ValueError(f"{option} sets {name!r} twice, under two of its names.")
+            named[name] = value
+        return named
 
     # Fitted attributes
 
@@ -445,8 +497,9 @@ class AutoGBT(_BaseTransformer):
     def leaderboard_(self) -> pl.DataFrame:
         """One row per trial: library, weight, scores, folds, rounds, seconds, pairs, parameters.
 
-        The trials run on all folds come first, best first. The others were stopped earlier, and
-        their scores on fewer folds do not compare with those. ``seconds`` adds up the folds, and
+        The trials run on all folds come first, best first. Those that ``time_budget`` or the
+        rejection of the pair features stopped earlier follow: their scores on fewer folds do not
+        compare with the others. ``seconds`` adds up the folds, and
         ``weight`` is the share of the trial in the blend.
         """
         self.check_is_fitted()
@@ -502,7 +555,8 @@ class AutoGBT(_BaseTransformer):
         sample_weight : array-like or None, default=None
             One weight per row, used by the encoders, the model and the validation metric.
         groups : array-like or None, default=None
-            One group per row, passed to the ``cv`` splitter.
+            One group per row, such as a customer. If ``cv`` is a number, the rows of a group stay
+            in one fold; a splitter gets the groups and decides.
 
         Returns
         -------
@@ -559,10 +613,13 @@ class AutoGBT(_BaseTransformer):
 
         best = _best_trial(trials, higher)
         if best is None:
-            raise ValueError(
-                f"AutoGBT: no trial has a finite {self._metric}. A validation fold may hold a "
-                "single class; use fewer or stratified folds."
-            )
+            if self._metric == "mape":
+                hint = " It is undefined where the target is 0: use 'mae' or 'rmse' instead."
+            elif self._task == "regression":
+                hint = ""
+            else:
+                hint = " A validation fold may miss a class; use fewer or stratified folds."
+            raise ValueError(f"AutoGBT: no trial has a finite {self._metric}.{hint}")
         prepared = folds[best["pair_features"]]
         members = [(1.0, best)]
         stacker = None
@@ -633,7 +690,7 @@ class AutoGBT(_BaseTransformer):
 
     def _can_stack(self) -> bool:
         """Whether the parameters allow trees to correct the predictions."""
-        chosen = {*(self.model_params or {}), *(self.search_space or {})}
+        chosen = {*self._named("model_params"), *self._named("search_space")}
         return self.ensemble_size > 1 and not chosen & _NOT_STACKED
 
     def _fit_stacker(
@@ -817,33 +874,53 @@ class AutoGBT(_BaseTransformer):
             plans[pairs] = (Pipeline(steps=[*steps, handoff]), planner.plan_)
         return plans
 
-    def _splitter(self, y: pl.Series) -> Any:
-        """Return the splitter, with fewer folds if a class is too rare for ``cv`` of them."""
+    def _splitter(self, y: pl.Series, groups: Any) -> Any:
+        """Return the splitter, with fewer folds if a class is too rare for ``cv`` of them.
+
+        With ``groups``, a class or a regression target needs as many groups as folds.
+        """
         if not isinstance(self.cv, int):
             return self.cv
-        if self._task == "regression":
+        is_regression = self._task == "regression"
+        if is_regression and groups is None:
             return KFold(self.cv, shuffle=True, random_state=self.random_state)
-        rarest = int(y.value_counts()["count"].min())  # type: ignore[arg-type]
+        unit = "row" if groups is None else "group"
+        subject = "the target" if is_regression else "the rarest class"
+        labels = pl.repeat(0, len(y), eager=True) if is_regression else y
+        if groups is not None:
+            codes = np.unique(groups, return_inverse=True)[1]
+            labels = pl.DataFrame({"y": labels, "group": codes}).unique()["y"]
+        rarest = int(labels.value_counts()["count"].min())  # type: ignore[arg-type]
         if rarest < 2:
+            what = "the target" if is_regression else "a class"
+            advice = "" if is_regression else " Merge or remove the rare classes."
             raise ValueError(
-                "AutoGBT: a class has a single row, so it cannot be both trained on and "
-                "validated. Merge or remove the rare classes."
+                f"AutoGBT: {what} has a single {unit}, so it cannot be both trained on and "
+                f"validated.{advice}"
             )
         if rarest < self.cv:
             warnings.warn(
-                f"AutoGBT: the rarest class has {rarest} rows; using {rarest} folds instead of "
+                f"AutoGBT: {subject} has {rarest} {unit}s; using {rarest} folds instead of "
                 f"{self.cv}.",
                 UserWarning,
                 stacklevel=4,
             )
         n_splits = min(self.cv, rarest)
-        return StratifiedKFold(n_splits, shuffle=True, random_state=self.random_state)
+        if is_regression:
+            return GroupKFold(n_splits)
+        splitter = StratifiedKFold if groups is None else StratifiedGroupKFold
+        return splitter(n_splits, shuffle=True, random_state=self.random_state)
 
     def _split(self, X: pl.DataFrame, y: pl.Series, groups: Any) -> list[tuple[Any, Any]]:
         """Return the rows of each fold, drawn once so that all trials share them."""
         labels = y.to_numpy()
         n_classes = 0 if self._task == "regression" else int(labels.max()) + 1
-        splits = list(self._splitter(y).split(np.zeros((X.height, 1)), labels, groups))
+        if groups is not None and isinstance(self.cv, int):
+            groups = np.asarray(groups)
+            if groups.shape != (X.height,):
+                raise ValueError("AutoGBT: groups must have one group per row of X.")
+        splitter = self._splitter(y, groups)
+        splits = list(splitter.split(np.zeros((X.height, 1)), labels, groups))
         for train, _ in splits:
             if n_classes and len(np.unique(labels[train])) < n_classes:
                 raise ValueError(
@@ -888,9 +965,9 @@ class AutoGBT(_BaseTransformer):
         ``choices`` holds the possible values of the second one, and ``trials`` the results so far.
         """
         higher = _METRICS[cast(str, self._task)][self._metric][2]
-        fixed = set(self.model_params or {})
+        fixed = set(self._named("model_params"))
         if self.search_space is not None:
-            space = {k: v for k, v in self.search_space.items() if k not in fixed}
+            space = {k: v for k, v in self._named("search_space").items() if k not in fixed}
             if len(choices) > 1:
                 space["pair_features"] = choices
             n_random = self.n_trials
@@ -948,11 +1025,11 @@ class AutoGBT(_BaseTransformer):
 
     def _is_sequential(self) -> bool:
         """Whether the models must be trained one after another."""
-        options = self.model_params or {}
+        options = self._named("model_params")
         return bool(
             str(options.get("device") or "cpu") != "cpu"
             or options.get("callbacks")
-            or "device" in (self.search_space or {})
+            or "device" in self._named("search_space")
         )
 
     def _n_threads(self, library: str, cells: int, n_parallel: int = 1) -> int:
@@ -966,6 +1043,7 @@ class AutoGBT(_BaseTransformer):
         """Return an unfitted model of ``library``."""
         task = cast(str, self._task)
         prefix = "XGB" if library == "xgboost" else "LGBM"
+        fixed = self._named("model_params")
         cls = getattr(module, prefix + ("Regressor" if task == "regression" else "Classifier"))
         defaults: dict[str, Any] = {
             "objective": _OBJECTIVES[library]["mae" if self._metric == "mae" else task],
@@ -982,17 +1060,17 @@ class AutoGBT(_BaseTransformer):
                 "deterministic": True,
                 "verbosity": -1,
             }
-            if "force_col_wise" not in (self.model_params or {}):
+            if "force_col_wise" not in fixed:
                 # Otherwise LightGBM times both layouts, and the choice can change the result.
                 defaults["force_row_wise"] = True
-        return cls(**{**defaults, **params, **(self.model_params or {})}, n_estimators=n_estimators)
+        return cls(**{**defaults, **params, **fixed}, n_estimators=n_estimators)
 
     def _patience(self, params: dict[str, Any]) -> int:
         """Return the rounds without improvement that stop the boosting.
 
         Large steps reach the best round sooner, and need fewer rounds to show that it is past.
         """
-        rate = params.get("eta") or params.get("learning_rate") or 0.1
+        rate = params.get("learning_rate") or 0.1
         scaled = max(10, round(self.early_stopping_rounds * 0.1 / max(rate, 0.1)))
         return min(self.early_stopping_rounds, scaled)
 
@@ -1023,9 +1101,19 @@ class AutoGBT(_BaseTransformer):
             )
             return int(model.best_iteration) + 1
 
+        best: tuple[int, Any] = (0, None)
+        is_dart = model.get_params().get("boosting_type") == "dart"
+
         def stop_at_deadline(env: Any) -> None:
+            # The first metric is the one that early stopping follows. Later rounds of DART change
+            # the earlier trees, so its best round cannot be recovered: keep the last one.
+            nonlocal best
+            _, _, value, higher, *_ = env.evaluation_result_list[0]
+            top = best[1][0][2] if best[1] else None
+            if top is None or is_dart or (value > top if higher else value < top):
+                best = env.iteration, env.evaluation_result_list
             if time.perf_counter() > deadline:
-                raise module.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+                raise module.callback.EarlyStopException(*best)
 
         if "eval_X" in inspect.signature(model.fit).parameters:
             # LightGBM deprecated `eval_set` in favour of these.
@@ -1409,6 +1497,25 @@ def _best_trial(trials: list[dict[str, Any]], higher: bool) -> dict[str, Any] | 
     )
 
 
+def _blend_sample(y: np.ndarray, weight: Any, n_classes: int) -> tuple[Any, Any]:
+    """Return enough validation rows to weigh a few models, and their weights.
+
+    The rows are evenly spaced, within each class for a classification, so that a rare class is not
+    left out. The weights then make up for the larger share of the rare classes.
+    """
+    if len(y) < _BLEND_ROWS:
+        return slice(None), weight
+    if not n_classes:
+        kept = slice(None, None, 1 + len(y) // _BLEND_ROWS)
+        return kept, None if weight is None else weight[kept]
+    counts = np.bincount(y, minlength=n_classes)
+    steps = 1 + counts // max(1, _BLEND_ROWS // n_classes)
+    rows = np.sort(np.concatenate([np.flatnonzero(y == k)[::step] for k, step in enumerate(steps)]))
+    kept_counts = np.bincount(y[rows], minlength=n_classes)
+    share = (counts / np.maximum(kept_counts, 1))[y[rows]]
+    return rows, share if weight is None else share * weight[rows]
+
+
 def _blend(
     trials: list[dict[str, Any]],
     best: dict[str, Any],
@@ -1434,15 +1541,18 @@ def _blend(
     candidates.sort(key=lambda t: sign * t["mean_score"], reverse=True)
     candidates = candidates[:_N_CANDIDATES]
 
-    # Evenly spaced rows, which is enough to weigh a few models.
-    rows = {
-        i: slice(None, None, 1 + len(folds[i]["y_valid"]) // _BLEND_ROWS) for i in best["folds"]
+    n_classes = (
+        0
+        if metric in ("rmse", "mae", "mape")
+        else next(iter(best["folds"].values()))["predicted"].shape[1]
+    )
+    samples = {
+        i: _blend_sample(folds[i]["y_valid"], folds[i]["weight_valid"], n_classes)
+        for i in best["folds"]
     }
+    rows = {i: kept for i, (kept, _) in samples.items()}
+    weights = {i: weight for i, (_, weight) in samples.items()}
     true = {i: folds[i]["y_valid"][kept] for i, kept in rows.items()}
-    weights = {
-        i: None if folds[i]["weight_valid"] is None else folds[i]["weight_valid"][kept]
-        for i, kept in rows.items()
-    }
     by_number = {t["trial"]: t for t in candidates}
 
     def score(total: dict[int, Any], n: int) -> float:
