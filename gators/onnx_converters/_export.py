@@ -209,7 +209,9 @@ def _temporal_sources(
             sources |= dict.fromkeys(names, masked)
     # Any other temporal column goes through unchanged, or is cast in place.
     return {
-        col: found for col in output_cols if (found := sources.get(col, [col] if col in masks else []))
+        col: found
+        for col in output_cols
+        if (found := sources.get(col, [col] if col in masks else []))
     }
 
 
