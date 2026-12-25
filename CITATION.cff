@@ -5,8 +5,8 @@ authors:
     given-names: "Charles"
     email: "cpoli@paypal.com"
 title: "Gators: Lightning-Fast ML Preprocessing with Polars"
-version: 1.0.0
-date-released: 2026-01-01
+version: 2.0.0
+date-released: 2026-12-25
 url: "https://github.com/paypal/gators"
 repository-code: "https://github.com/paypal/gators"
 license: Apache-2.0
