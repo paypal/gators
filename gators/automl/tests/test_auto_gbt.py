@@ -211,9 +211,11 @@ def test_alias_in_search_space(X, labels):
     options = {**FAST, "pair_features": False, "model": "xgboost"}
     space = {"eta": [0.1, 0.2], "max_depth": [2]}
     auto = AutoGBT(search_space=space, **options).fit(X, labels)
-    assert sorted(auto.leaderboard_["learning_rate"]) == [0.1, 0.2]
+    assert sorted(auto.leaderboard_["eta"]) == [0.1, 0.2]
+    assert "learning_rate" not in auto.leaderboard_.columns
+    assert auto.best_params_["eta"] == auto.best_pipeline_[-1].learning_rate
     fixed = AutoGBT(search_space=space, model_params={"learning_rate": 0.3}, **options)
-    assert "learning_rate" not in fixed.fit(X, labels).leaderboard_.columns
+    assert not {"eta", "learning_rate"} & set(fixed.fit(X, labels).leaderboard_.columns)
 
 
 def test_deadline_keeps_the_best_round(library):
@@ -784,3 +786,114 @@ def test_to_onnx_without_onnxmltools(binary, monkeypatch):
     monkeypatch.setitem(sys.modules, "onnxmltools", None)
     with pytest.raises(ImportError, match=r"gators\[onnx\]"):
         binary.to_onnx()
+
+
+@pytest.mark.parametrize(
+    "model, name",
+    [
+        ("lightgbm", "num_iterations"),
+        ("lightgbm", "early_stopping_round"),
+        ("lightgbm", "metric"),
+        ("lightgbm", "num_threads"),
+        ("lightgbm", "seed"),
+        ("xgboost", "seed"),
+        ("xgboost", "nthread"),
+    ],
+)
+@pytest.mark.parametrize("option", ["model_params", "search_space"])
+def test_aliases_of_reserved_parameters(model, name, option):
+    with pytest.raises(ValueError, match=f"cannot set \\['{name}'\\]"):
+        AutoGBT(model=model, **{option: {name: [5]}})
+
+
+@pytest.mark.parametrize("name", ["pair_features", "model", "mean_score", "weight"])
+def test_leaderboard_columns_are_not_parameters(name):
+    with pytest.raises(ValueError, match="cannot set"):
+        AutoGBT(model="xgboost", search_space={name: [1, 2]})
+
+
+@pytest.mark.parametrize("seed", [-1, 2**32])
+def test_invalid_random_state(seed):
+    with pytest.raises(ValueError, match="random_state"):
+        AutoGBT(random_state=seed)
+
+
+def test_array_in_search_space(X, labels, recwarn):
+    space = {"max_depth": np.array([2, 3])}
+    auto = AutoGBT(model="xgboost", search_space=space, **{**FAST, "n_trials": 9})
+    assert auto.set_params(pair_features=False).fit(X, labels).leaderboard_.height == 2
+    assert not [w for w in recwarn if "total space" in str(w.message)]
+
+
+def test_numpy_integer_cv(X, labels, binary, library):
+    auto = AutoGBT(model=library, **{**FAST, "cv": np.int64(3)}).fit(X, labels)
+    assert auto.best_score_ == binary.best_score_
+    with pytest.raises(ValueError, match=">= 2"):
+        AutoGBT(cv=np.int64(1))
+
+
+def test_missing_group(X, labels):
+    groups = np.array([None if i % 12 == 0 else f"g{i % 12}" for i in range(N)], dtype=object)
+    auto = AutoGBT(model="xgboost", **FAST)
+    assert math.isfinite(auto.fit(X, labels, groups=groups).best_score_)
+
+
+def test_random_state_reaches_the_default_planner(X, labels):
+    auto = AutoGBT(model="xgboost", random_state=7, **FAST).fit(X, labels)
+    assert dict(auto.best_pipeline_.steps)["target"].random_state == 7
+
+
+def test_constant_folds():
+    X = pl.DataFrame({"a": [1.0, 1.0, 2.0]})
+    with pytest.raises(ValueError, match="every feature is constant"):
+        AutoGBT(model="xgboost", **{**FAST, "cv": 3}).fit(X, [1.0, 2.0, 3.5])
+
+
+def test_predict_without_rows(X, labels, signal, binary, library):
+    assert binary.predict(X[:0]).shape == (0,)
+    assert binary.predict(X[:0]).dtype == binary.classes_.dtype
+    assert binary.predict_proba(X[:0].lazy()).shape == (0, 2)
+    with pytest.raises(ValueError):
+        binary.predict(X[:0].drop("a"))
+    assert AutoGBT(model=library, **FAST).fit(X, signal).predict(X[:0]).shape == (0,)
+
+
+def test_failed_fit_keeps_the_fitted_model(X, labels, signal):
+    auto = AutoGBT(model="xgboost", **FAST).fit(X, labels)
+    before = auto.predict_proba(X)
+    with pytest.raises(ValueError, match="single group"):
+        auto.fit(X, signal, groups=np.zeros(N))
+    assert auto.task_ == "binary"
+    np.testing.assert_array_equal(auto.predict_proba(X), before)
+
+
+def test_huge_numbers_and_clashing_names_in_onnx(X, labels, library):
+    pytest.importorskip("onnxmltools")
+    pytest.importorskip("onnxruntime")
+    from gators.onnx_converters import create_session, run_session
+
+    X = X.with_columns(pl.col("a") * 1e200, b__is_null=pl.col("a").round(1), plan__pro=pl.col("a"))
+    auto = AutoGBT(model=library, pair_features=True, **FAST).fit(X, labels)
+    out = run_session(create_session(auto.to_onnx()), X)
+    np.testing.assert_allclose(out["probabilities"].to_numpy(), auto.predict_proba(X), atol=1e-5)
+
+
+def test_to_onnx_with_lists(X, labels):
+    pytest.importorskip("onnxmltools")
+    pytest.importorskip("onnxruntime")
+    from gators.encoders import MultiHotEncoder
+    from gators.feature_generation import ListFeatures
+    from gators.onnx_converters import OnnxNotSupportedError, create_session, run_session
+
+    tags = [["x"], ["y"], ["x", "y"], []]
+    X = X.with_columns(tags=pl.Series([tags[i % 4] for i in range(N)]))
+    auto = AutoGBT(model="xgboost", **FAST).fit(X, labels)
+    with pytest.raises(OnnxNotSupportedError, match=r"\['tags'\].*MultiHotEncoder"):
+        auto.to_onnx()
+
+    # The replacement that the message suggests.
+    X = ListFeatures(subset=["tags"]).fit_transform(X)
+    X = MultiHotEncoder(subset=["tags"]).fit_transform(X)
+    auto = AutoGBT(model="xgboost", **FAST).fit(X, labels)
+    out = run_session(create_session(auto.to_onnx()), X)
+    np.testing.assert_allclose(out["probabilities"].to_numpy(), auto.predict_proba(X), atol=1e-5)

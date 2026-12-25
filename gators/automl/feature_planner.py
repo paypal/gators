@@ -14,6 +14,7 @@ from ..data_cleaning import (
     CastColumns,
     DropColumns,
     DropConstantColumns,
+    RenameColumns,
     SentinelToNull,
     UnnestStruct,
 )
@@ -41,6 +42,31 @@ _DATE_COMPONENTS = ["year", "month", "day_of_month", "day_of_week", "day_of_year
 _CYCLIC_COMPONENTS = ["month", "day_of_month", "day_of_week"]
 _ANGLES = [0.0, 90.0]  # sine and cosine
 _LIST_FUNCS: list[Any] = ["length", "mean", "std", "min", "max"]
+# Endings of the generated columns, except those that come from values such as categories.
+_ENDINGS = [
+    "is_null",
+    "length__is_null",
+    *_LIST_FUNCS,
+    *_DATE_COMPONENTS,
+    "hour",
+    *(f"{c}__{f}" for c in [*_CYCLIC_COMPONENTS, "hour"] for f in ("sin0", "sin90")),
+    "is_business_day",
+    "is_business_hour",
+    "is_holiday",
+    "days_to_holiday",
+    "days_from_holiday",
+]
+_VALUE_ENDINGS = [
+    "MISSING",
+    "count_enc",
+    "n_words",
+    "avg_word_length",
+    "n_unique_words",
+    "max_word_length",
+    "min_word_length",
+]
+# Larger numbers are clipped: they, or their differences, would be infinite as 32-bit floats.
+_MAX_NUMBER = 1e38
 
 # Only unambiguous, year-first formats: day-first and month-first strings look the same.
 _DATE_FORMATS: list[tuple[Any, str]] = [
@@ -48,6 +74,9 @@ _DATE_FORMATS: list[tuple[Any, str]] = [
     (pl.Date, "%Y/%m/%d"),
     (pl.Datetime, "%Y-%m-%d %H:%M:%S%.f"),
     (pl.Datetime, "%Y-%m-%dT%H:%M:%S%.f"),
+    # A literal Z keeps the UTC times naive, so they can be compared with the other columns.
+    (pl.Datetime, "%Y-%m-%d %H:%M:%S%.fZ"),
+    (pl.Datetime, "%Y-%m-%dT%H:%M:%S%.fZ"),
 ]
 # More date columns than this give no pairwise differences: their number grows quadratically.
 _MAX_PAIRED_DATES = 4
@@ -73,6 +102,14 @@ class _Column:
     @property
     def parsed_dtype(self) -> Any:
         return self.parse[0] if self.parse else self.dtype
+
+    # Whether the label "length" takes the name of the number of labels.
+    has_length_label: bool = False
+
+    @property
+    def length(self) -> str:
+        """Name of the generated column that holds the length of a list."""
+        return f"{self.name}{'_' if self.has_length_label else '__'}length"
 
 
 def _is_enum(dtype: Any) -> bool:
@@ -261,9 +298,23 @@ class FeaturePlanner(_BaseTransformer):
                 "FeaturePlanner: every column is constant, identifier-like or of an unsupported "
                 "dtype. Set `roles` to keep some of them."
             )
-        steps += self._steps(columns, self._target_type(y))
+        if labels := [c for c in columns if c.role == "labels"]:
+            has_length = cast(pl.DataFrame, X).select(
+                pl.col(c.name).list.eval(pl.element().cast(pl.String) == "length").list.any().any()
+                for c in labels
+            )
+            for column, clashes in zip(labels, has_length.row(0), strict=True):
+                column.has_length_label = bool(clashes)
+        sources = [column.name for column in columns]
+        frame = cast(pl.DataFrame, X)
+        steps += self._steps(
+            columns, self._target_type(y), _huge(frame, columns), _clashes(frame, columns)
+        )
         self._plan = pl.DataFrame(
-            [(c.name, str(c.dtype), c.role, " + ".join(c.transformers), c.reason) for c in columns],
+            [
+                (name, str(c.dtype), c.role, " + ".join(c.transformers), c.reason)
+                for name, c in zip(sources, columns, strict=True)
+            ],
             schema=dict.fromkeys(["column", "dtype", "role", "transformers", "reason"], pl.String),
             orient="row",
         )
@@ -371,7 +422,13 @@ class FeaturePlanner(_BaseTransformer):
                 return column("drop", f"identifier: {n_unique} distinct values in {n_valid} rows")
         return column("categorical", f"{n_unique} distinct values")
 
-    def _steps(self, columns: list[_Column], target_type: str | None) -> list[tuple[str, Any]]:
+    def _steps(
+        self,
+        columns: list[_Column],
+        target_type: str | None,
+        huge: list[_Column],
+        renamed: dict[str, str],
+    ) -> list[tuple[str, Any]]:
         """Turn the roles into pipeline steps, and record the transformers of each column."""
         steps: list[tuple[str, Any]] = []
 
@@ -392,6 +449,12 @@ class FeaturePlanner(_BaseTransformer):
         if dropped := by_role.get("drop"):
             add("drop", DropColumns(subset=names(dropped)), dropped)
 
+        if renamed:
+            used = [c for c in columns if c.name in renamed]
+            add("rename", RenameColumns(column_mapping=renamed), used)
+            for column in used:
+                column.name = renamed[column.name]
+
         parses = dict.fromkeys(c.parse for c in columns if c.parse and c.role != "drop")
         for i, (dtype, fmt) in enumerate(parses):
             used = [c for c in columns if c.role != "drop" and c.parse == (dtype, fmt)]
@@ -409,6 +472,9 @@ class FeaturePlanner(_BaseTransformer):
             )
         if labels := by_role.get("labels"):
             add("label_counts", ListFeatures(subset=names(labels), func=["length"]), labels)
+            if clashing := [c for c in labels if c.length != f"{c.name}__length"]:
+                mapping = {f"{c.name}__length": c.length for c in clashing}
+                add("rename_counts", RenameColumns(column_mapping=mapping), clashing)
             add(
                 "labels",
                 MultiHotEncoder(subset=names(labels), max_categories=self.max_text_features),
@@ -443,6 +509,12 @@ class FeaturePlanner(_BaseTransformer):
             ]
             sentinel = SentinelToNull(subset=subset, values=[float("inf"), float("-inf")])
             add("infinities", sentinel, floats + float_lists)
+        if huge:
+            clipper = CustomClipper(
+                lower_bounds=dict.fromkeys(names(huge), -_MAX_NUMBER),
+                upper_bounds=dict.fromkeys(names(huge), _MAX_NUMBER),
+            )
+            add("clip_huge", clipper, huge)
 
         if self.impute:
             self._add_numeric_imputers(add, by_role, self.impute)
@@ -476,7 +548,7 @@ class FeaturePlanner(_BaseTransformer):
         times = by_role.get("datetime", []) + by_role.get("elapsed", [])
         lists = by_role.get("list", []) + by_role.get("labels", [])
         if numeric or times or lists:
-            subset = [c.name for c in numeric + times] + [f"{c.name}__length" for c in lists]
+            subset = [c.name for c in numeric + times] + [c.length for c in lists]
             fill_numeric = NumericImputer(strategy=strategy, subset=subset, add_indicator=True)
             add("impute_numeric", fill_numeric, numeric + times + lists)
         # The other generated columns: calendar parts, gaps, list and word statistics.
@@ -634,6 +706,51 @@ class FeaturePlanner(_BaseTransformer):
         # The steps are fitted again, because ``fit`` does not return out-of-fold encodings.
         weight = _accepted(self.pipeline_, fit_params.get("sample_weight"))
         return self.pipeline_.fit_transform(X, y, sample_weight=weight)  # type: ignore[return-value]
+
+
+def _huge(X: pl.DataFrame, columns: list[_Column]) -> list[_Column]:
+    """Return the numeric columns with finite values that 32-bit floats cannot hold."""
+    floats = [c for c in columns if c.role == "numeric" and c.dtype == pl.Float64]
+    if not floats:
+        return []
+    found = X.select(
+        (pl.col(c.name).is_finite() & (pl.col(c.name).abs() > _MAX_NUMBER)).any() for c in floats
+    ).row(0)
+    return [c for c, is_huge in zip(floats, found, strict=True) if is_huge]
+
+
+def _clashes(X: pl.DataFrame, columns: list[_Column]) -> dict[str, str]:
+    """Return new names for the columns named like one that is generated from another column."""
+    columns = [c for c in columns if c.role != "drop"]
+    names = {c.name for c in columns}
+    generated = {f"{name}__{ending}" for name in names for ending in _ENDINGS}
+    times = [c.name for c in columns if c.role == "datetime"]
+    numbers = [c.name for c in columns if c.role == "numeric"]
+    for a, b in combinations(times, 2):
+        generated |= {f"{a}_minus_{b}__days", f"{a}_minus_{b}__hours"}
+    for a, b in combinations(numbers[:_MAX_PAIRED_NUMBERS], 2):
+        generated |= {f"{a}__{b}_minus", f"{a}__{b}_div"}
+    # Other generated names end with a value of the column.
+    for c in columns:
+        prefix = f"{c.name}__"
+        endings = [name.removeprefix(prefix) for name in names if name.startswith(prefix)]
+        if not endings or c.role not in ("categorical", "labels", "text"):
+            continue
+        fixed = [e for e in endings if e in _VALUE_ENDINGS or e.startswith("tfidf_")]
+        generated |= {prefix + ending for ending in fixed}
+        if c.role != "text":
+            values = X[c.name].explode() if c.role == "labels" else X[c.name]
+            generated |= {prefix + v for v in values.cast(pl.String).unique() if v in endings}
+    renamed: dict[str, str] = {}
+    for name in sorted(names):
+        if name in generated:
+            # Without the separator, no generated name can equal it.
+            new = name.replace("__", "_") + "_raw"
+            while new in names:
+                new += "_"
+            names.add(new)
+            renamed[name] = new
+    return renamed
 
 
 def _pair_names(columns: list[_Column], taken: set[str]) -> dict[str, list[str]]:

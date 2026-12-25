@@ -10,6 +10,7 @@ import time
 import warnings
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from numbers import Integral
 from typing import Annotated, Any, ClassVar, Literal, cast
 
 import numpy as np
@@ -34,6 +35,7 @@ from sklearn.model_selection import (
 from sklearn.utils.metaestimators import available_if
 
 from ..encoders import LabelEncoder
+from ..feature_generation import ListFeatures
 from ..pipeline.model_handoff import ModelHandoff
 from ..pipeline.pipeline import Pipeline
 from ..transformer._base_transformer import _as_target, _BaseTransformer
@@ -132,6 +134,9 @@ _ALIASES: dict[str, dict[str, str]] = {
         "alpha": "reg_alpha",
         "lambda": "reg_lambda",
         "min_split_loss": "gamma",
+        "seed": "random_state",
+        "nthread": "n_jobs",
+        "num_boost_round": "n_estimators",
     },
     "lightgbm": {
         alias: name
@@ -155,10 +160,39 @@ _ALIASES: dict[str, dict[str, str]] = {
             "monotone_constraints": ("mc", "monotone_constraint", "monotonic_cst"),
             "device": ("device_type",),
             "verbosity": ("verbose",),
+            "random_state": ("seed", "random_seed"),
+            "n_jobs": ("num_threads", "num_thread", "nthread", "nthreads"),
+            "metric": ("metrics", "metric_types"),
+            "early_stopping_rounds": (
+                "early_stopping_round",
+                "early_stopping",
+                "n_iter_no_change",
+            ),
+            "n_estimators": (
+                "num_iterations",
+                "num_iteration",
+                "n_iter",
+                "num_tree",
+                "num_trees",
+                "num_round",
+                "num_rounds",
+                "nrounds",
+                "num_boost_round",
+                "max_iter",
+            ),
         }.items()
         for alias in aliases
     },
 }
+_TRIAL_COLUMNS = (
+    "trial",
+    "model",
+    "mean_score",
+    "std_score",
+    "n_folds",
+    "n_estimators",
+    "seconds",
+)
 # Random trials before the search starts to refine the best setting.
 _N_EXPLORE = 5
 # Settings that are tried side by side. The size does not follow the number of threads,
@@ -346,7 +380,7 @@ class AutoGBT(_BaseTransformer):
         ``search_space`` sets the objective, class weights or constraints. A blend is often more
         accurate than its best model, but it takes longer to fit and to predict.
     random_state : int, default=0
-        Seed of the folds, the search and the models.
+        Seed of the folds, the search, the models and the default ``planner``.
     n_jobs : int, default=-1
         Largest number of threads; ``-1`` uses all cores. Folds and settings run in parallel,
         and small data gets fewer threads, because more would slow the training down. They
@@ -403,7 +437,7 @@ class AutoGBT(_BaseTransformer):
     planner: FeaturePlanner | None = None
     pair_features: bool | Literal["auto"] = "auto"
     ensemble_size: Annotated[int, Field(ge=1)] = 1
-    random_state: int = 0
+    random_state: Annotated[int, Field(ge=0, lt=2**32)] = 0
     n_jobs: int = -1
     verbose: bool = False
     _task: Task | None = PrivateAttr(default=None)
@@ -422,9 +456,9 @@ class AutoGBT(_BaseTransformer):
     def model_post_init(self, __context: Any) -> None:
         """Check the options that depend on each other."""
         super().model_post_init(__context)
-        if isinstance(self.cv, bool) or (isinstance(self.cv, int) and self.cv < 2):
+        if isinstance(self.cv, bool) or (isinstance(self.cv, Integral) and self.cv < 2):
             raise ValueError(f"cv must be an integer >= 2 or a splitter, got {self.cv!r}.")
-        if not isinstance(self.cv, int) and not hasattr(self.cv, "get_n_splits"):
+        if not isinstance(self.cv, Integral) and not hasattr(self.cv, "get_n_splits"):
             raise TypeError(f"cv must be an integer or a splitter, got {type(self.cv).__name__}.")
         if self.model == "auto" and (self.search_space or self.model_params):
             raise ValueError(
@@ -435,11 +469,18 @@ class AutoGBT(_BaseTransformer):
             "n_estimators",
             "early_stopping_rounds",
             "eval_metric",
+            "metric",
             "random_state",
             "n_jobs",
+            # The other columns of the leaderboard.
+            "pair_features",
+            "weight",
+            *_TRIAL_COLUMNS,
         }
+        aliases = _ALIASES.get(self.model, {})
         for option in ("search_space", "model_params"):
-            if clash := sorted(reserved & set(getattr(self, option) or {})):
+            keys = getattr(self, option) or {}
+            if clash := sorted(k for k in keys if aliases.get(k, k) in reserved):
                 raise ValueError(f"{option} cannot set {clash}: use the parameters of AutoGBT.")
             self._named(option)
 
@@ -563,6 +604,17 @@ class AutoGBT(_BaseTransformer):
         AutoGBT
             The fitted instance.
         """
+        fitted = dict(self.__pydantic_private__ or {})
+        try:
+            self._search(X, y, sample_weight, groups)
+        except BaseException:
+            # A model that was already fitted still predicts.
+            cast(dict[str, Any], self.__pydantic_private__).update(fitted)
+            raise
+        return self
+
+    def _search(self, X: pl.DataFrame, y: Any, sample_weight: Any, groups: Any) -> None:
+        """Search for the best model, then refit it on all rows."""
         libraries = _import_libraries(self.model)
         start = time.perf_counter()
         if not isinstance(X, pl.DataFrame):
@@ -584,11 +636,13 @@ class AutoGBT(_BaseTransformer):
         higher = _METRICS[cast(str, self._task)][self._metric][2]
         end = math.inf if self.time_budget is None else start + self.time_budget
         everywhere = range(len(splits))
+        n_started = 0  # Trials that the budget cuts short are dropped, but keep their number.
         for i, batch in enumerate(self._sample_batches(list(libraries), list(plans), trials)):
             new = [
                 {"trial": n, "model": library, "pair_features": pairs, "params": params}
-                for n, (library, pairs, params) in enumerate(batch, len(trials))
+                for n, (library, pairs, params) in enumerate(batch, n_started)
             ]
+            n_started += len(new)
             trials += new
             best = _best_trial(trials, higher)
             incumbent = [best] if best else []
@@ -641,12 +695,16 @@ class AutoGBT(_BaseTransformer):
             trial["weight"] = share
         self._best_score = best["mean_score"]
         self._best_library = best["model"]
-        self._best_params = {**best["params"], "n_estimators": best["n_estimators"]}
-        self._leaderboard = _leaderboard(trials, higher)
         steps, self._plan = plans[best["pair_features"]]
         self._refit(libraries, members, clone(steps), X, target, weight)
         self._stacker = stacker
-        return self
+        # Report the parameters under the names that `search_space` gives them.
+        given = {_ALIASES.get(self.model, {}).get(k, k): k for k in self.search_space or {}}
+        for trial in trials:
+            params = cast(dict[str, Any], trial["params"])
+            trial["params"] = {given.get(k, k): v for k, v in params.items()}
+        self._best_params = {**best["params"], "n_estimators": best["n_estimators"]}
+        self._leaderboard = _leaderboard(trials, higher)
 
     def _refit_seconds(self, trials: Sequence[dict[str, Any]]) -> float:
         """Estimate the seconds that a refit of ``trials`` side by side takes, from their folds."""
@@ -714,6 +772,8 @@ class AutoGBT(_BaseTransformer):
         width = members[0][1]["folds"][indices[0]]["predicted"].shape[-1]
         n_outputs = width if task == "multiclass" else 1
         n_rows = min(_STACK_ROWS, _STACK_CELLS // (len(members) * n_outputs**2))
+        if not n_rows:
+            return None  # too many classes
         step = math.ceil(sum(len(folds[i]["y_valid"]) for i in indices) / n_rows)
         rows, y = (
             np.concatenate([folds[i][key][::step] for i in indices]) for key in ("rows", "y_valid")
@@ -865,7 +925,11 @@ class AutoGBT(_BaseTransformer):
         """Return the unfitted steps and their plan, by whether they add pair features."""
         plans: dict[bool, tuple[Pipeline, pl.DataFrame]] = {}
         for pairs in (False, True) if self.pair_features == "auto" else (self.pair_features,):
-            planner = clone(self.planner) if self.planner is not None else FeaturePlanner()
+            planner = (
+                clone(self.planner)
+                if self.planner is not None
+                else FeaturePlanner(random_state=self.random_state)
+            )
             planner.set_params(task=self._task, pair_features=pairs)
             steps = planner.build(X, y).steps
             if plans and len(steps) == len(plans[False][0].steps) - 1:
@@ -879,7 +943,7 @@ class AutoGBT(_BaseTransformer):
 
         With ``groups``, a class or a regression target needs as many groups as folds.
         """
-        if not isinstance(self.cv, int):
+        if not isinstance(self.cv, Integral):
             return self.cv
         is_regression = self._task == "regression"
         if is_regression and groups is None:
@@ -898,14 +962,14 @@ class AutoGBT(_BaseTransformer):
                 f"AutoGBT: {what} has a single {unit}, so it cannot be both trained on and "
                 f"validated.{advice}"
             )
-        if rarest < self.cv:
+        if rarest < int(self.cv):
             warnings.warn(
                 f"AutoGBT: {subject} has {rarest} {unit}s; using {rarest} folds instead of "
                 f"{self.cv}.",
                 UserWarning,
                 stacklevel=4,
             )
-        n_splits = min(self.cv, rarest)
+        n_splits = min(int(self.cv), rarest)
         if is_regression:
             return GroupKFold(n_splits)
         splitter = StratifiedKFold if groups is None else StratifiedGroupKFold
@@ -915,8 +979,10 @@ class AutoGBT(_BaseTransformer):
         """Return the rows of each fold, drawn once so that all trials share them."""
         labels = y.to_numpy()
         n_classes = 0 if self._task == "regression" else int(labels.max()) + 1
-        if groups is not None and isinstance(self.cv, int):
+        if groups is not None and isinstance(self.cv, Integral):
             groups = np.asarray(groups)
+            if groups.dtype == object:
+                groups = groups.astype(str)  # None cannot be sorted; it makes one group.
             if groups.shape != (X.height,):
                 raise ValueError("AutoGBT: groups must have one group per row of X.")
         splitter = self._splitter(y, groups)
@@ -944,6 +1010,11 @@ class AutoGBT(_BaseTransformer):
         steps = clone(preprocessing)
         w_train = None if weight is None else weight[train]
         X_train = steps.fit_transform(X[train], y[train], sample_weight=_accepted(steps, w_train))
+        if not X_train.shape[1]:
+            raise ValueError(
+                "AutoGBT: every feature is constant on the training rows of a fold. Use more rows "
+                "or fewer folds."
+            )
         return {
             "rows": valid,
             "X": X_train,
@@ -971,7 +1042,7 @@ class AutoGBT(_BaseTransformer):
             if len(choices) > 1:
                 space["pair_features"] = choices
             n_random = self.n_trials
-            if all(isinstance(values, (list, tuple)) for values in space.values()):
+            if not any(hasattr(values, "rvs") for values in space.values()):
                 n_random = min(n_random, math.prod(len(values) for values in space.values()))
             settings = [
                 (
@@ -1334,7 +1405,10 @@ class AutoGBT(_BaseTransformer):
         numpy.ndarray
             One prediction per row; class labels are those of ``y`` in ``fit``.
         """
-        if self._is_single():
+        predicted: Any
+        if self._is_empty(X):
+            predicted = np.zeros(0)
+        elif self._is_single():
             predicted = self.best_pipeline_.predict(X)
         else:
             predicted = self._predict_blend(X)
@@ -1343,6 +1417,15 @@ class AutoGBT(_BaseTransformer):
         if self._label_encoder is None:
             return predicted
         return self.classes_[predicted.astype(int)]
+
+    def _is_empty(self, X: pl.DataFrame | pl.LazyFrame) -> bool:
+        """Whether ``X`` has no rows, which the libraries reject; its columns are still checked."""
+        if not isinstance(X, (pl.DataFrame, pl.LazyFrame)):
+            return False
+        if X.lazy().select(pl.len()).collect().item():
+            return False
+        self.best_pipeline_[:-1].transform(X)
+        return True
 
     def _is_single(self) -> bool:
         """Whether the predictions are those of the best pipeline."""
@@ -1373,6 +1456,8 @@ class AutoGBT(_BaseTransformer):
         numpy.ndarray
             One row per row of ``X`` and one column per label of ``classes_``.
         """
+        if self._is_empty(X):
+            return np.zeros((0, len(self.classes_)))
         if self._is_single():
             return self.best_pipeline_.predict_proba(X)
         return self._predict_blend(X)
@@ -1415,7 +1500,9 @@ class AutoGBT(_BaseTransformer):
         Raises
         ------
         OnnxNotSupportedError
-            If a preprocessing step has no ONNX equivalent.
+            If a preprocessing step has no ONNX equivalent. This is the case of List columns:
+            replace them before ``fit`` with the output of ``ListFeatures`` and, for lists of
+            strings, ``MultiHotEncoder``.
 
         Examples
         --------
@@ -1430,13 +1517,20 @@ class AutoGBT(_BaseTransformer):
             import onnxmltools
             from onnxmltools.convert.common.data_types import FloatTensorType
 
-            from ..onnx_converters import pipeline_to_scoring_onnx
+            from ..onnx_converters import OnnxNotSupportedError, pipeline_to_scoring_onnx
         except ImportError as exc:
             raise ImportError(
                 'to_onnx needs onnxmltools. Install it with: pip install "gators[onnx]"'
             ) from exc
 
         preprocessing = pipeline[:-2]  # without the handoff to NumPy and the model
+        steps = [step for _, step in preprocessing.steps if isinstance(step, ListFeatures)]
+        if lists := [column for step in steps for column in step._subset or []]:
+            raise OnnxNotSupportedError(
+                f"AutoGBT cannot export the list columns {lists}: ONNX Runtime does not take "
+                "lists as tensors. Replace them before fit with the output of ListFeatures "
+                "and, for lists of strings, MultiHotEncoder; then export the new model."
+            )
         columns = list(preprocessing.get_feature_names_out())
 
         def convert(model: Any, width: int) -> Any:
@@ -1624,10 +1718,9 @@ def _average_onnx(
 
 def _leaderboard(trials: list[dict[str, Any]], higher: bool) -> pl.DataFrame:
     """Return the trials as a frame: rejected last, then the most folds, then the best score."""
-    shown = ("trial", "model", "mean_score", "std_score", "n_folds", "n_estimators", "seconds")
     rows = [
         {
-            **{k: t[k] for k in shown},
+            **{k: t[k] for k in _TRIAL_COLUMNS},
             "weight": t.get("weight", 0.0),
             "pair_features": t["pair_features"],
             **t["params"],

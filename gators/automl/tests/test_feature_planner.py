@@ -315,3 +315,57 @@ def test_pair_names_do_not_clash_with_categories(y):
     })
     names = FeaturePlanner(pair_features=True).fit(X, y).transform(X).columns
     assert {"a__b", "a__b__count_enc"} <= set(names)
+
+
+NUMBERS = [i * 0.37 % 5 for i in range(N)]
+
+
+@pytest.mark.parametrize(
+    "values, name",
+    [
+        ([1.0, None, 2.0] * (N // 3), "z__is_null"),
+        (["a", "b", None] * (N // 3), "z__a"),
+        ([["a"], ["a", "b"], None] * (N // 3), "z__a"),
+        ([[1.0], [2.0, 5.0], None] * (N // 3), "z__mean"),
+        ([START + dt.timedelta(days=9 * i) for i in range(N)], "z__year"),
+    ],
+)
+def test_column_named_like_a_generated_one(values, name, y):
+    X = pl.DataFrame({"z": values, name: NUMBERS})
+    planner = FeaturePlanner().fit(X, y)
+    out = planner.transform(X)
+    assert planner.plan_["column"].to_list() == ["z", name]
+    assert out[name.replace("__", "_") + "_raw"].to_list() == NUMBERS
+    assert name in out.columns
+
+
+def test_label_named_length(y):
+    X = pl.DataFrame({"z": [["length", "b"], ["b"], None] * (N // 3)})
+    out = FeaturePlanner().fit(X, y).transform(X)
+    assert out["z__length"].sum() == N // 3  # rows with the label
+    assert out["z_length"][:2].to_list() == [2, 1]
+
+
+def test_unrelated_names_are_kept(y):
+    X = pl.DataFrame({"z": NUMBERS, "z__log": [v + 1 for v in NUMBERS]})
+    assert "z__log" in FeaturePlanner().fit(X, y).transform(X).columns
+
+
+def test_huge_numbers_fit_in_32_bits(y):
+    X = pl.DataFrame({"a": [v * 1e200 for v in NUMBERS], "b": [-v for v in NUMBERS]})
+    out = FeaturePlanner(pair_features=True).fit(X, y).transform(X)
+    assert out.select(pl.all().cast(pl.Float32).is_finite().all()).row(0) == (True,) * out.width
+
+
+@pytest.mark.parametrize("fmt", ["%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d %H:%M:%S%.3fZ"])
+def test_utc_strings_are_datetimes(fmt):
+    start = dt.datetime(2024, 1, 1)
+    times = pl.Series([start + dt.timedelta(hours=7 * i) for i in range(200)])
+    X = pl.DataFrame({"z": times.dt.strftime(fmt), "naive": times})
+    X = X.with_columns(zoned=pl.col("naive").dt.replace_time_zone("UTC"))
+    planner = FeaturePlanner().fit(X)
+    assert planner.plan_.filter(pl.col("column") == "z")["role"].item() == "datetime"
+    assert planner.transform(X).height == 200
+    parsed = FeaturePlanner().fit_transform(X.select("z"))
+    expected = FeaturePlanner().fit_transform(X.select(z="naive"))
+    assert_frame_equal(parsed, expected)
