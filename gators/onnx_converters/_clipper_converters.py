@@ -11,8 +11,14 @@ MADClipper, QuantileClipper): Clip(X, lower, upper) using fitted _clip_bounds.
 
 from __future__ import annotations
 
-from ..clippers._base_clipper import _BaseClipper
-from ._converters import _onnx_type_to_numpy, get_input_onnx_type, to_onnx_nodes
+from ..clippers._base_clipper import _as_bound, _BaseClipper
+from ._converters import (
+    _onnx_type_to_numpy,
+    col_out_name,
+    get_input_onnx_type,
+    is_passed_through,
+    to_onnx_nodes,
+)
 
 try:
     import numpy as np
@@ -43,27 +49,31 @@ def _base_clipper_to_onnx_nodes(
     targeted = set(transformer._clip_bounds)
 
     for col, in_name in input_names.items():
-        if col not in targeted:
+        if is_passed_through(transformer, col, targeted):
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for col, (lower, upper) in transformer._clip_bounds.items():
+    fitted_dtypes = transformer.__dict__.get("_onnx_orig_input_dtypes") or transformer._input_dtypes
+    for col, bounds in transformer._clip_bounds.items():
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
-        out_name = output_names[col]
+        out_name = col_out_name(transformer, col, output_names)
         p = f"{in_name}__Clipper"
-        lower_init = f"{p}__lower"
-        upper_init = f"{p}__upper"
         np_dtype = _onnx_type_to_numpy(get_input_onnx_type(transformer, col))
-        initializers.append(
-            onnx.numpy_helper.from_array(np.array([lower], dtype=np_dtype), name=lower_init)
-        )
-        initializers.append(
-            onnx.numpy_helper.from_array(np.array([upper], dtype=np_dtype), name=upper_init)
-        )
-        # Clip(input, min, max) — min and max are inputs in opset 11+
-        nodes.append(
-            oh.make_node("Clip", inputs=[in_name, lower_init, upper_init], outputs=[out_name])
-        )
+        # Clip(input, min, max) — min and max are inputs in opset 11+; "" leaves a side open
+        clip_inputs = [in_name]
+        for side, bound in zip(("lower", "upper"), map(_as_bound, bounds), strict=True):
+            if bound is None:
+                clip_inputs.append("")
+                continue
+            if col in fitted_dtypes and fitted_dtypes[col].is_integer():
+                bound = int(bound)  # transform() keeps integer columns integer
+            clip_inputs.append(f"{p}__{side}")
+            initializers.append(
+                onnx.numpy_helper.from_array(
+                    np.array([bound], dtype=np_dtype), name=clip_inputs[-1]
+                )
+            )
+        nodes.append(oh.make_node("Clip", inputs=clip_inputs, outputs=[out_name]))
 
     return nodes, initializers

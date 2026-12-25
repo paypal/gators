@@ -65,6 +65,9 @@ ONNX models to export again
 
 Exported graphs do not change when you upgrade. Export these again to get the fixes:
 
+* scalers and numeric feature generators, including comparisons, conditions and rules, applied to integer
+  columns or to columns of different number types;
+* clippers with only a lower or an upper bound;
 * discretizers applied to integer columns with fractional bin edges;
 * datetime features on ``Date``, ``Time``, ``ms`` or ``ns`` columns, or on datetimes before 1970;
 * ``CombineFeatures`` with nulls;

@@ -51,7 +51,9 @@ GroupStatisticsFeatures : 'rank'/'pct_rank' raise OnnxNotSupportedError (order s
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterable
 from itertools import combinations_with_replacement
+from typing import Any
 
 import polars as pl
 
@@ -85,6 +87,12 @@ from ._converters import (
 )
 from ._encoder_converters import dtype_onnx_type
 from ._exceptions import OnnxNotSupportedError
+from ._float_inputs import (
+    common_float_type,
+    comparable_inputs,
+    float_inputs,
+    register_float_output,
+)
 from ._output_columns import _cmp_col_name, get_output_columns  # noqa: F401
 
 try:
@@ -125,19 +133,34 @@ def _cast_numeric(bool_tensor: str, out: str, onnx_type: int) -> onnx.NodeProto:
 # ── ScalarMathFeatures ────────────────────────────────────────────────────────
 
 
-@get_output_onnx_type.register(ScalarMathFeatures)
-def _smf_output_onnx_type(transformer: ScalarMathFeatures, col: str) -> int:
-    # Not using _output_dtypes here: it declares a fixed Float64, but the Add/Sub/Mul/...
-    # node always inherits the SOURCE column's actual current onnx type (see _smf_to_onnx).
-    # Report that instead, so pipeline type-tracking stays accurate.
-    out_cols = transformer.new_column_names or transformer._generated_column_names
-    for op_dict, out_col in zip(transformer.operations, out_cols, strict=False):
-        if out_col == col:
-            return get_input_onnx_type(transformer, op_dict["column"])
-    return get_input_onnx_type(transformer, col)
+def _flatten(groups: Iterable[Iterable[str]]) -> list[str]:
+    return [col for group in groups for col in group]
+
+
+# Columns each transformer does arithmetic on: its converter reads them as floats.
+_COMPUTED_COLUMNS: dict[type, Callable[[Any], Iterable[str]]] = {
+    ScalarMathFeatures: lambda t: [op["column"] for op in t.operations],
+    WeightedSumFeatures: lambda t: _flatten(t.column_groups),
+    AsymmetryIndexFeatures: lambda t: [*t.x_columns, *t.y_columns],
+    FourierFeatures: lambda t: t._subset,
+    PolynomialFeatures: lambda t: t._subset,
+    HHIFeatures: lambda t: _flatten(t.column_groups),
+    EntropyFeatures: lambda t: _flatten(t.column_groups),
+    RowStatisticsFeatures: lambda t: _flatten(t.column_groups.values()),
+    ConcentrationIndexFeatures: lambda t: [*t.numerator_columns, *_flatten(t.denominator_columns)],
+    GeneralizedRatioFeatures: lambda t: _flatten([*t.numerator_columns, *t.denominator_columns]),
+    PlanRotationFeatures: lambda t: _flatten(t.columns),
+    DistanceFeatures: lambda t: [*t.lats, *t.longs],
+    GroupStatisticsFeatures: lambda t: t._subset,
+}
+
+for _cls, _columns in _COMPUTED_COLUMNS.items():
+    if _cls is not GroupStatisticsFeatures:  # has its own output types, for its `by` columns
+        register_float_output(_cls, _columns)
 
 
 @to_onnx_nodes.register(ScalarMathFeatures)
+@float_inputs(_COMPUTED_COLUMNS[ScalarMathFeatures])
 def _smf_to_onnx(
     transformer: ScalarMathFeatures,
     input_names: dict[str, str],
@@ -324,6 +347,7 @@ def _ratio_to_onnx(
 
 
 @to_onnx_nodes.register(WeightedSumFeatures)
+@float_inputs(_COMPUTED_COLUMNS[WeightedSumFeatures])
 def _wsum_to_onnx(
     transformer: WeightedSumFeatures,
     input_names: dict[str, str],
@@ -383,6 +407,7 @@ def _wsum_to_onnx(
 
 
 @to_onnx_nodes.register(AsymmetryIndexFeatures)
+@float_inputs(_COMPUTED_COLUMNS[AsymmetryIndexFeatures])
 def _asym_to_onnx(
     transformer: AsymmetryIndexFeatures,
     input_names: dict[str, str],
@@ -432,6 +457,7 @@ def _asym_to_onnx(
 
 
 @to_onnx_nodes.register(FourierFeatures)
+@float_inputs(_COMPUTED_COLUMNS[FourierFeatures])
 def _fourier_to_onnx(
     transformer: FourierFeatures,
     input_names: dict[str, str],
@@ -488,6 +514,7 @@ def _fourier_to_onnx(
 
 
 @to_onnx_nodes.register(PolynomialFeatures)
+@float_inputs(_COMPUTED_COLUMNS[PolynomialFeatures])
 def _poly_to_onnx(
     transformer: PolynomialFeatures,
     input_names: dict[str, str],
@@ -581,9 +608,17 @@ def _cmp_to_onnx(
             continue
         out_col = _cmp_col_name(col_a, col_b, op)
         out_name = output_names.get(out_col, out_col)
-        in_a = input_names[col_a]
-        p = f"{in_a}__Cmp__{op.replace('_', '')}"
+        p = f"{input_names[col_a]}__Cmp__{out_col}"
         bool_out = f"{p}__bool"
+
+        if op in ("is_null", "is_not_null"):
+            (in_a,), _ = comparable_inputs(
+                transformer, [col_a], input_names, p, nodes, value=math.nan
+            )
+        elif col_b in input_names:
+            (in_a, in_b), _ = comparable_inputs(transformer, [col_a, col_b], input_names, p, nodes)
+        else:  # pragma: no cover
+            continue
 
         if op == "is_null":
             nodes.append(oh.make_node("IsNaN", inputs=[in_a], outputs=[bool_out]))
@@ -594,17 +629,11 @@ def _cmp_to_onnx(
             nodes.append(oh.make_node("Not", inputs=[isnan_out], outputs=[bool_out]))
             nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
         elif op == "!=":
-            if col_b not in input_names:  # pragma: no cover
-                continue
-            in_b = input_names[col_b]
             eq_out = f"{p}__eq"
             nodes.append(oh.make_node("Equal", inputs=[in_a, in_b], outputs=[eq_out]))
             nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
             nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
         else:
-            if col_b not in input_names:  # pragma: no cover
-                continue
-            in_b = input_names[col_b]
             onnx_op = _CMP_ONNX_OPS[op]
             nodes.append(oh.make_node(onnx_op, inputs=[in_a, in_b], outputs=[bool_out]))
             nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
@@ -648,11 +677,14 @@ def _cond_to_onnx(
         op = cond["op"]
         if col not in input_names:  # pragma: no cover
             continue
-        in_name = input_names[col]
         out_name = output_names.get(out_col, out_col)
-        onnx_type = get_input_onnx_type(transformer, col)
-        p = f"{in_name}__Cond__{out_col}"
+        p = f"{input_names[col]}__Cond__{out_col}"
         bool_out = f"{p}__bool"
+
+        if op in ("is_null", "is_not_null"):
+            (in_name,), _ = comparable_inputs(
+                transformer, [col], input_names, p, nodes, value=math.nan
+            )
 
         if op == "is_null":
             nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[bool_out]))
@@ -666,7 +698,9 @@ def _cond_to_onnx(
             other_col = cond["other_column"]
             if other_col not in input_names:  # pragma: no cover
                 continue
-            in_b = input_names[other_col]
+            (in_name, in_b), _ = comparable_inputs(
+                transformer, [col, other_col], input_names, p, nodes
+            )
             if op == "!=":
                 eq_out = f"{p}__eq"
                 nodes.append(oh.make_node("Equal", inputs=[in_name, in_b], outputs=[eq_out]))
@@ -678,6 +712,9 @@ def _cond_to_onnx(
             nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
         else:
             value = float(cond["value"])
+            (in_name,), onnx_type = comparable_inputs(
+                transformer, [col], input_names, p, nodes, value=value
+            )
             scalar_init = f"{p}__scalar"
             initializers.append(_make_init(scalar_init, value, onnx_type))
             if op == "!=":
@@ -699,6 +736,7 @@ def _cond_to_onnx(
 
 
 @to_onnx_nodes.register(HHIFeatures)
+@float_inputs(_COMPUTED_COLUMNS[HHIFeatures])
 def _hhi_to_onnx_nodes(
     transformer: HHIFeatures,
     input_names: dict[str, str],
@@ -775,6 +813,7 @@ def _hhi_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(EntropyFeatures)
+@float_inputs(_COMPUTED_COLUMNS[EntropyFeatures])
 def _entropy_to_onnx_nodes(
     transformer: EntropyFeatures,
     input_names: dict[str, str],
@@ -1153,6 +1192,7 @@ def _math_to_onnx(
 
 
 @to_onnx_nodes.register(RowStatisticsFeatures)
+@float_inputs(_COMPUTED_COLUMNS[RowStatisticsFeatures])
 def _rowstats_to_onnx(
     transformer: RowStatisticsFeatures,
     input_names: dict[str, str],
@@ -1182,6 +1222,7 @@ def _rowstats_to_onnx(
 
 
 @to_onnx_nodes.register(ConcentrationIndexFeatures)
+@float_inputs(_COMPUTED_COLUMNS[ConcentrationIndexFeatures])
 def _conc_to_onnx(
     transformer: ConcentrationIndexFeatures,
     input_names: dict[str, str],
@@ -1227,6 +1268,7 @@ def _conc_to_onnx(
 
 
 @to_onnx_nodes.register(GeneralizedRatioFeatures)
+@float_inputs(_COMPUTED_COLUMNS[GeneralizedRatioFeatures])
 def _gratio_to_onnx(
     transformer: GeneralizedRatioFeatures,
     input_names: dict[str, str],
@@ -1324,6 +1366,7 @@ def _gratio_to_onnx(
 
 
 @to_onnx_nodes.register(PlanRotationFeatures)
+@float_inputs(_COMPUTED_COLUMNS[PlanRotationFeatures])
 def _planrot_to_onnx(
     transformer: PlanRotationFeatures,
     input_names: dict[str, str],
@@ -1378,6 +1421,7 @@ def _planrot_to_onnx(
 
 
 @to_onnx_nodes.register(DistanceFeatures)
+@float_inputs(_COMPUTED_COLUMNS[DistanceFeatures])
 def _dist_to_onnx(
     transformer: DistanceFeatures,
     input_names: dict[str, str],
@@ -1480,6 +1524,15 @@ def _dist_to_onnx(
 # ── RuleFeatures ──────────────────────────────────────────────────────────────
 
 
+@get_output_onnx_type.register(RuleFeatures)
+def _rule_output_onnx_type(transformer: RuleFeatures, col: str) -> int:
+    """A rule is reported in the float type of the first column it reads."""
+    for rule, out_col in zip(transformer.rules, transformer.new_column_names, strict=False):
+        if out_col == col:
+            return common_float_type([get_input_onnx_type(transformer, rule[0]["column"])])
+    return get_input_onnx_type(transformer, col)
+
+
 @to_onnx_nodes.register(RuleFeatures)
 def _rule_to_onnx(
     transformer: RuleFeatures,
@@ -1499,7 +1552,6 @@ def _rule_to_onnx(
         first_col = rule[0]["column"]
         if first_col not in input_names:  # pragma: no cover
             continue
-        onnx_type = get_input_onnx_type(transformer, first_col)
         out_name = output_names.get(out_col, out_col)
         p = f"Rule{rule_idx}__{out_col}"
 
@@ -1512,7 +1564,6 @@ def _rule_to_onnx(
             if col not in input_names:  # pragma: no cover
                 skip_rule = True
                 break
-            in_name = input_names[col]
             cp = f"{p}__c{cond_idx}"
             bool_out = f"{cp}__bool"
 
@@ -1521,7 +1572,9 @@ def _rule_to_onnx(
                 if other_col not in input_names:  # pragma: no cover
                     skip_rule = True
                     break
-                in_b = input_names[other_col]
+                (in_name, in_b), _ = comparable_inputs(
+                    transformer, [col, other_col], input_names, cp, nodes
+                )
                 if op == "!=":
                     eq_out = f"{cp}__eq"
                     nodes.append(oh.make_node("Equal", inputs=[in_name, in_b], outputs=[eq_out]))
@@ -1531,16 +1584,13 @@ def _rule_to_onnx(
                         oh.make_node(_CMP_ONNX_OPS[op], inputs=[in_name, in_b], outputs=[bool_out])
                     )
             else:
-                val = cond["value"]
-                scalar_init = f"{cp}__scalar"
-                # bool values: map True→1.0, False→0.0 for float comparison
-                initializers.append(
-                    _make_init(
-                        scalar_init,
-                        1.0 if val is True else 0.0 if val is False else float(val),
-                        onnx_type,
-                    )
+                # bool values: True→1.0, False→0.0 for float comparison
+                val = float(cond["value"])
+                (in_name,), onnx_type = comparable_inputs(
+                    transformer, [col], input_names, cp, nodes, value=val
                 )
+                scalar_init = f"{cp}__scalar"
+                initializers.append(_make_init(scalar_init, val, onnx_type))
                 if op == "!=":
                     eq_out = f"{cp}__eq"
                     nodes.append(
@@ -1571,7 +1621,9 @@ def _rule_to_onnx(
                 nodes.append(oh.make_node(logic_op, inputs=[running, b], outputs=[curr]))
                 running = curr
 
-        nodes.append(_cast_numeric(combined_bool, out_name, onnx_type))
+        nodes.append(
+            _cast_numeric(combined_bool, out_name, _rule_output_onnx_type(transformer, out_col))
+        )
 
     return nodes, initializers
 
@@ -1595,17 +1647,15 @@ def _gsf_output_onnx_type(transformer: GroupStatisticsFeatures, col: str) -> int
     # ONNX node casts the float64 Gather-table lookup to match the subset column's input
     # precision instead.
     if col in {name for names in transformer._column_mapping.values() for name in names}:
-        # The converter casts the DOUBLE Gather output to the numeric input type when
-        # onnx_type != DOUBLE, so stat columns match the input precision.
-        for num_col in transformer._subset or []:
-            t = _gsf_input_onnx_type(transformer, num_col)
-            if t != TensorProto.STRING:
-                return t
-        return TensorProto.FLOAT
+        # The converter casts the DOUBLE Gather output to the type the subset is computed in.
+        return common_float_type(
+            _gsf_input_onnx_type(transformer, num_col) for num_col in transformer._subset or []
+        )
     return _gsf_input_onnx_type(transformer, col)
 
 
 @to_onnx_nodes.register(GroupStatisticsFeatures)
+@float_inputs(_COMPUTED_COLUMNS[GroupStatisticsFeatures])
 def _gsf_to_onnx_nodes(
     transformer: GroupStatisticsFeatures,
     input_names: dict[str, str],

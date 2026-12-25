@@ -92,6 +92,10 @@ def _imputer_output_type(transformer: Any, col: str) -> int:
     # Indicators are FLOAT whatever float_datatype is, like the ones of IsNull.
     if col in indicator_columns(transformer):
         return TensorProto.FLOAT
+    # Imputing in place keeps the type of the graph, which is floating point for an integer column
+    # that may hold nulls.
+    if col in transformer._input_dtypes:
+        return get_input_onnx_type(transformer, col)
     return get_output_onnx_type.dispatch(object)(transformer, col)
 
 
@@ -441,6 +445,7 @@ def _iterative_imputer_to_onnx_nodes(
         current_name[col] = imputed_name
 
     # Phase 3: emit final output nodes for all feature columns
+    fitted_dtypes = transformer.__dict__.get("_onnx_orig_input_dtypes") or transformer._input_dtypes
     for col in feature_cols:
         if col not in input_names:  # pragma: no cover
             continue
@@ -448,8 +453,11 @@ def _iterative_imputer_to_onnx_nodes(
         if col in subset:
             # Column was imputed (or initial-filled); use the current tensor
             final_tensor = current_name.get(col, input_names[col])
+            if final_tensor != input_names[col] and fitted_dtypes[col].is_integer():
+                # transform() keeps integer columns integer
+                nodes.append(oh.make_node("Round", inputs=[final_tensor], outputs=[out_name]))
             # Avoid emitting an Identity to itself
-            if final_tensor != out_name:
+            elif final_tensor != out_name:
                 nodes.append(oh.make_node("Identity", inputs=[final_tensor], outputs=[out_name]))
         else:
             # Column not in subset: write original value through

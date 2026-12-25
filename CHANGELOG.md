@@ -163,6 +163,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ONNX graphs of scalers and numeric feature generators compute in floating point when their columns
+  are integers or mix number types, as Polars does. `StandardScaler`, `MinmaxScaler`, `RobustScaler`,
+  `ScalarMathFeatures` and `GroupStatisticsFeatures`, among others, gave wrong values, and others,
+  such as `Log1pScaler` and `PolynomialFeatures`, gave a graph that did not load. Comparisons,
+  conditions and rules on integers no longer truncate a fractional value. Export these models again.
+- Scalers with `inplace=False, drop_columns=False`, and clippers with `inplace=False`, can be exported
+  to ONNX.
+- ONNX graphs of clippers with only a lower or an upper bound no longer return NaN for every row.
+- ONNX graphs exported with `nullable=True` clip integers to the same bounds as Polars, and load when
+  `IterativeImputer` or `KNNImputer` fills an integer column.
 - ONNX graphs of `RatioFeatures` no longer round the ratio down to a whole number when both
   columns are integers. Export models again to get the fix.
 - Exporting a string transformer that needs onnxruntime-extensions, followed by an encoder, no

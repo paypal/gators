@@ -41,8 +41,10 @@ from ._converters import (
     col_out_name,
     get_input_onnx_type,
     get_output_onnx_type,
+    is_passed_through,
     to_onnx_nodes,
 )
+from ._float_inputs import common_float_type, float_inputs
 
 try:
     import numpy as np
@@ -56,7 +58,12 @@ except ImportError as exc:  # pragma: no cover
     ) from exc
 
 
+def _scaled_columns(transformer: Any) -> list[str]:
+    return transformer._subset or []
+
+
 @to_onnx_nodes.register(StandardScaler)
+@float_inputs(_scaled_columns, per_column=True)
 def _standard_scaler_to_onnx_nodes(
     transformer: StandardScaler,
     input_names: dict[str, str],
@@ -72,7 +79,7 @@ def _standard_scaler_to_onnx_nodes(
     targeted = set(transformer._subset or [])
 
     for col, in_name in input_names.items():
-        if col not in targeted:
+        if is_passed_through(transformer, col, targeted):
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     for col in transformer._subset or []:
@@ -113,13 +120,13 @@ def _col_passthrough_and_targeted(
     output_names: dict[str, str],
     targeted: set[str] | None = None,
 ) -> tuple[list[onnx.NodeProto], set[str]]:
-    """Emit Identity nodes for non-targeted columns; return set of targeted column names."""
+    """Emit Identity nodes for passed-through columns; return set of targeted column names."""
     if targeted is None:
         targeted = set(transformer._subset or [])
     nodes = [
         oh.make_node("Identity", inputs=[v], outputs=[output_names[k]])
         for k, v in input_names.items()
-        if k not in targeted
+        if is_passed_through(transformer, k, targeted)
     ]
     return nodes, targeted
 
@@ -149,13 +156,11 @@ def _scaled_source(transformer: Any, col: str) -> str | None:
 
 
 def _scaler_output_onnx_type(transformer: Any, col: str) -> int:
-    # The converters compute a FLOAT or DOUBLE input in its own type, so the output
+    # The converters compute a FLOAT input in FLOAT and any other in DOUBLE, so the output
     # follows the source tensor (FLOAT after an encoder), not the declared Float64.
     src = _scaled_source(transformer, col)
-    if src is not None:
-        in_t = get_input_onnx_type(transformer, src)
-        if in_t in (TensorProto.FLOAT, TensorProto.DOUBLE):
-            return in_t
+    if src is not None and (transformer.inplace or col != src):
+        return common_float_type([get_input_onnx_type(transformer, src)])
     return get_output_onnx_type.dispatch(object)(transformer, col)
 
 
@@ -166,7 +171,8 @@ for _cls in _SCALERS:
 @get_output_onnx_type.register(Normalizer)
 def _normalizer_output_onnx_type(transformer: Normalizer, col: str) -> int:
     # Mirrors the converter: a single shared FLOAT/DOUBLE input type, otherwise DOUBLE.
-    if _scaled_source(transformer, col) is None:
+    src = _scaled_source(transformer, col)
+    if src is None or (col == src and not transformer.inplace):
         return get_output_onnx_type.dispatch(object)(transformer, col)
     types = {get_input_onnx_type(transformer, c) for c in transformer._subset or []}
     if len(types) == 1 and types <= {TensorProto.FLOAT, TensorProto.DOUBLE}:
@@ -178,6 +184,7 @@ def _normalizer_output_onnx_type(transformer: Normalizer, col: str) -> int:
 
 
 @to_onnx_nodes.register(MinmaxScaler)
+@float_inputs(_scaled_columns, per_column=True)
 def _minmax_scaler_to_onnx_nodes(
     transformer: MinmaxScaler,
     input_names: dict[str, str],
@@ -216,6 +223,7 @@ def _minmax_scaler_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(MaxAbsScaler)
+@float_inputs(_scaled_columns, per_column=True)
 def _max_abs_scaler_to_onnx_nodes(
     transformer: MaxAbsScaler,
     input_names: dict[str, str],
@@ -246,6 +254,7 @@ def _max_abs_scaler_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(RobustScaler)
+@float_inputs(_scaled_columns, per_column=True)
 def _robust_scaler_to_onnx_nodes(
     transformer: RobustScaler,
     input_names: dict[str, str],
@@ -274,6 +283,7 @@ def _robust_scaler_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(Log1pScaler)
+@float_inputs(_scaled_columns, per_column=True)
 def _log1p_scaler_to_onnx_nodes(
     transformer: Log1pScaler,
     input_names: dict[str, str],
@@ -310,6 +320,7 @@ def _log1p_scaler_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(ArcSinhScaler)
+@float_inputs(_scaled_columns, per_column=True)
 def _arcsinh_scaler_to_onnx_nodes(
     transformer: ArcSinhScaler,
     input_names: dict[str, str],
@@ -342,6 +353,7 @@ def _arcsinh_scaler_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(ArcSinSquareRootScaler)
+@float_inputs(_scaled_columns, per_column=True)
 def _arcsin_sqrt_scaler_to_onnx_nodes(
     transformer: ArcSinSquareRootScaler,
     input_names: dict[str, str],
@@ -377,6 +389,7 @@ def _arcsin_sqrt_scaler_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(PowerScaler)
+@float_inputs(_scaled_columns, per_column=True)
 def _power_scaler_to_onnx_nodes(
     transformer: PowerScaler,
     input_names: dict[str, str],
@@ -404,6 +417,7 @@ def _power_scaler_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(BoxCox)
+@float_inputs(_scaled_columns, per_column=True)
 def _boxcox_to_onnx_nodes(
     transformer: BoxCox,
     input_names: dict[str, str],
@@ -443,6 +457,7 @@ def _boxcox_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(YeoJohnson)
+@float_inputs(_scaled_columns, per_column=True)
 def _yeo_johnson_to_onnx_nodes(
     transformer: YeoJohnson,
     input_names: dict[str, str],

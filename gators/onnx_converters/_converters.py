@@ -90,6 +90,19 @@ def col_out_name(transformer: _BaseTransformer, col: str, output_names: dict[str
     return output_names.get(renamed, renamed)
 
 
+def is_passed_through(transformer: _BaseTransformer, col: str, targeted: set[str]) -> bool:
+    """Return True if input ``col`` is also an output, unchanged.
+
+    That holds for columns that are not ``targeted``, and for targeted ones when the results
+    go to new columns (``inplace=False``) and the originals are kept (``drop_columns=False``).
+    """
+    if col not in targeted:
+        return True
+    return not getattr(transformer, "inplace", True) and not getattr(
+        transformer, "drop_columns", True
+    )
+
+
 def _onnx_type_to_numpy(onnx_type: int) -> type:
     """Return the numpy dtype for building an ONNX scalar initializer of this type."""
     if onnx_type == TensorProto.DOUBLE:
