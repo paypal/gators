@@ -135,7 +135,9 @@ class GroupByImputer(_BaseTransformer):
             self._column_mapping = {
                 col: [f"{col}__impute_groupby_{self.strategy}"] for col in self._subset
             }
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         # Compute group statistics for all columns in a single group_by pass
         def _weighted_median(columns: Any) -> float | None:
@@ -162,7 +164,16 @@ class GroupByImputer(_BaseTransformer):
         groups = group_stats[self.group_by_column].to_list()
         # median()/mean() always return Float64; round back to int for integer columns
         # so the imputed dtype matches the original column dtype.
-        _int_dtypes = {pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
+        _int_dtypes = {
+            pl.Int8,
+            pl.Int16,
+            pl.Int32,
+            pl.Int64,
+            pl.UInt8,
+            pl.UInt16,
+            pl.UInt32,
+            pl.UInt64,
+        }
         col_dtypes = dict(zip(X.columns, X.dtypes, strict=False))
         for col in self._subset:
             values = group_stats[col].to_list()

@@ -8,6 +8,7 @@ Supported
 All _BaseClipper subclasses (CustomClipper, GaussianClipper, IQRClipper,
 MADClipper, QuantileClipper): Clip(X, lower, upper) using fitted _clip_bounds.
 """
+
 from __future__ import annotations
 
 from ..clippers._base_clipper import _BaseClipper
@@ -20,8 +21,7 @@ try:
     import onnx.numpy_helper
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "The 'onnx' package is required for ONNX export. "
-        "Install it with: pip install gators[onnx]"
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     ) from exc
 
 
@@ -62,6 +62,8 @@ def _base_clipper_to_onnx_nodes(
             onnx.numpy_helper.from_array(np.array([upper], dtype=np_dtype), name=upper_init)
         )
         # Clip(input, min, max) — min and max are inputs in opset 11+
-        nodes.append(oh.make_node("Clip", inputs=[in_name, lower_init, upper_init], outputs=[out_name]))
+        nodes.append(
+            oh.make_node("Clip", inputs=[in_name, lower_init, upper_init], outputs=[out_name])
+        )
 
     return nodes, initializers

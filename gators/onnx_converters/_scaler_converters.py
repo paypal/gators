@@ -18,6 +18,7 @@ BoxCox                 : (X^λ - 1) / λ  (or Log(X) when λ=0)
 QuantileTransformer    : interpolation over the stored quantiles (+ normal ppf, Acklam approximation)
 YeoJohnson             : two-branch power transform; lambda given or estimated at fit time
 """
+
 from __future__ import annotations
 
 import math
@@ -51,8 +52,7 @@ try:
     from onnx import TensorProto
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "The 'onnx' package is required for ONNX export. "
-        "Install it with: pip install gators[onnx]"
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     ) from exc
 
 
@@ -75,7 +75,7 @@ def _standard_scaler_to_onnx_nodes(
         if col not in targeted:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -127,8 +127,17 @@ def _col_passthrough_and_targeted(
 # ── Output types ──────────────────────────────────────────────────────────────
 
 _SCALERS = (
-    ArcSinSquareRootScaler, ArcSinhScaler, BoxCox, Log1pScaler, MaxAbsScaler, MinmaxScaler,
-    PowerScaler, QuantileTransformer, RobustScaler, StandardScaler, YeoJohnson,
+    ArcSinSquareRootScaler,
+    ArcSinhScaler,
+    BoxCox,
+    Log1pScaler,
+    MaxAbsScaler,
+    MinmaxScaler,
+    PowerScaler,
+    QuantileTransformer,
+    RobustScaler,
+    StandardScaler,
+    YeoJohnson,
 )
 
 
@@ -167,6 +176,7 @@ def _normalizer_output_onnx_type(transformer: Normalizer, col: str) -> int:
 
 # ── MinmaxScaler ──────────────────────────────────────────────────────────────
 
+
 @to_onnx_nodes.register(MinmaxScaler)
 def _minmax_scaler_to_onnx_nodes(
     transformer: MinmaxScaler,
@@ -181,7 +191,7 @@ def _minmax_scaler_to_onnx_nodes(
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
     out_min = transformer.feature_range[0]
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -204,6 +214,7 @@ def _minmax_scaler_to_onnx_nodes(
 
 # ── MaxAbsScaler ──────────────────────────────────────────────────────────────
 
+
 @to_onnx_nodes.register(MaxAbsScaler)
 def _max_abs_scaler_to_onnx_nodes(
     transformer: MaxAbsScaler,
@@ -214,7 +225,7 @@ def _max_abs_scaler_to_onnx_nodes(
     """X * (1 / max|X|)  as  Mul(X, scale)."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -233,6 +244,7 @@ def _max_abs_scaler_to_onnx_nodes(
 
 # ── RobustScaler ──────────────────────────────────────────────────────────────
 
+
 @to_onnx_nodes.register(RobustScaler)
 def _robust_scaler_to_onnx_nodes(
     transformer: RobustScaler,
@@ -243,7 +255,7 @@ def _robust_scaler_to_onnx_nodes(
     """scale * (X - median)."""
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -260,6 +272,7 @@ def _robust_scaler_to_onnx_nodes(
 
 # ── Log1pScaler ───────────────────────────────────────────────────────────────
 
+
 @to_onnx_nodes.register(Log1pScaler)
 def _log1p_scaler_to_onnx_nodes(
     transformer: Log1pScaler,
@@ -271,7 +284,7 @@ def _log1p_scaler_to_onnx_nodes(
     nodes, targeted = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
     base = transformer.base
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -295,6 +308,7 @@ def _log1p_scaler_to_onnx_nodes(
 
 # ── ArcSinhScaler ─────────────────────────────────────────────────────────────
 
+
 @to_onnx_nodes.register(ArcSinhScaler)
 def _arcsinh_scaler_to_onnx_nodes(
     transformer: ArcSinhScaler,
@@ -304,7 +318,7 @@ def _arcsinh_scaler_to_onnx_nodes(
 ) -> tuple[list, list]:
     """Asinh(X).  onnxruntime only supports Asinh for float32; Cast-bridges when input is float64."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -312,15 +326,20 @@ def _arcsinh_scaler_to_onnx_nodes(
         if get_input_onnx_type(transformer, col) == TensorProto.DOUBLE:
             f32_in = f"{in_name}__ArcSinh__f32"
             f32_out = f"{in_name}__ArcSinh__asinh_f32"
-            nodes.append(oh.make_node("Cast", inputs=[in_name], outputs=[f32_in], to=TensorProto.FLOAT))
+            nodes.append(
+                oh.make_node("Cast", inputs=[in_name], outputs=[f32_in], to=TensorProto.FLOAT)
+            )
             nodes.append(oh.make_node("Asinh", inputs=[f32_in], outputs=[f32_out]))
-            nodes.append(oh.make_node("Cast", inputs=[f32_out], outputs=[out_name], to=TensorProto.DOUBLE))
+            nodes.append(
+                oh.make_node("Cast", inputs=[f32_out], outputs=[out_name], to=TensorProto.DOUBLE)
+            )
         else:
             nodes.append(oh.make_node("Asinh", inputs=[in_name], outputs=[out_name]))
     return nodes, []
 
 
 # ── ArcSinSquareRootScaler ────────────────────────────────────────────────────
+
 
 @to_onnx_nodes.register(ArcSinSquareRootScaler)
 def _arcsin_sqrt_scaler_to_onnx_nodes(
@@ -332,7 +351,7 @@ def _arcsin_sqrt_scaler_to_onnx_nodes(
     """Asin(Sqrt(X)).  onnxruntime only supports Asin for float32; Cast-bridges when input is float64."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -342,15 +361,20 @@ def _arcsin_sqrt_scaler_to_onnx_nodes(
         if get_input_onnx_type(transformer, col) == TensorProto.DOUBLE:
             f32_in = f"{in_name}__ArcSinSqrt__f32"
             f32_out = f"{in_name}__ArcSinSqrt__asin_f32"
-            nodes.append(oh.make_node("Cast", inputs=[sqrt_out], outputs=[f32_in], to=TensorProto.FLOAT))
+            nodes.append(
+                oh.make_node("Cast", inputs=[sqrt_out], outputs=[f32_in], to=TensorProto.FLOAT)
+            )
             nodes.append(oh.make_node("Asin", inputs=[f32_in], outputs=[f32_out]))
-            nodes.append(oh.make_node("Cast", inputs=[f32_out], outputs=[out_name], to=TensorProto.DOUBLE))
+            nodes.append(
+                oh.make_node("Cast", inputs=[f32_out], outputs=[out_name], to=TensorProto.DOUBLE)
+            )
         else:
             nodes.append(oh.make_node("Asin", inputs=[sqrt_out], outputs=[out_name]))
     return nodes, initializers
 
 
 # ── PowerScaler ───────────────────────────────────────────────────────────────
+
 
 @to_onnx_nodes.register(PowerScaler)
 def _power_scaler_to_onnx_nodes(
@@ -362,19 +386,22 @@ def _power_scaler_to_onnx_nodes(
     """Pow(X, power)."""
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
         out_name = col_out_name(transformer, col, output_names)
         p = f"{in_name}__PowerScaler"
         pow_init = f"{p}__pow"
-        initializers.append(_make_init(pow_init, float(transformer.power), get_input_onnx_type(transformer, col)))
+        initializers.append(
+            _make_init(pow_init, float(transformer.power), get_input_onnx_type(transformer, col))
+        )
         nodes.append(oh.make_node("Pow", inputs=[in_name, pow_init], outputs=[out_name]))
     return nodes, initializers
 
 
 # ── BoxCox ────────────────────────────────────────────────────────────────────
+
 
 @to_onnx_nodes.register(BoxCox)
 def _boxcox_to_onnx_nodes(
@@ -384,7 +411,9 @@ def _boxcox_to_onnx_nodes(
     errors: str = "coerce",
 ) -> tuple[list, list]:
     """(X^λ - 1) / λ  (or Log(X) when λ≈0).  λ is fixed at fit time."""
-    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer._lambdas))
+    nodes, _ = _col_passthrough_and_targeted(
+        transformer, input_names, output_names, targeted=set(transformer._lambdas)
+    )
     initializers: list = []
     for col in transformer._lambdas:
         if col not in input_names:  # pragma: no cover
@@ -412,6 +441,7 @@ def _boxcox_to_onnx_nodes(
 
 # ── YeoJohnson ────────────────────────────────────────────────────────────────
 
+
 @to_onnx_nodes.register(YeoJohnson)
 def _yeo_johnson_to_onnx_nodes(
     transformer: YeoJohnson,
@@ -428,7 +458,9 @@ def _yeo_johnson_to_onnx_nodes(
         λ≠2: -((-X+1)^(2-λ) - 1) / (2-λ)
         λ=2: -log(-X+1)
     """
-    nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names, targeted=set(transformer._lambdas))
+    nodes, _ = _col_passthrough_and_targeted(
+        transformer, input_names, output_names, targeted=set(transformer._lambdas)
+    )
     initializers: list = []
     for col in transformer._lambdas:
         if col not in input_names:  # pragma: no cover
@@ -443,7 +475,7 @@ def _yeo_johnson_to_onnx_nodes(
         one_init = f"{p}__one"
         initializers.append(_make_init(zero_init, 0.0, onnx_type))
         initializers.append(_make_init(one_init, 1.0, onnx_type))
-        ge0_out = f"{p}__ge0"   # bool mask: X >= 0
+        ge0_out = f"{p}__ge0"  # bool mask: X >= 0
         nodes.append(oh.make_node("GreaterOrEqual", inputs=[in_name, zero_init], outputs=[ge0_out]))
 
         # ── Positive branch ───────────────────────────────────────────────────
@@ -463,8 +495,8 @@ def _yeo_johnson_to_onnx_nodes(
             nodes.append(oh.make_node("Div", inputs=[m1_p, lam_init], outputs=[pos_out]))
 
         # ── Negative branch ───────────────────────────────────────────────────
-        neg_in = f"{p}__negin"    # -X
-        neg1_out = f"{p}__neg1"   # -X + 1
+        neg_in = f"{p}__negin"  # -X
+        neg1_out = f"{p}__neg1"  # -X + 1
         nodes.append(oh.make_node("Neg", inputs=[in_name], outputs=[neg_in]))
         nodes.append(oh.make_node("Add", inputs=[neg_in, one_init], outputs=[neg1_out]))
         two_m_lam = 2.0 - lam
@@ -496,14 +528,37 @@ def _yeo_johnson_to_onnx_nodes(
 # ── QuantileTransformer ───────────────────────────────────────────────────────
 
 # Acklam's rational approximation of the inverse normal CDF (relative error < 1.2e-9).
-_ACKLAM_A = (-3.969683028665376e01, 2.209460984245205e02, -2.759285104469687e02,
-             1.383577518672690e02, -3.066479806614716e01, 2.506628277459239e00)
-_ACKLAM_B = (-5.447609879822406e01, 1.615858368580409e02, -1.556989798598866e02,
-             6.680131188771972e01, -1.328068155288572e01, 1.0)
-_ACKLAM_C = (-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e00,
-             -2.549732539343734e00, 4.374664141464968e00, 2.938163982698783e00)
-_ACKLAM_D = (7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e00,
-             3.754408661907416e00, 1.0)
+_ACKLAM_A = (
+    -3.969683028665376e01,
+    2.209460984245205e02,
+    -2.759285104469687e02,
+    1.383577518672690e02,
+    -3.066479806614716e01,
+    2.506628277459239e00,
+)
+_ACKLAM_B = (
+    -5.447609879822406e01,
+    1.615858368580409e02,
+    -1.556989798598866e02,
+    6.680131188771972e01,
+    -1.328068155288572e01,
+    1.0,
+)
+_ACKLAM_C = (
+    -7.784894002430293e-03,
+    -3.223964580411365e-01,
+    -2.400758277161838e00,
+    -2.549732539343734e00,
+    4.374664141464968e00,
+    2.938163982698783e00,
+)
+_ACKLAM_D = (
+    7.784695709041462e-03,
+    3.224671290700398e-01,
+    2.445134137142996e00,
+    3.754408661907416e00,
+    1.0,
+)
 _ACKLAM_P_LOW = 0.02425
 
 
@@ -568,7 +623,11 @@ def _count_below_nodes(g: _GraphBuilder, x2d: str, thresholds: np.ndarray, stric
     size = len(ranges)
     double = g.np_dtype == np.float64
     thresholds_attr: dict[str, Any] = (
-        {"nodes_values_as_tensor": onnx.numpy_helper.from_array(np.asarray(split, dtype=np.float64))}
+        {
+            "nodes_values_as_tensor": onnx.numpy_helper.from_array(
+                np.asarray(split, dtype=np.float64)
+            )
+        }
         if double
         else {"nodes_values": np.asarray(split, dtype=np.float32).tolist()}
     )
@@ -599,7 +658,9 @@ def _count_below_nodes(g: _GraphBuilder, x2d: str, thresholds: np.ndarray, stric
     return g.op("Cast", flat, to=TensorProto.INT64)
 
 
-def _quantile_uniform_nodes(g: _GraphBuilder, x: str, transformer: QuantileTransformer, col: str) -> str:
+def _quantile_uniform_nodes(
+    g: _GraphBuilder, x: str, transformer: QuantileTransformer, col: str
+) -> str:
     """Map ``x`` to [0, 1] by interpolating over the fitted quantiles.
 
     Mirrors sklearn: mean of the ascending and descending ``np.interp`` (so repeated
@@ -627,7 +688,7 @@ def _quantile_uniform_nodes(g: _GraphBuilder, x: str, transformer: QuantileTrans
             s_k = g.op("Gather", slope_init, idx, axis=0)
             return g.op("Add", r_k, g.op("Mul", g.op("Sub", x, q_k), s_k))
 
-        forward = _interp(strict=False)   # last q <= x, as np.interp ascending
+        forward = _interp(strict=False)  # last q <= x, as np.interp ascending
         backward = _interp(strict=True)  # first q >= x, as np.interp descending
         mid = g.op("Mul", g.op("Add", forward, backward), g.const([0.5]))
     else:
@@ -635,7 +696,9 @@ def _quantile_uniform_nodes(g: _GraphBuilder, x: str, transformer: QuantileTrans
     q_first, q_last = g.const([q[0]]), g.const([q[-1]])
     # np.interp returns the end references outside the quantile range
     mid = g.op(
-        "Where", g.op("Greater", x, q_last), g.const([r[-1]]),
+        "Where",
+        g.op("Greater", x, q_last),
+        g.const([r[-1]]),
         g.op("Where", g.op("Less", x, q_first), g.const([r[0]]), mid),
     )
     if transformer.output_distribution == "normal":
@@ -652,7 +715,6 @@ def _quantile_uniform_nodes(g: _GraphBuilder, x: str, transformer: QuantileTrans
 def _norm_ppf_nodes(g: _GraphBuilder, p: str, out: str) -> str:
     """Inverse normal CDF of ``p``, clipped as sklearn's QuantileTransformer does."""
     from scipy import stats
-
 
     eps = BOUNDS_THRESHOLD - np.spacing(1)
     p = g.op("Clip", p, g.const(eps), g.const(1 - eps))
@@ -687,13 +749,17 @@ def _quantile_transformer_to_onnx_nodes(
     """
     nodes, _ = _col_passthrough_and_targeted(transformer, input_names, output_names)
     initializers: list = []
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
         out_name = col_out_name(transformer, col, output_names)
         onnx_type = get_input_onnx_type(transformer, col)
-        float_type = onnx_type if onnx_type in (TensorProto.FLOAT, TensorProto.DOUBLE) else TensorProto.DOUBLE
+        float_type = (
+            onnx_type
+            if onnx_type in (TensorProto.FLOAT, TensorProto.DOUBLE)
+            else TensorProto.DOUBLE
+        )
         g = _GraphBuilder(f"{in_name}__QuantileTransformer", float_type)
         x = in_name if float_type == onnx_type else g.op("Cast", in_name, to=float_type)
         uniform = _quantile_uniform_nodes(g, x, transformer, col)
@@ -707,6 +773,7 @@ def _quantile_transformer_to_onnx_nodes(
 
 
 # ── Normalizer ────────────────────────────────────────────────────────────────
+
 
 @to_onnx_nodes.register(Normalizer)
 def _normalizer_to_onnx_nodes(
@@ -725,7 +792,11 @@ def _normalizer_to_onnx_nodes(
     if not cols:
         return nodes, []
     types = {get_input_onnx_type(transformer, c) for c in cols}
-    float_type = types.pop() if len(types) == 1 and types <= {TensorProto.FLOAT, TensorProto.DOUBLE} else TensorProto.DOUBLE
+    float_type = (
+        types.pop()
+        if len(types) == 1 and types <= {TensorProto.FLOAT, TensorProto.DOUBLE}
+        else TensorProto.DOUBLE
+    )
     g = _GraphBuilder(f"{input_names[cols[0]]}__Normalizer", float_type)
     zero, one = g.const([0.0]), g.const([1.0])
     xs, terms = {}, []

@@ -20,13 +20,11 @@ try:
     import onnx
     import onnx.helper as oh
     from onnx import TensorProto
+
     _ONNX_AVAILABLE = True
 except ImportError as exc:  # pragma: no cover
-    _ONNX_IMPORT_ERROR = (
-        ImportError(
-            "The 'onnx' package is required for ONNX export. "
-            "Install it with: pip install gators[onnx]"
-        )
+    _ONNX_IMPORT_ERROR = ImportError(
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     )
     # Set the cause for better error messages
     _ONNX_IMPORT_ERROR.__cause__ = exc
@@ -39,7 +37,14 @@ except ImportError as exc:  # pragma: no cover
 # Float64 → DOUBLE; Float32 → FLOAT; Boolean → BOOL; integer/temporal dtypes → INT64
 # (their physical/ordinal representation); all other numeric types fall back to DOUBLE.
 _INTEGER_PL_DTYPES: tuple = (
-    pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64,
+    pl.Int8,
+    pl.Int16,
+    pl.Int32,
+    pl.Int64,
+    pl.UInt8,
+    pl.UInt16,
+    pl.UInt32,
+    pl.UInt64,
 )
 _TEMPORAL_PL_DTYPES: tuple = (pl.Datetime, pl.Date, pl.Duration, pl.Time)
 
@@ -239,5 +244,3 @@ def check_pipeline_onnx_compatibility(pipeline: Pipeline) -> dict[str, bool]:
     {'imputer': True, 'scaler': True}
     """
     return {name: _has_onnx_converter(transformer) for name, transformer in pipeline.steps}
-
-

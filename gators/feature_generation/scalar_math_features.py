@@ -316,7 +316,9 @@ class ScalarMathFeatures(_BaseTransformer):
         new_columns = []
 
         # Process each operation
-        for op_dict, output_col_name in zip(self.operations, self._generated_column_names, strict=False):
+        for op_dict, output_col_name in zip(
+            self.operations, self._generated_column_names, strict=False
+        ):
             column = op_dict["column"]
             op = op_dict["op"]
             scalar = op_dict["scalar"]

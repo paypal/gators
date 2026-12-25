@@ -192,9 +192,7 @@ class QuantileTransformer(_BaseTransformer):
             quantiles = np.column_stack(
                 [weighted_quantiles(X[col], weights, references) for col in self._subset]
             )
-        self._quantiles = {
-            col: quantiles[:, i].tolist() for i, col in enumerate(self._subset)
-        }
+        self._quantiles = {col: quantiles[:, i].tolist() for i, col in enumerate(self._subset)}
         return self
 
     @property

@@ -71,7 +71,9 @@ class IsNull(_BaseTransformer):
 
         self._column_mapping = {col: [f"{col}__is_null"] for col in self._subset}
         self._output_dtypes = {
-            new: OUTPUT_DTYPES[self.dtype] for names in self._column_mapping.values() for new in names
+            new: OUTPUT_DTYPES[self.dtype]
+            for names in self._column_mapping.values()
+            for new in names
         }
         return self
 

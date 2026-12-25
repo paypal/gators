@@ -124,8 +124,7 @@ class CharacterStatistics(_BaseTransformer):
         for feature in features:
             if feature not in valid_features:
                 raise ValueError(
-                    f"Feature '{feature}' is not supported. "
-                    f"Supported features: {valid_features}"
+                    f"Feature '{feature}' is not supported. Supported features: {valid_features}"
                 )
         return features
 
@@ -180,28 +179,48 @@ class CharacterStatistics(_BaseTransformer):
 
             # Count features
             if "n_digits" in self.features:
-                n_digits = col_expr.str.count_matches(r"\d").cast(pl.Float64).alias(f"{col}__n_digits")
+                n_digits = (
+                    col_expr.str.count_matches(r"\d").cast(pl.Float64).alias(f"{col}__n_digits")
+                )
                 new_columns.append(n_digits)
 
             if "n_letters" in self.features:
-                n_letters = col_expr.str.count_matches(r"[a-zA-Z]").cast(pl.Float64).alias(f"{col}__n_letters")
+                n_letters = (
+                    col_expr.str.count_matches(r"[a-zA-Z]")
+                    .cast(pl.Float64)
+                    .alias(f"{col}__n_letters")
+                )
                 new_columns.append(n_letters)
 
             if "n_uppercase" in self.features:
-                n_uppercase = col_expr.str.count_matches(r"[A-Z]").cast(pl.Float64).alias(f"{col}__n_uppercase")
+                n_uppercase = (
+                    col_expr.str.count_matches(r"[A-Z]")
+                    .cast(pl.Float64)
+                    .alias(f"{col}__n_uppercase")
+                )
                 new_columns.append(n_uppercase)
 
             if "n_lowercase" in self.features:
-                n_lowercase = col_expr.str.count_matches(r"[a-z]").cast(pl.Float64).alias(f"{col}__n_lowercase")
+                n_lowercase = (
+                    col_expr.str.count_matches(r"[a-z]")
+                    .cast(pl.Float64)
+                    .alias(f"{col}__n_lowercase")
+                )
                 new_columns.append(n_lowercase)
 
             if "n_spaces" in self.features:
-                n_spaces = col_expr.str.count_matches(r"\s").cast(pl.Float64).alias(f"{col}__n_spaces")
+                n_spaces = (
+                    col_expr.str.count_matches(r"\s").cast(pl.Float64).alias(f"{col}__n_spaces")
+                )
                 new_columns.append(n_spaces)
 
             if "n_special" in self.features:
                 # Special chars: not letters, digits, or spaces
-                n_special = col_expr.str.count_matches(r"[^a-zA-Z0-9\s]").cast(pl.Float64).alias(f"{col}__n_special")
+                n_special = (
+                    col_expr.str.count_matches(r"[^a-zA-Z0-9\s]")
+                    .cast(pl.Float64)
+                    .alias(f"{col}__n_special")
+                )
                 new_columns.append(n_special)
 
             if "n_unique_chars" in self.features:

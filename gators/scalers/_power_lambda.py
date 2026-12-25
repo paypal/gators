@@ -57,9 +57,7 @@ def _log_var_scaled(z: np.ndarray, buf: np.ndarray, w: np.ndarray | None = None)
     return 2.0 * shift + math.log(var)
 
 
-def _boxcox_neg_llf_factory(
-    x: np.ndarray, w: np.ndarray | None = None
-) -> Callable[[float], float]:
+def _boxcox_neg_llf_factory(x: np.ndarray, w: np.ndarray | None = None) -> Callable[[float], float]:
     """Negative Box-Cox log-likelihood, a real-valued equivalent of ``scipy.stats.boxcox_llf``."""
     logx = np.log(x)
     sum_logx = float(logx.sum() if w is None else logx @ w)
@@ -177,14 +175,14 @@ def _estimate_one(
                 # Rare: scipy constrains lambda to avoid overflow; defer to it.
                 if w is not None:  # scipy takes no weights: bisect to the same bound
                     return float(
-                        optimize.bisect(lambda v: 1.0 if _boxcox_overflows(arr, v) else -1.0, 0, lmb)
+                        optimize.bisect(
+                            lambda v: 1.0 if _boxcox_overflows(arr, v) else -1.0, 0, lmb
+                        )
                     )
                 return float(stats.boxcox_normmax(arr, method="mle"))
             return lmb
         lb, ub = _yeojohnson_bounds(arr)
-        return float(
-            optimize.fminbound(_yeojohnson_neg_llf_factory(arr, w), lb, ub, xtol=1.48e-08)
-        )
+        return float(optimize.fminbound(_yeojohnson_neg_llf_factory(arr, w), lb, ub, xtol=1.48e-08))
 
 
 def estimate_lambdas(

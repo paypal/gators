@@ -88,9 +88,7 @@ class SplitExtract(_BaseTransformer):
             Fitted transformer instance.
         """
         by_clean = self.by.replace(" ", "_")
-        self._column_mapping = {
-            col: [f"{col}__split_{by_clean}_{self.n}"] for col in self._subset
-        }
+        self._column_mapping = {col: [f"{col}__split_{by_clean}_{self.n}"] for col in self._subset}
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names
         }

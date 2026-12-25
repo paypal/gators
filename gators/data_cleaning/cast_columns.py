@@ -209,8 +209,10 @@ class CastColumns(_BaseTransformer):
             expr = pl.col(col).cast(self.dtype, strict=strict)  # type: ignore[call-overload]
         if self.time_zone or self.source_time_zone:
             expr = _convert_time_zone(
-                expr, _output_is_tz_aware(expr, col, src_dtype),
-                self.time_zone, self.source_time_zone,
+                expr,
+                _output_is_tz_aware(expr, col, src_dtype),
+                self.time_zone,
+                self.source_time_zone,
             )
         return expr
 

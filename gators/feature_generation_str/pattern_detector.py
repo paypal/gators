@@ -115,8 +115,7 @@ class PatternDetector(_BaseTransformer):
         for pattern in patterns:
             if pattern not in valid_patterns:
                 raise ValueError(
-                    f"Pattern '{pattern}' is not supported. "
-                    f"Supported patterns: {valid_patterns}"
+                    f"Pattern '{pattern}' is not supported. Supported patterns: {valid_patterns}"
                 )
         return patterns
 
@@ -173,7 +172,8 @@ class PatternDetector(_BaseTransformer):
                 # Matches numbers (integer or float, with optional negative sign)
                 is_numeric = (
                     col_expr.str.contains(r"^-?\d+\.?\d*$")
-                    .fill_null(False).cast(pl.Float64)
+                    .fill_null(False)
+                    .cast(pl.Float64)
                     .alias(f"{col}__is_numeric")
                 )
                 new_columns.append(is_numeric)
@@ -182,7 +182,8 @@ class PatternDetector(_BaseTransformer):
                 # Basic email pattern: something@something.something
                 is_email = (
                     col_expr.str.contains(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
-                    .fill_null(False).cast(pl.Float64)
+                    .fill_null(False)
+                    .cast(pl.Float64)
                     .alias(f"{col}__is_email")
                 )
                 new_columns.append(is_email)
@@ -191,7 +192,8 @@ class PatternDetector(_BaseTransformer):
                 # URL pattern: http:// or https:// followed by domain
                 is_url = (
                     col_expr.str.contains(r"^https?://[^\s]+$")
-                    .fill_null(False).cast(pl.Float64)
+                    .fill_null(False)
+                    .cast(pl.Float64)
                     .alias(f"{col}__is_url")
                 )
                 new_columns.append(is_url)
@@ -200,7 +202,8 @@ class PatternDetector(_BaseTransformer):
                 # Phone pattern: various formats like 555-1234, (555) 123-4567, 5551234567
                 is_phone = (
                     col_expr.str.contains(r"^[\d\s\-\(\)\.+]+$")
-                    .fill_null(False).cast(pl.Float64)
+                    .fill_null(False)
+                    .cast(pl.Float64)
                     .alias(f"{col}__is_phone")
                 )
                 new_columns.append(is_phone)
@@ -209,7 +212,8 @@ class PatternDetector(_BaseTransformer):
                 # Only letters and digits
                 is_alphanum = (
                     col_expr.str.contains(r"^[a-zA-Z0-9]+$")
-                    .fill_null(False).cast(pl.Float64)
+                    .fill_null(False)
+                    .cast(pl.Float64)
                     .alias(f"{col}__is_alphanumeric")
                 )
                 new_columns.append(is_alphanum)
@@ -217,25 +221,41 @@ class PatternDetector(_BaseTransformer):
             if "is_alpha" in self.patterns:
                 # Only letters
                 is_alpha = (
-                    col_expr.str.contains(r"^[a-zA-Z]+$").fill_null(False).cast(pl.Float64).alias(f"{col}__is_alpha")
+                    col_expr.str.contains(r"^[a-zA-Z]+$")
+                    .fill_null(False)
+                    .cast(pl.Float64)
+                    .alias(f"{col}__is_alpha")
                 )
                 new_columns.append(is_alpha)
 
             if "has_http" in self.patterns:
                 # Contains http:// or https://
                 has_http = (
-                    col_expr.str.contains(r"https?://").fill_null(False).cast(pl.Float64).alias(f"{col}__has_http")
+                    col_expr.str.contains(r"https?://")
+                    .fill_null(False)
+                    .cast(pl.Float64)
+                    .alias(f"{col}__has_http")
                 )
                 new_columns.append(has_http)
 
             if "has_www" in self.patterns:
                 # Contains www.
-                has_www = col_expr.str.contains(r"www\.").fill_null(False).cast(pl.Float64).alias(f"{col}__has_www")
+                has_www = (
+                    col_expr.str.contains(r"www\.")
+                    .fill_null(False)
+                    .cast(pl.Float64)
+                    .alias(f"{col}__has_www")
+                )
                 new_columns.append(has_www)
 
             if "has_at" in self.patterns:
                 # Contains @ symbol
-                has_at = col_expr.str.contains(r"@").fill_null(False).cast(pl.Float64).alias(f"{col}__has_at")
+                has_at = (
+                    col_expr.str.contains(r"@")
+                    .fill_null(False)
+                    .cast(pl.Float64)
+                    .alias(f"{col}__has_at")
+                )
                 new_columns.append(has_at)
 
         return apply_lazily(X, new_columns, self._subset if self.drop_columns else ())

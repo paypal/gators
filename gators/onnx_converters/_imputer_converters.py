@@ -17,6 +17,7 @@ KNNImputer        : brute-force nearest-neighbour search over the stored trainin
 
 ``add_indicator=True`` adds one missing-value indicator per imputed column.
 """
+
 from __future__ import annotations
 
 import functools
@@ -48,8 +49,7 @@ try:
     from onnx import TensorProto
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "The 'onnx' package is required for ONNX export. "
-        "Install it with: pip install gators[onnx]"
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     ) from exc
 
 
@@ -104,6 +104,7 @@ _IMPUTER_UNFIXED_STRATEGIES = frozenset({"forward", "backward", "interpolate"})
 
 
 # ── NumericImputer ────────────────────────────────────────────────────────────
+
 
 @to_onnx_nodes.register(NumericImputer)
 @_with_indicators
@@ -167,7 +168,9 @@ def _numeric_imputer_to_onnx_nodes(
         else:
             actual_out = transformer._column_mapping.get(col, [col])[0]
             if not transformer.drop_columns and col in output_names:
-                nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+                nodes.append(
+                    oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]])
+                )
             out_name = output_names.get(actual_out, actual_out)
 
         # ONNX IsNaN only accepts float tensor types; integer columns (e.g. Int64) carry no
@@ -181,7 +184,9 @@ def _numeric_imputer_to_onnx_nodes(
         fill_init = f"{prefix}__fill"
         initializers.append(_make_init(fill_init, fill_val, get_input_onnx_type(transformer, col)))
         nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[isnan_out]))
-        nodes.append(oh.make_node("Where", inputs=[isnan_out, fill_init, in_name], outputs=[out_name]))
+        nodes.append(
+            oh.make_node("Where", inputs=[isnan_out, fill_init, in_name], outputs=[out_name])
+        )
 
     # Subset columns with no numeric statistic (temporal columns) pass through unchanged
     for col in subset:
@@ -190,19 +195,24 @@ def _numeric_imputer_to_onnx_nodes(
         in_name = input_names[col]
         if transformer.inplace or col not in transformer._column_mapping:
             if col in output_names:
-                nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+                nodes.append(
+                    oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]])
+                )
             continue
         actual_out = transformer._column_mapping[col][0]
         if not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
         nodes.append(
-            oh.make_node("Identity", inputs=[in_name], outputs=[output_names.get(actual_out, actual_out)])
+            oh.make_node(
+                "Identity", inputs=[in_name], outputs=[output_names.get(actual_out, actual_out)]
+            )
         )
 
     return nodes, initializers
 
 
 # ── BooleanImputer ────────────────────────────────────────────────────────────
+
 
 # Boolean columns use float encoding (False=0.0, True=1.0, null=NaN) so IsNaN works.
 @get_input_onnx_type.register(BooleanImputer)
@@ -260,6 +270,7 @@ def _boolean_imputer_to_onnx_nodes(
 
 
 # ── IterativeImputer ──────────────────────────────────────────────────────────
+
 
 @to_onnx_nodes.register(IterativeImputer)
 @_with_indicators
@@ -333,13 +344,19 @@ def _iterative_imputer_to_onnx_nodes(
         isnan_out = f"{p}__isnan"
         filled_name = f"{p}__filled"
 
-        initializers.append(_make_init(stat_init, float(statistics.get(col, 0.0)), get_input_onnx_type(transformer, col)))
+        initializers.append(
+            _make_init(
+                stat_init, float(statistics.get(col, 0.0)), get_input_onnx_type(transformer, col)
+            )
+        )
         nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[isnan_out]))
-        nodes.append(oh.make_node("Where", inputs=[isnan_out, stat_init, in_name], outputs=[filled_name]))
+        nodes.append(
+            oh.make_node("Where", inputs=[isnan_out, stat_init, in_name], outputs=[filled_name])
+        )
         current_name[col] = filled_name
 
     # Phase 2: sequential linear regression in imputation order
-    for col in (transformer._imputation_order or []):
+    for col in transformer._imputation_order or []:
         if col not in input_names or col not in transformer._coefs:  # pragma: no cover
             continue
         j = feat_col_idx[col]
@@ -363,7 +380,9 @@ def _iterative_imputer_to_onnx_nodes(
         if feat_idx and len(coefs) > 1:
             # Build linear prediction: intercept + sum(coef_k * current[other_col])
             intercept_init = f"{p}__intercept"
-            initializers.append(_make_init(intercept_init, float(coefs[0]), get_input_onnx_type(transformer, col)))
+            initializers.append(
+                _make_init(intercept_init, float(coefs[0]), get_input_onnx_type(transformer, col))
+            )
 
             term_names: list[str] = []
             for term_pos, fi in enumerate(feat_idx):
@@ -376,7 +395,11 @@ def _iterative_imputer_to_onnx_nodes(
                 # operands to share a type, so cast to the regressed column's float type.
                 if get_input_onnx_type(transformer, other_col) != target_type:
                     cast_name = f"{p}__predcast{term_pos}"
-                    nodes.append(oh.make_node("Cast", inputs=[other_name], outputs=[cast_name], to=target_type))
+                    nodes.append(
+                        oh.make_node(
+                            "Cast", inputs=[other_name], outputs=[cast_name], to=target_type
+                        )
+                    )
                     other_name = cast_name
                 coef_val = float(coefs[term_pos + 1])  # coefs[0] is intercept
                 coef_init = f"{p}__coef{term_pos}"
@@ -401,7 +424,9 @@ def _iterative_imputer_to_onnx_nodes(
             # Fallback: constant prediction (only intercept stored)
             pred_name = f"{p}__pred"
             intercept_init = f"{p}__intercept"
-            initializers.append(_make_init(intercept_init, float(coefs[0]), get_input_onnx_type(transformer, col)))
+            initializers.append(
+                _make_init(intercept_init, float(coefs[0]), get_input_onnx_type(transformer, col))
+            )
             # Need pred to be a tensor of shape [N]; broadcast [1] via Where
             nodes.append(oh.make_node("Identity", inputs=[intercept_init], outputs=[pred_name]))
 
@@ -483,7 +508,9 @@ def _string_imputer_to_onnx_nodes(
         else:
             actual_out = transformer._column_mapping.get(col, [col])[0]
             if not transformer.drop_columns and col in output_names:
-                nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+                nodes.append(
+                    oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]])
+                )
             out_name = output_names.get(actual_out, actual_out)
         prefix = f"{in_name}__StringImputer"
         fill_init = f"{prefix}__fill"
@@ -493,13 +520,23 @@ def _string_imputer_to_onnx_nodes(
         # onnx's make_tensor stub types vals as int|float only; STRING tensors accept bytes at runtime.
         initializers.append(oh.make_tensor(fill_init, TensorProto.STRING, [1], [fill_val.encode()]))  # type: ignore[list-item]
         # onnxruntime does not support Equal on string tensors; use LabelEncoder to build the mask
-        nodes.append(oh.make_node(
-            "LabelEncoder", domain="ai.onnx.ml",
-            inputs=[in_name], outputs=[mask_i64],
-            keys_strings=[""], values_int64s=[1], default_int64=0,
-        ))
-        nodes.append(oh.make_node("Cast", inputs=[mask_i64], outputs=[mask_bool], to=TensorProto.BOOL))
-        nodes.append(oh.make_node("Where", inputs=[mask_bool, fill_init, in_name], outputs=[out_name]))
+        nodes.append(
+            oh.make_node(
+                "LabelEncoder",
+                domain="ai.onnx.ml",
+                inputs=[in_name],
+                outputs=[mask_i64],
+                keys_strings=[""],
+                values_int64s=[1],
+                default_int64=0,
+            )
+        )
+        nodes.append(
+            oh.make_node("Cast", inputs=[mask_i64], outputs=[mask_bool], to=TensorProto.BOOL)
+        )
+        nodes.append(
+            oh.make_node("Where", inputs=[mask_bool, fill_init, in_name], outputs=[out_name])
+        )
 
     return nodes, initializers
 
@@ -512,6 +549,7 @@ def _groupby_imputer_input_type(transformer: GroupByImputer, col: str) -> int:
     if col == transformer.group_by_column:
         return TensorProto.STRING
     from ._converters import _POLARS_TO_ONNX
+
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
     return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
 
@@ -545,7 +583,7 @@ def _groupby_imputer_to_onnx_nodes(
     if group_col in input_names and group_col in output_names:
         nodes.append(oh.make_node("Identity", inputs=[group_in], outputs=[output_names[group_col]]))
 
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -557,7 +595,9 @@ def _groupby_imputer_to_onnx_nodes(
         else:
             actual_out = transformer._column_mapping.get(col, [col])[0]
             if not transformer.drop_columns and col in output_names:
-                nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+                nodes.append(
+                    oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]])
+                )
             out_name = output_names.get(actual_out, actual_out)
 
         # ONNX IsNaN only accepts float tensor types; integer columns (e.g. Int64) carry no
@@ -572,19 +612,27 @@ def _groupby_imputer_to_onnx_nodes(
         isnan_name = f"{p}__isnan"
 
         # LabelEncoder: group string → fill float (always float32); cast to col type if needed
-        nodes.append(oh.make_node(
-            "LabelEncoder", domain="ai.onnx.ml",
-            inputs=[group_in], outputs=[fill_f32_name],
-            keys_strings=[str(k) for k in stats],
-            values_floats=[float(v) if v is not None else float("nan") for v in stats.values()],
-            default_float=float("nan"),
-        ))
+        nodes.append(
+            oh.make_node(
+                "LabelEncoder",
+                domain="ai.onnx.ml",
+                inputs=[group_in],
+                outputs=[fill_f32_name],
+                keys_strings=[str(k) for k in stats],
+                values_floats=[float(v) if v is not None else float("nan") for v in stats.values()],
+                default_float=float("nan"),
+            )
+        )
         if onnx_type != TensorProto.FLOAT:
-            nodes.append(oh.make_node("Cast", inputs=[fill_f32_name], outputs=[fill_name], to=onnx_type))
+            nodes.append(
+                oh.make_node("Cast", inputs=[fill_f32_name], outputs=[fill_name], to=onnx_type)
+            )
         else:
             fill_name = fill_f32_name
         nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[isnan_name]))
-        nodes.append(oh.make_node("Where", inputs=[isnan_name, fill_name, in_name], outputs=[out_name]))
+        nodes.append(
+            oh.make_node("Where", inputs=[isnan_name, fill_name, in_name], outputs=[out_name])
+        )
 
     return nodes, initializers
 
@@ -634,13 +682,14 @@ def _knn_imputer_to_onnx_nodes(
 
     float_types = (TensorProto.FLOAT, TensorProto.DOUBLE)
     fill_cols = [
-        c for c in subset
-        if c in input_names and get_input_onnx_type(transformer, c) in float_types
+        c for c in subset if c in input_names and get_input_onnx_type(transformer, c) in float_types
     ]
     for col in subset:
         if col in input_names and col not in fill_cols:
             nodes.append(
-                oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names.get(col, col)])
+                oh.make_node(
+                    "Identity", inputs=[input_names[col]], outputs=[output_names.get(col, col)]
+                )
             )
     if not fill_cols:
         return nodes, initializers
@@ -672,13 +721,17 @@ def _knn_imputer_to_onnx_nodes(
             need = mask
         nodes += [
             oh.make_node("NonZero", [need], [f"{p}__rows2d"]),  # [1, M]
-            oh.make_node("Squeeze", [f"{p}__rows2d", _const(f"{p}__axis0", [0], np.int64)], [f"{p}__rows"]),
+            oh.make_node(
+                "Squeeze", [f"{p}__rows2d", _const(f"{p}__axis0", [0], np.int64)], [f"{p}__rows"]
+            ),
         ]
         # Feature matrix [M, f] (double), NaN mask, and NaN-zeroed copy
         unsq = []
         for c in features:
             cast = f"{input_names[c]}{p}__f64"
-            nodes.append(oh.make_node("Gather", [input_names[c], f"{p}__rows"], [f"{cast}__raw"], axis=0))
+            nodes.append(
+                oh.make_node("Gather", [input_names[c], f"{p}__rows"], [f"{cast}__raw"], axis=0)
+            )
             nodes.append(oh.make_node("Cast", [f"{cast}__raw"], [cast], to=TensorProto.DOUBLE))
             nodes.append(oh.make_node("Unsqueeze", [cast, one_axis], [f"{cast}__2d"]))
             unsq.append(f"{cast}__2d")
@@ -715,8 +768,12 @@ def _knn_imputer_to_onnx_nodes(
             oh.make_node("Div", [f"{p}__ssum", f"{p}__denom"], [f"{p}__msq"]),
             oh.make_node("Sqrt", [f"{p}__msq"], [f"{p}__dist"]),
             oh.make_node(
-                "TopK", [f"{p}__dist", k_init], [f"{p}__nn_dist", f"{p}__nn_idx"],
-                axis=1, largest=0, sorted=1,
+                "TopK",
+                [f"{p}__dist", k_init],
+                [f"{p}__nn_dist", f"{p}__nn_idx"],
+                axis=1,
+                largest=0,
+                sorted=1,
             ),
             oh.make_node("ReduceSum", [f"{p}__avail_f", one_axis], [f"{p}__n_avail1d"], keepdims=0),
             oh.make_node("Equal", [f"{p}__n_avail1d", zero], [f"{p}__no_feature"]),
@@ -758,10 +815,15 @@ def _knn_imputer_to_onnx_nodes(
             if transformer._orig_dtypes_.get(col) in _INT_DTYPES:
                 nodes.append(oh.make_node("Round", [est], [f"{c}__est_round"]))
                 est = f"{c}__est_round"
-            nodes.append(oh.make_node("Where", [f"{p}__no_feature", median, est], [f"{c}__est_rows"]))
+            nodes.append(
+                oh.make_node("Where", [f"{p}__no_feature", median, est], [f"{c}__est_rows"])
+            )
             nodes.append(
                 oh.make_node(
-                    "ScatterElements", [f"{c}__f64", f"{p}__rows", f"{c}__est_rows"], [f"{c}__est"], axis=0
+                    "ScatterElements",
+                    [f"{c}__f64", f"{p}__rows", f"{c}__est_rows"],
+                    [f"{c}__est"],
+                    axis=0,
                 )
             )
             fill = f"{c}__est"

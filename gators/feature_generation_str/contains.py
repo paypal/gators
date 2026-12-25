@@ -94,7 +94,10 @@ class Contains(_BaseTransformer):
             Transformed DataFrame.
         """
         transformations = [
-            pl.col(col).str.contains(substring, literal=not self.regex).cast(pl.Float64).alias(f"{col}__contains_{substring}")
+            pl.col(col)
+            .str.contains(substring, literal=not self.regex)
+            .cast(pl.Float64)
+            .alias(f"{col}__contains_{substring}")
             for col, substrings in self.contains_dict.items()
             for substring in substrings
         ]

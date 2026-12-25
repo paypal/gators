@@ -163,13 +163,16 @@ class AsymmetryIndexFeatures(_BaseTransformer):
             Fitted transformer instance.
         """
         default_names = [
-            f"{x_col}__asym__{y_col}" for x_col, y_col in zip(self.x_columns, self.y_columns, strict=False)
+            f"{x_col}__asym__{y_col}"
+            for x_col, y_col in zip(self.x_columns, self.y_columns, strict=False)
         ]
 
         if self.new_column_names is None:
             self.new_column_names = default_names
 
-        self._column_mapping = {d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)}
+        self._column_mapping = {
+            d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)
+        }
 
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names

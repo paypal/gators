@@ -211,7 +211,9 @@ class DropNearConstantColumns(_BaseTransformer):
         # struct of value_counts(), which is several times cheaper.
         if self.include_na:
             mode_counts = list(
-                X.select([pl.col(c).unique_counts().max().alias(c) for c in columns_to_check]).row(0)
+                X.select([pl.col(c).unique_counts().max().alias(c) for c in columns_to_check]).row(
+                    0
+                )
             )
             self._to_drop = [
                 col

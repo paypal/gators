@@ -73,7 +73,11 @@ def _boundary_extrapolation(
     f_min = coef[0, :, 0]
     fp_min = coef[0, :, 1] if degree >= 1 else np.zeros(n_splines)
     f_max = coef[-1] @ (h**powers)
-    fp_max = coef[-1, :, 1:] @ (powers[1:] * h ** (powers[1:] - 1)) if degree >= 1 else np.zeros(n_splines)
+    fp_max = (
+        coef[-1, :, 1:] @ (powers[1:] * h ** (powers[1:] - 1))
+        if degree >= 1
+        else np.zeros(n_splines)
+    )
     out = np.zeros((4, n_splines))
     if mode == "constant":
         # The basis values at the boundaries. For degree >= 1 only the first / last
@@ -260,7 +264,9 @@ class SplineFeatures(_BaseTransformer):
         self._column_mapping = {
             c: [f"{c}__spline_{i}" for i in range(self._coef[c].shape[1])] for c in self._subset
         }
-        self._output_dtypes = {n: pl.Float64 for names in self._column_mapping.values() for n in names}
+        self._output_dtypes = {
+            n: pl.Float64 for names in self._column_mapping.values() for n in names
+        }
         return self
 
     def _helper_names(self, col: str) -> tuple[str, str]:

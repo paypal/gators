@@ -73,7 +73,9 @@ class MaxAbsScaler(_BaseTransformer):
             self._output_dtypes = {
                 new: X.schema[old] for old, news in self._column_mapping.items() for new in news
             }
-        stats = X.select([pl.col(c).abs().max() for c in self._subset]).row(0) if self._subset else ()
+        stats = (
+            X.select([pl.col(c).abs().max() for c in self._subset]).row(0) if self._subset else ()
+        )
         self._scale = {
             col: 1.0 / float(max_abs) if max_abs else 1.0
             for col, max_abs in zip(self._subset, stats, strict=True)

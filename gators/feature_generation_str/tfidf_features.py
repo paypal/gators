@@ -208,9 +208,13 @@ class TfidfFeatures(_BaseTransformer):
             The fitted transformer instance.
         """
         if self._subset is None:
-            self._subset = [col for col, dt in zip(X.columns, X.dtypes, strict=False) if dt == pl.String]
+            self._subset = [
+                col for col, dt in zip(X.columns, X.dtypes, strict=False) if dt == pl.String
+            ]
 
-        n_docs = X.lazy().select(pl.col(self._subset).count()).collect().row(0) if self._subset else ()
+        n_docs = (
+            X.lazy().select(pl.col(self._subset).count()).collect().row(0) if self._subset else ()
+        )
         queries = []
         for col, n in zip(self._subset, n_docs, strict=True):
             max_doc_count = self.max_df if isinstance(self.max_df, int) else self.max_df * n

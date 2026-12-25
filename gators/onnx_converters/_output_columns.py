@@ -99,7 +99,9 @@ def get_output_columns(transformer, input_columns: list[str]) -> list[str]:
 
 
 @get_output_columns.register(_BaseTransformer)
-def _base_transformer_output_columns(transformer: _BaseTransformer, input_columns: list[str]) -> list[str]:
+def _base_transformer_output_columns(
+    transformer: _BaseTransformer, input_columns: list[str]
+) -> list[str]:
     """Smart default: derive output columns from _column_mapping when non-empty.
 
     ``_column_mapping`` maps each source column to a LIST of generated column names
@@ -208,7 +210,9 @@ def _high_cardinality_filter_output_cols(
 
 
 @get_output_columns.register(_BaseDecomposition)
-def _decomposition_output_columns(transformer: _BaseDecomposition, input_columns: list[str]) -> list[str]:
+def _decomposition_output_columns(
+    transformer: _BaseDecomposition, input_columns: list[str]
+) -> list[str]:
     generated = transformer.feature_names_out_
     if transformer.drop_columns:
         dropped = set(transformer._subset or [])
@@ -220,7 +224,9 @@ def _decomposition_output_columns(transformer: _BaseDecomposition, input_columns
 
 
 @get_output_columns.register(_BaseDiscretizer)
-def _discretizer_output_columns(transformer: _BaseDiscretizer, input_columns: list[str]) -> list[str]:
+def _discretizer_output_columns(
+    transformer: _BaseDiscretizer, input_columns: list[str]
+) -> list[str]:
     targeted = set(transformer._column_mapping)
     if transformer.drop_columns:
         passthrough = [c for c in input_columns if c not in targeted]
@@ -324,7 +330,9 @@ def _smf_output_cols(transformer: ScalarMathFeatures, input_columns: list[str]) 
 
 @get_output_columns.register(IsNull)
 def _isnull_output_cols(transformer: IsNull, input_columns: list[str]) -> list[str]:
-    return list(input_columns) + [name for names in transformer._column_mapping.values() for name in names]
+    return list(input_columns) + [
+        name for names in transformer._column_mapping.values() for name in names
+    ]
 
 
 @get_output_columns.register(RatioFeatures)
@@ -396,7 +404,9 @@ def _cmp_col_name(col_a: str, col_b: str, op: str) -> str:
 def _cmp_output_cols(transformer: ComparisonFeatures, input_columns: list[str]) -> list[str]:
     new = [
         _cmp_col_name(a, b, op)
-        for a, b, op in zip(transformer.subset_a, transformer.subset_b, transformer.operators, strict=False)
+        for a, b, op in zip(
+            transformer.subset_a, transformer.subset_b, transformer.operators, strict=False
+        )
     ]
     if transformer.drop_columns:
         dropped = set(transformer.subset_a) | set(transformer.subset_b)
@@ -442,7 +452,9 @@ def _math_output_cols(transformer: MathFeatures, input_columns: list[str]) -> li
 
 
 @get_output_columns.register(RowStatisticsFeatures)
-def _rowstats_output_cols(transformer: RowStatisticsFeatures, input_columns: list[str]) -> list[str]:
+def _rowstats_output_cols(
+    transformer: RowStatisticsFeatures, input_columns: list[str]
+) -> list[str]:
     new = list(transformer.new_column_names or [])
     if transformer.drop_columns:
         dropped = {c for cols in transformer.column_groups.values() for c in cols}
@@ -451,12 +463,16 @@ def _rowstats_output_cols(transformer: RowStatisticsFeatures, input_columns: lis
 
 
 @get_output_columns.register(ConcentrationIndexFeatures)
-def _conc_output_cols(transformer: ConcentrationIndexFeatures, input_columns: list[str]) -> list[str]:
+def _conc_output_cols(
+    transformer: ConcentrationIndexFeatures, input_columns: list[str]
+) -> list[str]:
     new = list(transformer.new_column_names or [])
     if transformer.drop_columns:
         dropped = {
             col
-            for num, denoms in zip(transformer.numerator_columns, transformer.denominator_columns, strict=False)
+            for num, denoms in zip(
+                transformer.numerator_columns, transformer.denominator_columns, strict=False
+            )
             for col in [num] + denoms
         }
         return [c for c in input_columns if c not in dropped] + new
@@ -464,7 +480,9 @@ def _conc_output_cols(transformer: ConcentrationIndexFeatures, input_columns: li
 
 
 @get_output_columns.register(GeneralizedRatioFeatures)
-def _gratio_output_cols(transformer: GeneralizedRatioFeatures, input_columns: list[str]) -> list[str]:
+def _gratio_output_cols(
+    transformer: GeneralizedRatioFeatures, input_columns: list[str]
+) -> list[str]:
     new = list(transformer.new_column_names or [])
     if transformer.drop_columns:
         dropped = {
@@ -497,7 +515,9 @@ def _rule_output_cols(transformer: RuleFeatures, input_columns: list[str]) -> li
 
 
 @get_output_columns.register(GroupStatisticsFeatures)
-def _gsf_output_columns(transformer: GroupStatisticsFeatures, input_columns: list[str]) -> list[str]:
+def _gsf_output_columns(
+    transformer: GroupStatisticsFeatures, input_columns: list[str]
+) -> list[str]:
     new_cols = [name for names in transformer._column_mapping.values() for name in names]
     if transformer.drop_columns:
         dropped = set(transformer._subset)
@@ -521,7 +541,9 @@ def _btf_output_columns(transformer: BusinessTimeFeatures, input_columns: list[s
     from ..feature_generation_dt.business_time_features import _ALL_FEATURES_ORDER
 
     ordered_features = [f for f in _ALL_FEATURES_ORDER if f in transformer.features]
-    generated = [f"{col}__{feature}" for col in (transformer._subset or []) for feature in ordered_features]
+    generated = [
+        f"{col}__{feature}" for col in (transformer._subset or []) for feature in ordered_features
+    ]
     if transformer.drop_columns:
         dropped = set(transformer._subset or [])
         return [c for c in input_columns if c not in dropped] + generated
@@ -530,7 +552,9 @@ def _btf_output_columns(transformer: BusinessTimeFeatures, input_columns: list[s
 
 @get_output_columns.register(OrdinalFeatures)
 def _of_output_columns(transformer: OrdinalFeatures, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__{comp}" for col in (transformer._subset or []) for comp in transformer.components]
+    generated = [
+        f"{col}__{comp}" for col in (transformer._subset or []) for comp in transformer.components
+    ]
     if transformer.drop_columns:
         dropped = set(transformer._subset or [])
         return [c for c in input_columns if c not in dropped] + generated
@@ -583,7 +607,9 @@ def _df_output_columns(transformer: DiffFeatures, input_columns: list[str]) -> l
 
 @get_output_columns.register(TimeBinFeatures)
 def _tbf_output_columns(transformer: TimeBinFeatures, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__{b}" for col in (transformer._subset or []) for b in transformer.bin_types]
+    generated = [
+        f"{col}__{b}" for col in (transformer._subset or []) for b in transformer.bin_types
+    ]
     if transformer.drop_columns:
         dropped = set(transformer._subset or [])
         return [c for c in input_columns if c not in dropped] + generated
@@ -618,7 +644,9 @@ def _hf_output_columns(transformer: HolidayFeatures, input_columns: list[str]) -
 # ── from _feature_generation_str_converters.py ───────────────────────
 
 
-def _str_normalizer_output_columns(transformer: _BaseTransformer, input_columns: list[str]) -> list[str]:
+def _str_normalizer_output_columns(
+    transformer: _BaseTransformer, input_columns: list[str]
+) -> list[str]:
     if transformer.inplace or not transformer._column_mapping:
         return list(input_columns)
     new_cols = [name for names in transformer._column_mapping.values() for name in names]
@@ -663,9 +691,15 @@ def _split_extract_output_cols(transformer: SplitExtract, input_columns: list[st
 
 
 @get_output_columns.register(CombineFeatures)
-def _combine_features_output_columns(transformer: CombineFeatures, input_columns: list[str]) -> list[str]:
+def _combine_features_output_columns(
+    transformer: CombineFeatures, input_columns: list[str]
+) -> list[str]:
     all_group_cols = {col for group in transformer.column_groups for col in group}
-    base = [c for c in input_columns if c not in all_group_cols] if transformer.drop_columns else list(input_columns)
+    base = (
+        [c for c in input_columns if c not in all_group_cols]
+        if transformer.drop_columns
+        else list(input_columns)
+    )
     return base + list(transformer.new_column_names or [])
 
 
@@ -686,11 +720,15 @@ def _ngram_similarity_output_cols(
 @get_output_columns.register(Length)
 def _length_output_cols(transformer: Length, input_columns: list[str]) -> list[str]:
     # Length has no drop_columns: it always keeps its source columns.
-    return list(input_columns) + [n for names in transformer._column_mapping.values() for n in names]
+    return list(input_columns) + [
+        n for names in transformer._column_mapping.values() for n in names
+    ]
 
 
 @get_output_columns.register(ExtractSubstring)
-def _extract_substring_output_cols(transformer: ExtractSubstring, input_columns: list[str]) -> list[str]:
+def _extract_substring_output_cols(
+    transformer: ExtractSubstring, input_columns: list[str]
+) -> list[str]:
     end_str = "None" if transformer.end is None else str(transformer.end)
     new_cols = [
         f"{col}__start{transformer.start}_end{end_str}"
@@ -702,6 +740,7 @@ def _extract_substring_output_cols(transformer: ExtractSubstring, input_columns:
 
 def _if_generated_cols(transformer: InteractionFeatures) -> list[str]:
     from itertools import combinations as _comb
+
     cols = []
     for i in range(2, transformer.degree + 1):
         for combo in _comb(transformer._subset or [], i):
@@ -733,16 +772,24 @@ def _tfidf_output_columns(transformer: TfidfFeatures, input_columns: list[str]) 
 
 @get_output_columns.register(Contains)
 def _co_output_columns(transformer: Contains, input_columns: list[str]) -> list[str]:
-    generated = [f"{col}__contains_{sub}" for col, subs in transformer.contains_dict.items() for sub in subs]
+    generated = [
+        f"{col}__contains_{sub}" for col, subs in transformer.contains_dict.items() for sub in subs
+    ]
     return list(input_columns) + generated
 
 
 def _sw_generated_cols(transformer: Startswith) -> list[str]:
-    return [f"{col}__startswith_{sub}" for col, subs in transformer.startswith_dict.items() for sub in subs]
+    return [
+        f"{col}__startswith_{sub}"
+        for col, subs in transformer.startswith_dict.items()
+        for sub in subs
+    ]
 
 
 def _ew_generated_cols(transformer: Endswith) -> list[str]:
-    return [f"{col}__endswith_{sub}" for col, subs in transformer.endswith_dict.items() for sub in subs]
+    return [
+        f"{col}__endswith_{sub}" for col, subs in transformer.endswith_dict.items() for sub in subs
+    ]
 
 
 def _sw_ew_output_columns(generated: list[str], input_columns: list[str]) -> list[str]:

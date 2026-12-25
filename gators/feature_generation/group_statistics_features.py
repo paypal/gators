@@ -232,25 +232,35 @@ class GroupStatisticsFeatures(_BaseTransformer):
 
         if not self.new_column_names:
             self.new_column_names = default_names
-        self._column_mapping = {d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)}
+        self._column_mapping = {
+            d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)
+        }
 
         # Compute and store group stats needed by all requested functions.
         _NEEDED: dict[str, list[str]] = {
-            "mean": ["mean"], "std": ["std"], "median": ["median"],
-            "min": ["min"], "max": ["max"], "sum": ["sum"], "count": ["count"],
+            "mean": ["mean"],
+            "std": ["std"],
+            "median": ["median"],
+            "min": ["min"],
+            "max": ["max"],
+            "sum": ["sum"],
+            "count": ["count"],
             "count_null": ["count_null"],
             "range": ["min", "max"],
-            "mean_ratio": ["mean"], "median_ratio": ["median"],
-            "zscore": ["mean", "std"], "minmax": ["min", "max"],
-            "rank": [], "pct_rank": [],
+            "mean_ratio": ["mean"],
+            "median_ratio": ["median"],
+            "zscore": ["mean", "std"],
+            "minmax": ["min", "max"],
+            "rank": [],
+            "pct_rank": [],
         }
         _POLARS_AGG = {
             "mean": lambda c: pl.col(c).mean(),
-            "std":  lambda c: pl.col(c).std(),
+            "std": lambda c: pl.col(c).std(),
             "median": lambda c: pl.col(c).median(),
-            "min":  lambda c: pl.col(c).min(),
-            "max":  lambda c: pl.col(c).max(),
-            "sum":  lambda c: pl.col(c).sum(),
+            "min": lambda c: pl.col(c).min(),
+            "max": lambda c: pl.col(c).max(),
+            "sum": lambda c: pl.col(c).sum(),
             "count": lambda c: pl.col(c).count().cast(pl.Float64),
             "count_null": lambda c: pl.col(c).is_null().sum().cast(pl.Float64),
         }
@@ -299,13 +309,21 @@ class GroupStatisticsFeatures(_BaseTransformer):
             Transformed DataFrame with group statistic features appended.
         """
         _NEEDED: dict[str, list[str]] = {
-            "mean": ["mean"], "std": ["std"], "median": ["median"],
-            "min": ["min"], "max": ["max"], "sum": ["sum"], "count": ["count"],
+            "mean": ["mean"],
+            "std": ["std"],
+            "median": ["median"],
+            "min": ["min"],
+            "max": ["max"],
+            "sum": ["sum"],
+            "count": ["count"],
             "count_null": ["count_null"],
             "range": ["min", "max"],
-            "mean_ratio": ["mean"], "median_ratio": ["median"],
-            "zscore": ["mean", "std"], "minmax": ["min", "max"],
-            "rank": [], "pct_rank": [],
+            "mean_ratio": ["mean"],
+            "median_ratio": ["median"],
+            "zscore": ["mean", "std"],
+            "minmax": ["min", "max"],
+            "rank": [],
+            "pct_rank": [],
         }
 
         # Look up the fitted group statistics as helper columns (one per num_col x
@@ -407,7 +425,10 @@ class GroupStatisticsFeatures(_BaseTransformer):
                         )
                     elif fun == "pct_rank":
                         rank_expr = (
-                            pl.col(num_col).cast(pl.Float64).rank(method="average").over(groupby_col)
+                            pl.col(num_col)
+                            .cast(pl.Float64)
+                            .rank(method="average")
+                            .over(groupby_col)
                         )
                         group_size = pl.col(num_col).count().over(groupby_col).cast(pl.Float64)
                         expr = (rank_expr / group_size).alias(new_col_name)

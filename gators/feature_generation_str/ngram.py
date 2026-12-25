@@ -213,7 +213,9 @@ class NGram(_BaseTransformer):
                 col for col, dtype in X.schema.items() if dtype == pl.String or dtype == pl.Utf8
             ]
 
-        sizes = range(self.ngram_range[0], self.ngram_range[1] + 1) if self.ngram_range else [self.n]
+        sizes = (
+            range(self.ngram_range[0], self.ngram_range[1] + 1) if self.ngram_range else [self.n]
+        )
         if self.ngram_type == "char":
             separator = ""
 

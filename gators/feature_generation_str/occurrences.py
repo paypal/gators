@@ -191,7 +191,9 @@ class Occurrences(_BaseTransformer):
                         count_exprs.append(col_expr.str.count_matches(substring, literal=True))
                     # Sum all the counts
                     if len(count_exprs) == 1:
-                        count_expr = count_exprs[0].cast(pl.Float64).alias(f"{col}__{safe_substring}")
+                        count_expr = (
+                            count_exprs[0].cast(pl.Float64).alias(f"{col}__{safe_substring}")
+                        )
                     else:
                         # Use fold to sum multiple expressions
                         total = count_exprs[0]
@@ -209,7 +211,9 @@ class Occurrences(_BaseTransformer):
                         count_exprs.append(col_expr.str.count_matches(pattern))
                     # Sum all the counts
                     if len(count_exprs) == 1:
-                        count_expr = count_exprs[0].cast(pl.Float64).alias(f"{col}__{safe_substring}")
+                        count_expr = (
+                            count_exprs[0].cast(pl.Float64).alias(f"{col}__{safe_substring}")
+                        )
                     else:
                         # Use fold to sum multiple expressions
                         total = count_exprs[0]

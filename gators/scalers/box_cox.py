@@ -136,7 +136,9 @@ class BoxCox(_BaseTransformer):
         self._column_mapping = {}
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__boxcox"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
         return self
 
     @property

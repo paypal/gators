@@ -185,7 +185,9 @@ class GeneralizedRatioFeatures(_BaseTransformer):
                     f"Length of numerator_coefficients ({len(numerator_coefficients)}) "
                     f"must match length of numerator_columns ({len(numerator_columns)})"
                 )
-            for i, (coeffs, cols) in enumerate(zip(numerator_coefficients, numerator_columns, strict=False)):
+            for i, (coeffs, cols) in enumerate(
+                zip(numerator_coefficients, numerator_columns, strict=False)
+            ):
                 if len(coeffs) != len(cols):
                     raise ValueError(
                         f"numerator_coefficients[{i}] has {len(coeffs)} entries "
@@ -203,7 +205,9 @@ class GeneralizedRatioFeatures(_BaseTransformer):
                     f"Length of denominator_coefficients ({len(denominator_coefficients)}) "
                     f"must match length of denominator_columns ({len(denominator_columns)})"
                 )
-            for i, (coeffs, cols) in enumerate(zip(denominator_coefficients, denominator_columns, strict=False)):
+            for i, (coeffs, cols) in enumerate(
+                zip(denominator_coefficients, denominator_columns, strict=False)
+            ):
                 if len(coeffs) != len(cols):
                     raise ValueError(
                         f"denominator_coefficients[{i}] has {len(coeffs)} entries "
@@ -271,7 +275,9 @@ class GeneralizedRatioFeatures(_BaseTransformer):
         if self.new_column_names is None:
             default_names = [
                 self._default_name(num_cols, denom_cols)
-                for num_cols, denom_cols in zip(self.numerator_columns, self.denominator_columns, strict=False)
+                for num_cols, denom_cols in zip(
+                    self.numerator_columns, self.denominator_columns, strict=False
+                )
             ]
 
             if len(default_names) != len(set(default_names)):
@@ -321,17 +327,19 @@ class GeneralizedRatioFeatures(_BaseTransformer):
             self.numerator_coefficients,
             self.denominator_coefficients,
             self.numerator_biases,
-            self.new_column_names, strict=False,
+            self.new_column_names,
+            strict=False,
         ):
-
             denom_terms = [
-                pl.col(col).cast(pl.Float64) * c for col, c in zip(denom_cols, denom_coeffs, strict=False)
+                pl.col(col).cast(pl.Float64) * c
+                for col, c in zip(denom_cols, denom_coeffs, strict=False)
             ]
             denominator_expr = pl.sum_horizontal(denom_terms) + self.epsilon
 
             if num_cols:
                 num_terms = [
-                    pl.col(col).cast(pl.Float64) * c for col, c in zip(num_cols, num_coeffs, strict=False)
+                    pl.col(col).cast(pl.Float64) * c
+                    for col, c in zip(num_cols, num_coeffs, strict=False)
                 ]
                 numerator_expr = pl.sum_horizontal(num_terms) + bias
             else:

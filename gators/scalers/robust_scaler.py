@@ -104,14 +104,14 @@ class RobustScaler(_BaseTransformer):
             X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
-                col
-                for col, dtype in zip(X.columns, X.dtypes, strict=False)
-                if dtype.is_numeric()
+                col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype.is_numeric()
             ]
 
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__robust_quantile_scale"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         q_low, q_high = self.quantile_range
         stat_exprs = []
@@ -185,6 +185,7 @@ class RobustScaler(_BaseTransformer):
         pl.DataFrame
             DataFrame with columns restored to their original scale.
         """
+
         def _inv_expr(scaled_col: str, orig_col: str) -> pl.Expr:
             scale = self._scale[orig_col]
             median = self._median[orig_col]

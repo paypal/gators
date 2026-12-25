@@ -100,7 +100,9 @@ class ArcSinSquareRootScaler(_BaseTransformer):
 
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__arcsin"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -118,9 +120,7 @@ class ArcSinSquareRootScaler(_BaseTransformer):
         """
         if self.inplace:
             assert self._subset is not None
-            transformations = [
-                pl.col(col).sqrt().arcsin().alias(col) for col in self._subset
-            ]
+            transformations = [pl.col(col).sqrt().arcsin().alias(col) for col in self._subset]
             return X.with_columns(transformations)
 
         transformations = [
