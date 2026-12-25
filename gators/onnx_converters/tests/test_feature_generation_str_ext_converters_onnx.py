@@ -15,6 +15,7 @@ import pytest
 pytest.importorskip("onnx")
 pytest.importorskip("onnxruntime")
 
+from gators.encoders import RareCategoryEncoder, WOEEncoder
 from gators.feature_generation import RatioFeatures
 from gators.feature_generation_str import (
     CharacterStatistics,
@@ -200,6 +201,33 @@ def test_pattern_detector_matches_polars(drop_columns):
 def test_export_needs_onnx_only(name):
     model = to_onnx_graph(TRANSFORMERS[name]().fit(_frame()))
     assert "ai.onnx.contrib" in {opset.domain for opset in model.opset_import}
+
+
+def _substring_encoder():
+    X = pl.DataFrame({"cabin": ["C85", "C123", "E46", "B28", "C5", "E10"] * 5})
+    y = pl.Series("y", [0, 1, 1, 0, 1, 0] * 5)
+    steps = [
+        ("deck", ExtractSubstring(subset=["cabin"], start=0, end=1)),
+        ("rare", RareCategoryEncoder(min_count=6)),
+        ("woe", WOEEncoder()),
+    ]
+    return Pipeline(steps=steps).fit(X, y), X
+
+
+def test_custom_op_feeding_an_encoder_exports():
+    """onnx's shape inference used to crash the interpreter on this graph."""
+    pipe, _ = _substring_encoder()
+    model = pipeline_to_onnx(pipe)
+    assert {"StringRegexReplace", "LabelEncoder"} <= {n.op_type for n in model.graph.node}
+
+
+@needs_extensions
+def test_custom_op_feeding_an_encoder_matches_polars():
+    pipe, X = _substring_encoder()
+    actual = run_session(create_session(pipeline_to_onnx(pipe)), X)
+    expected = pipe.transform(X)
+    for col in expected.columns:
+        assert np.allclose(actual[col].to_numpy(), expected[col].to_numpy(), atol=1e-6)
 
 
 def test_create_session_names_the_missing_package(monkeypatch):

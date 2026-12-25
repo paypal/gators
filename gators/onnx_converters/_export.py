@@ -53,6 +53,31 @@ _OPSET = 17
 _OPSET_V20 = 20  # required by StringSplit and StringConcat (opset 20)
 _ML_OPSET = 3  # ai.onnx.ml opset for LabelEncoder
 _CUSTOM_DOMAIN = "ai.onnx.contrib"  # custom ops of onnxruntime-extensions
+# Output types of the custom ops the converters use; ``onnx`` has no schema for them.
+_CUSTOM_OP_OUTPUTS = {
+    "StringLength": [TensorProto.INT64],
+    "StringRegexReplace": [TensorProto.STRING],
+    "StringECMARegexReplace": [TensorProto.STRING],
+    "StringRegexSplitWithOffsets": [TensorProto.STRING] + [TensorProto.INT64] * 3,
+}
+
+
+def _infer_shapes(model: onnx.ModelProto) -> onnx.ModelProto:
+    """Run shape inference after declaring the output types of the custom ops.
+
+    Without them, ``onnx`` crashes the interpreter when an op such as LabelEncoder reads a
+    tensor computed by a custom op.
+    """
+    outputs = {out.name: out for out in model.graph.output}
+    for node in model.graph.node:
+        if node.domain != _CUSTOM_DOMAIN:
+            continue
+        for name, dtype in zip(node.output, _CUSTOM_OP_OUTPUTS[node.op_type], strict=False):
+            if name in outputs:
+                outputs[name].type.tensor_type.elem_type = dtype
+            elif name:
+                model.graph.value_info.append(oh.make_tensor_value_info(name, dtype, None))
+    return onnx.shape_inference.infer_shapes(model)
 
 
 def _opsets(nodes: list[onnx.NodeProto]) -> list[onnx.OperatorSetIdProto]:
@@ -177,7 +202,7 @@ def to_onnx_graph(
         nodes, "GatorsTransformer", graph_inputs, graph_outputs, initializer=initializers
     )
     model = oh.make_model(graph, opset_imports=_opsets(nodes))
-    model = onnx.shape_inference.infer_shapes(model)
+    model = _infer_shapes(model)
     # Resolve any UNDEFINED that shape inference could not determine.
     for out in model.graph.output:
         if out.type.tensor_type.elem_type == TensorProto.UNDEFINED:
@@ -500,7 +525,7 @@ def pipeline_to_onnx(
         all_nodes, "GatorsPipeline", graph_inputs, graph_outputs, initializer=all_initializers
     )
     model = oh.make_model(graph, opset_imports=_opsets(all_nodes))
-    model = onnx.shape_inference.infer_shapes(model)
+    model = _infer_shapes(model)
     onnx.checker.check_model(model)
     return model
 

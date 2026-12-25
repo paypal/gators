@@ -166,6 +166,23 @@ def test_ratio_mixed_dtype_cast():
     np.testing.assert_allclose(onnx_out["A__div__B"], expected["A__div__B"].to_numpy(allow_copy=True), atol=1e-5)
 
 
+@pytest.mark.parametrize("num_dtype", [pl.Int64, pl.Int32, pl.Float32, pl.Float64])
+@pytest.mark.parametrize("den_dtype", [pl.Int64, pl.Int32])
+@pytest.mark.parametrize("in_pipeline", [True, False])
+def test_ratio_integer_denominator_is_a_true_division(num_dtype, den_dtype, in_pipeline):
+    from gators.onnx_converters import pipeline_to_onnx
+    from gators.pipeline import Pipeline
+
+    X = pl.DataFrame(
+        {"A": [1, 5, 7], "B": [3, 1, 9]}, schema={"A": num_dtype, "B": den_dtype}
+    )
+    pipe = Pipeline(
+        steps=[("ratio", RatioFeatures(numerator_columns=["A"], denominator_columns=["B"]))]
+    ).fit(X)
+    model = pipeline_to_onnx(pipe) if in_pipeline else to_onnx_graph(pipe.steps[0][1])
+    np.testing.assert_allclose(run_onnx(model, X)["A__div__B"], [0.25, 2.5, 0.7], rtol=1e-6)
+
+
 # ── WeightedSumFeatures ───────────────────────────────────────────────────────
 
 def test_weighted_sum_values(df):

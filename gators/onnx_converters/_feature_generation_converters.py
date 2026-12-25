@@ -270,13 +270,13 @@ def _isnull_to_onnx(
 @get_output_onnx_type.register(RatioFeatures)
 def _ratio_output_onnx_type(transformer: RatioFeatures, col: str) -> int:
     # Not using _output_dtypes here: it declares a fixed Float64, but the Div node always
-    # inherits the denominator column's actual current onnx type (see _ratio_to_onnx, which
-    # casts the numerator to match it). Report that instead, so pipeline type-tracking
-    # stays accurate.
+    # inherits the type the denominator is computed in (see _ratio_to_onnx, which casts
+    # integers to DOUBLE and the numerator to match). Report that instead, so pipeline
+    # type-tracking stays accurate.
     out_cols = [name for names in transformer._column_mapping.values() for name in names]
     for denom_col, out_col in zip(transformer.denominator_columns, out_cols, strict=False):
         if out_col == col:
-            return get_input_onnx_type(transformer, denom_col)
+            return _compute_float_type(transformer, denom_col)
     return get_input_onnx_type(transformer, col)
 
 
@@ -305,7 +305,8 @@ def _ratio_to_onnx(
         p = f"{num_name}__Ratio__{den_name}"
         one_init = f"{p}__one"
         den_p1 = f"{p}__dep1"
-        denom_type = get_input_onnx_type(transformer, denom_col)
+        # An integer denominator is cast to float: Div on integers would truncate.
+        den_name, denom_type = _to_float(transformer, denom_col, den_name, f"{p}__den", nodes)
         initializers.append(_make_init(one_init, 1.0, denom_type))
         nodes.append(oh.make_node("Add", inputs=[den_name, one_init], outputs=[den_p1]))
         # Div requires both operands to share a type; cast the numerator to the

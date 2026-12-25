@@ -163,6 +163,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ONNX graphs of `RatioFeatures` no longer round the ratio down to a whole number when both
+  columns are integers. Export models again to get the fix.
+- Exporting a string transformer that needs onnxruntime-extensions, followed by an encoder, no
+  longer crashes Python.
 - The ONNX graph of `KNNImputer` no longer crashes Python on x86 machines with ONNX Runtime 1.23
   when a batch has no missing values to fill. Export models again to get the fix.
 - ONNX export accepts pipelines with `Categorical` or `Enum` inputs, which it now declares as
