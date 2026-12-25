@@ -73,7 +73,9 @@ def _masked_corr(
         own = [(i, nan_cols.index(r)) for i, r in enumerate(rows) if r in pos and r in nan_cols]
         if own:
             idx, cols = zip(*own, strict=True)
-            hit[list(idx)] |= (nan_f[:, list(cols)].T @ m_all) > 0  # x_i NaN where x_j non-null
+            own_rows = list(idx)
+            own_nan = (nan_f[:, list(cols)].T @ m_all) > 0  # x_i NaN where x_j non-null
+            hit[own_rows] = hit[own_rows] | own_nan
         corr[hit] = np.nan
     return corr
 

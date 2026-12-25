@@ -741,6 +741,9 @@ def _knn_imputer_to_onnx_nodes(
         k = min(transformer.n_neighbors, n_pool)
         k_init = _const(f"{p}__k", [k], np.int64)
         one = _const(f"{p}__one", 1.0)
+        extra_row = _const(f"{p}__extra_row", [0, 0, 1, 0], np.int64)
+        first = _const(f"{p}__first", [0], np.int64)
+        last = _const(f"{p}__last", [-1], np.int64)
         nodes += [
             oh.make_node("Concat", unsq, [f"{p}__X"], axis=1),
             oh.make_node("IsNaN", [f"{p}__X"], [f"{p}__nan"]),
@@ -767,13 +770,19 @@ def _knn_imputer_to_onnx_nodes(
             oh.make_node("Max", [f"{p}__n_avail", one], [f"{p}__denom"]),
             oh.make_node("Div", [f"{p}__ssum", f"{p}__denom"], [f"{p}__msq"]),
             oh.make_node("Sqrt", [f"{p}__msq"], [f"{p}__dist"]),
+            # TopK on zero rows crashes ONNX Runtime 1.23 on x86, so it gets one extra row.
+            oh.make_node("Pad", [f"{p}__dist", extra_row], [f"{p}__dist_pad"]),
             oh.make_node(
                 "TopK",
-                [f"{p}__dist", k_init],
-                [f"{p}__nn_dist", f"{p}__nn_idx"],
+                [f"{p}__dist_pad", k_init],
+                [f"{p}__nn_dist_pad", f"{p}__nn_idx_pad"],
                 axis=1,
                 largest=0,
                 sorted=1,
+            ),
+            *(
+                oh.make_node("Slice", [f"{p}__{name}_pad", first, last], [f"{p}__{name}"])
+                for name in ("nn_dist", "nn_idx")
             ),
             oh.make_node("ReduceSum", [f"{p}__avail_f", one_axis], [f"{p}__n_avail1d"], keepdims=0),
             oh.make_node("Equal", [f"{p}__n_avail1d", zero], [f"{p}__no_feature"]),

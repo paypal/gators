@@ -151,6 +151,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The ONNX graph of `KNNImputer` no longer crashes Python on x86 machines with ONNX Runtime 1.23
+  when a batch has no missing values to fill. Export models again to get the fix.
 - ONNX export accepts pipelines with `Categorical` or `Enum` inputs, which it now declares as
   strings. The graph was invalid before.
 - ONNX graphs of `CombineFeatures` spell a null as `"null"`, as Polars does, so a later encoder

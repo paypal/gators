@@ -1164,7 +1164,10 @@ def _offload_fills(
 
     The indices of the Where nodes, and of IsNaN nodes nothing else reads, go to ``removed``.
     """
-    float_dtypes = {TensorProto.DOUBLE: pl.Float64, TensorProto.FLOAT: pl.Float32}
+    float_dtypes: dict[int, Any] = {
+        TensorProto.DOUBLE: pl.Float64,
+        TensorProto.FLOAT: pl.Float32,
+    }
     constants = {init.name: init for init in graph.initializer}
     isnan_of: dict[str, tuple[int, str]] = {}  # IsNaN output -> (node index, input)
     read_count: dict[str, int] = {}
