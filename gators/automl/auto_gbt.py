@@ -1265,7 +1265,10 @@ class AutoGBT(_BaseTransformer):
         matrix = self.best_pipeline_[:-1].transform(X)
         method = "predict" if self._label_encoder is None else "predict_proba"
         predictions = [getattr(model, method)(matrix) for _, model in self._members]
-        blend = sum(share * p for (share, _), p in zip(self._members, predictions, strict=True))
+        shares = [share for share, _ in self._members]
+        blend: np.ndarray = np.sum(
+            [share * p for share, p in zip(shares, predictions, strict=True)], axis=0
+        )
         return blend if self._stacker is None else self._stacker.predict(predictions, blend)
 
     @available_if(_is_classification)

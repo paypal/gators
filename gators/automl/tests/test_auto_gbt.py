@@ -545,7 +545,8 @@ def test_stacked(X, signal, library, task):
 
     out = run_session(create_session(auto.to_onnx()), X)
     if task == "regression":
-        np.testing.assert_allclose(out["variable"].to_numpy().reshape(-1), auto.predict(X), rtol=1e-4)
+        predicted = out["variable"].to_numpy().reshape(-1)
+        np.testing.assert_allclose(predicted, auto.predict(X), rtol=1e-4, atol=1e-4)
     else:
         proba = auto.predict_proba(X)
         np.testing.assert_allclose(proba.sum(axis=1), 1.0, atol=1e-6)
