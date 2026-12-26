@@ -1,4 +1,4 @@
-:¸ 
+:®¬
 -
 MSSubClass__inMSSubClass__step0"Identity
 )
@@ -1366,8 +1366,12 @@ r
 SaleType__step5SaleType__step6"Identity
 6
 SaleCondition__step5SaleCondition__step6"Identity
-2
-GarageYrBlt__step5GarageYrBlt__step6"Identity
+F
+GarageYrBlt__step5)GarageYrBlt__step5__NumericImputer__isnan"IsNaN
+Ñ
+)GarageYrBlt__step5__NumericImputer__isnan
+(GarageYrBlt__step5__NumericImputer__fill
+GarageYrBlt__step5GarageYrBlt__step6"Where
 0
 GarageArea__step5GarageArea__step6"Identity
 0
@@ -1384,8 +1388,12 @@ r
 BsmtFullBath__step5BsmtFullBath__step6"Identity
 4
 BsmtHalfBath__step5BsmtHalfBath__step6"Identity
-0
-MasVnrArea__step5MasVnrArea__step6"Identity
+D
+MasVnrArea__step5(MasVnrArea__step5__NumericImputer__isnan"IsNaN
+Ä
+(MasVnrArea__step5__NumericImputer__isnan
+'MasVnrArea__step5__NumericImputer__fill
+MasVnrArea__step5MasVnrArea__step6"Where
 0
 MSSubClass__step6MSSubClass__step7"Identity
 ,
@@ -1540,8 +1548,21 @@ r
 SaleCondition__step6SaleCondition__step7"Identity
 4
 Neighborhood__step6Neighborhood__step7"Identity
-2
-LotFrontage__step6LotFrontage__step7"Identity
+Ù
+Neighborhood__step6,LotFrontage__step6__GroupByImputer__fill_f32"LabelEncoder*
+default_float  ¿†*È
+keys_stringsJBlmngtnJCrawforJBluesteJSomerstJIDOTRRJNPkVillJVeenkerJOldTownJSawyerWJMeadowVJCollgCrJNWAmesJBrDaleJEdwardsJTimberJNAmesJClearCrJSawyerJBrkSideJNridgHtJMitchelJSWISUJGilbertJNoRidgeJStoneBr†*è
+values_floats=  ,B=  îB=  ¿A=  ìB=  pB=  ¿A=  àB=  pB=  ÖB=  ®A=  åB=  †B=  ®A=  ÉB=  ™B=  íB=  †B=  éB=  PB=  ±B=  íB=  pB=  ÇB=  ∂B=  vB†:
+ai.onnx.ml
+i
+,LotFrontage__step6__GroupByImputer__fill_f32(LotFrontage__step6__GroupByImputer__fill"Cast*	
+to†
+F
+LotFrontage__step6)LotFrontage__step6__GroupByImputer__isnan"IsNaN
+Ñ
+)LotFrontage__step6__GroupByImputer__isnan
+(LotFrontage__step6__GroupByImputer__fill
+LotFrontage__step6LotFrontage__step7"Where
 0
 MSSubClass__step7MSSubClass__step8"Identity
 ,
@@ -1698,11 +1719,17 @@ r
 SaleType__step7SaleType__step8"Identity
 6
 SaleCondition__step7SaleCondition__step8"Identity
-r
-LotArea__step7
-,GrLivArea__step7__Ratio__LotArea__step7__one-GrLivArea__step7__Ratio__LotArea__step7__dep1"Add
 Y
-GrLivArea__step7
+LotArea__step76GrLivArea__step7__Ratio__LotArea__step7__den__as_float"Cast*	
+to†
+ö
+6GrLivArea__step7__Ratio__LotArea__step7__den__as_float
+,GrLivArea__step7__Ratio__LotArea__step7__one-GrLivArea__step7__Ratio__LotArea__step7__dep1"Add
+U
+GrLivArea__step70GrLivArea__step7__Ratio__LotArea__step7__numcast"Cast*	
+to†
+y
+0GrLivArea__step7__Ratio__LotArea__step7__numcast
 -GrLivArea__step7__Ratio__LotArea__step7__dep1LivLotArea__step8"Div
 0
 MSSubClass__step8MSSubClass__step9"Identity
@@ -1871,18 +1898,81 @@ W
 W
 2ndFlrSF__step83Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF"Cast*	
 to†
-†
-6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF,Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__s0"Add
-í
+v
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan0"IsNaN
+Ÿ
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan0
+.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled0"Where
+s
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan1"IsNaN
+÷
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan1
+.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled1"Where
+s
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan2"IsNaN
+÷
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan2
+.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled2"Where
+ô
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled0
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled1,Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__s0"Add
+ê
 ,Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__s0
-3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF(TotalBsmtSF_1stFlrSF_2ndFlrSF_sum__step9"Add
-§
-6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_ms0"Add
-ü
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled2(TotalBsmtSF_1stFlrSF_2ndFlrSF_sum__step9"Add
+v
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan0"IsNaN
+Ÿ
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan0
+.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled0"Where
+s
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan1"IsNaN
+÷
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan1
+.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled1"Where
+s
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan2"IsNaN
+÷
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan2
+.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled2"Where
+ù
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled0
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled10Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_ms0"Add
+ù
 0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_ms0
-3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_msum"Add
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled21Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_msum"Add
+u
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan0"IsNaN
+o
+4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan02Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not0"Not
+z
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not03Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast0"Cast*	
+to†
+r
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan1"IsNaN
+o
+4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan12Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not1"Not
+z
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not13Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast1"Cast*	
+to†
+r
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan2"IsNaN
+o
+4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan22Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not2"Not
+z
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not23Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast2"Cast*	
+to†
+£
+3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast0
+3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast12Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_add0"Add
+û
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_add0
+3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast2.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n"Add
 õ
 1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_msum
 .Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_mean"Div
@@ -1904,36 +1994,180 @@ W
 ü
 2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_diff2
 2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_diff20Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq2"Mul
-û
-0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq0
-0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq13Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sqadd0"Add
-†
+}
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan0"IsNaN
+Ë
+<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan0
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq08Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled0"Where
+z
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan1"IsNaN
+Ë
+<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan1
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq18Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled1"Where
+z
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan2"IsNaN
+Ë
+<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan2
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq28Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled2"Where
+Æ
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled0
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled13Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sqadd0"Add
+®
 3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sqadd0
-0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq22Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sqsum"Add
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled22Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sqsum"Add
+ò
+.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_one/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n1"Sub
 ú
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n1
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv__zero0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_dof"Max
+ù
 2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sqsum
-/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n10Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_var"Div
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_dof0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_var"Div
 b
 0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_var(TotalBsmtSF_1stFlrSF_2ndFlrSF_std__step9"Sqrt
-‹
-6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng_max"Max
-‹
-6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng_min"Min
-õ
-3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng_max
-3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng_min*TotalBsmtSF_1stFlrSF_2ndFlrSF_range__step9"Sub
-—
-6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF(TotalBsmtSF_1stFlrSF_2ndFlrSF_min__step9"Min
-—
-6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
-3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF(TotalBsmtSF_1stFlrSF_2ndFlrSF_max__step9"Max
+Ä
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan0"IsNaN
+˜
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan0
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled0"Where
+}
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan1"IsNaN
+Ù
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan1
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled1"Where
+}
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan2"IsNaN
+Ù
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan2
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled2"Where
+Ì
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled0
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled1
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled2/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max"Max
+Ä
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan0"IsNaN
+˜
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan0
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled0"Where
+}
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan1"IsNaN
+Ù
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan1
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled1"Where
+}
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan2"IsNaN
+Ù
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan2
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled2"Where
+Ì
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled0
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled1
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled2/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min"Min
+ò
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng"Sub
+s
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan0"IsNaN
+p
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan1"IsNaN
+p
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan2"IsNaN
+¨
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan0
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan1=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__all_missing__and0"And
+∑
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__all_missing__and0
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan2=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__all_missing__and1"And
+‘
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__all_missing__and1
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__nan
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng*TotalBsmtSF_1stFlrSF_2ndFlrSF_range__step9"Where
+~
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan0"IsNaN
+Ò
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan0
+6Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled0"Where
+{
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan1"IsNaN
+Ó
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan1
+6Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled1"Where
+{
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan2"IsNaN
+Ó
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan2
+6Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled2"Where
+Â
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled0
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled1
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled2-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min"Min
+q
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan0"IsNaN
+n
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan1"IsNaN
+n
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan2"IsNaN
+¶
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan0
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan1;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__all_missing__and0"And
+±
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__all_missing__and0
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan2;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__all_missing__and1"And
+Ã
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__all_missing__and1
+-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__nan
+-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min(TotalBsmtSF_1stFlrSF_2ndFlrSF_min__step9"Where
+~
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan0"IsNaN
+Ò
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan0
+6Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled0"Where
+{
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan1"IsNaN
+Ó
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan1
+6Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled1"Where
+{
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan2"IsNaN
+Ó
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan2
+6Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled2"Where
+Â
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled0
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled1
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled2-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max"Max
+q
+6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan0"IsNaN
+n
+3Math__cast__1stFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan1"IsNaN
+n
+3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan2"IsNaN
+¶
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan0
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan1;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__all_missing__and0"And
+±
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__all_missing__and0
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan2;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__all_missing__and1"And
+Ã
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__all_missing__and1
+-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__nan
+-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max(TotalBsmtSF_1stFlrSF_2ndFlrSF_max__step9"Where
 1
 MSSubClass__step9MSSubClass__step10"Identity
 3
@@ -2102,1596 +2336,1851 @@ _
 SaleType__step9SaleType__step10"Identity
 7
 SaleCondition__step9SaleCondition__step10"Identity
-ä
-MSZoning__step9MSZoning__RL__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRL†*
-values_floats=  Ä?†:
+£
+MSZoning__step9MSZoning__step9__codes"LabelEncoder*
+default_int64†**
+keys_stringsJRLJRMJFVJRHJC (all)†*
+values_int64s@ @@@@†:
 ai.onnx.ml
-ä
-MSZoning__step9MSZoning__RM__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRM†*
-values_floats=  Ä?†:
+[
+MSZoning__step9__codes
+MSZoning__step9__codes__t0MSZoning__step9__codes__t0__eq"Equal
+G
+MSZoning__step9__codes__t0__eqMSZoning__RL__step10"Cast*	
+to†
+[
+MSZoning__step9__codes
+MSZoning__step9__codes__t1MSZoning__step9__codes__t1__eq"Equal
+G
+MSZoning__step9__codes__t1__eqMSZoning__RM__step10"Cast*	
+to†
+[
+MSZoning__step9__codes
+MSZoning__step9__codes__t2MSZoning__step9__codes__t2__eq"Equal
+G
+MSZoning__step9__codes__t2__eqMSZoning__FV__step10"Cast*	
+to†
+[
+MSZoning__step9__codes
+MSZoning__step9__codes__t3MSZoning__step9__codes__t3__eq"Equal
+G
+MSZoning__step9__codes__t3__eqMSZoning__RH__step10"Cast*	
+to†
+[
+MSZoning__step9__codes
+MSZoning__step9__codes__t4MSZoning__step9__codes__t4__eq"Equal
+L
+MSZoning__step9__codes__t4__eqMSZoning__C (all)__step10"Cast*	
+to†
+å
+Street__step9Street__step9__codes"LabelEncoder*
+default_int64†*
+keys_stringsJPaveJGrvl†*
+values_int64s@ @†:
 ai.onnx.ml
-ä
-MSZoning__step9MSZoning__FV__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFV†*
-values_floats=  Ä?†:
+U
+Street__step9__codes
+Street__step9__codes__t0Street__step9__codes__t0__eq"Equal
+E
+Street__step9__codes__t0__eqStreet__Pave__step10"Cast*	
+to†
+U
+Street__step9__codes
+Street__step9__codes__t1Street__step9__codes__t1__eq"Equal
+E
+Street__step9__codes__t1__eqStreet__Grvl__step10"Cast*	
+to†
+ï
+Alley__step9Alley__step9__codes"LabelEncoder*
+default_int64†*&
+keys_stringsJMISSINGJGrvlJPave†*
+values_int64s@ @@†:
 ai.onnx.ml
-ä
-MSZoning__step9MSZoning__RH__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRH†*
-values_floats=  Ä?†:
+R
+Alley__step9__codes
+Alley__step9__codes__t0Alley__step9__codes__t0__eq"Equal
+F
+Alley__step9__codes__t0__eqAlley__MISSING__step10"Cast*	
+to†
+R
+Alley__step9__codes
+Alley__step9__codes__t1Alley__step9__codes__t1__eq"Equal
+C
+Alley__step9__codes__t1__eqAlley__Grvl__step10"Cast*	
+to†
+R
+Alley__step9__codes
+Alley__step9__codes__t2Alley__step9__codes__t2__eq"Equal
+C
+Alley__step9__codes__t2__eqAlley__Pave__step10"Cast*	
+to†
+ú
+LotShape__step9LotShape__step9__codes"LabelEncoder*
+default_int64†*%
+keys_stringsJRegJIR1JIR2JIR3†*
+values_int64s@ @@@†:
 ai.onnx.ml
-î
-MSZoning__step9MSZoning__C (all)__step10"LabelEncoder*
-default_float    †*
-keys_stringsJC (all)†*
-values_floats=  Ä?†:
+[
+LotShape__step9__codes
+LotShape__step9__codes__t0LotShape__step9__codes__t0__eq"Equal
+H
+LotShape__step9__codes__t0__eqLotShape__Reg__step10"Cast*	
+to†
+[
+LotShape__step9__codes
+LotShape__step9__codes__t1LotShape__step9__codes__t1__eq"Equal
+H
+LotShape__step9__codes__t1__eqLotShape__IR1__step10"Cast*	
+to†
+[
+LotShape__step9__codes
+LotShape__step9__codes__t2LotShape__step9__codes__t2__eq"Equal
+H
+LotShape__step9__codes__t2__eqLotShape__IR2__step10"Cast*	
+to†
+[
+LotShape__step9__codes
+LotShape__step9__codes__t3LotShape__step9__codes__t3__eq"Equal
+H
+LotShape__step9__codes__t3__eqLotShape__IR3__step10"Cast*	
+to†
+¢
+LandContour__step9LandContour__step9__codes"LabelEncoder*
+default_int64†*%
+keys_stringsJLvlJBnkJHLSJLow†*
+values_int64s@ @@@†:
 ai.onnx.ml
-ä
-Street__step9Street__Pave__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPave†*
-values_floats=  Ä?†:
+d
+LandContour__step9__codes
+LandContour__step9__codes__t0!LandContour__step9__codes__t0__eq"Equal
+N
+!LandContour__step9__codes__t0__eqLandContour__Lvl__step10"Cast*	
+to†
+d
+LandContour__step9__codes
+LandContour__step9__codes__t1!LandContour__step9__codes__t1__eq"Equal
+N
+!LandContour__step9__codes__t1__eqLandContour__Bnk__step10"Cast*	
+to†
+d
+LandContour__step9__codes
+LandContour__step9__codes__t2!LandContour__step9__codes__t2__eq"Equal
+N
+!LandContour__step9__codes__t2__eqLandContour__HLS__step10"Cast*	
+to†
+d
+LandContour__step9__codes
+LandContour__step9__codes__t3!LandContour__step9__codes__t3__eq"Equal
+N
+!LandContour__step9__codes__t3__eqLandContour__Low__step10"Cast*	
+to†
+Ø
+LotConfig__step9LotConfig__step9__codes"LabelEncoder*
+default_int64†*4
+keys_stringsJInsideJCornerJCulDSacJFR2JFR3†*
+values_int64s@ @@@@†:
 ai.onnx.ml
-ä
-Street__step9Street__Grvl__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGrvl†*
-values_floats=  Ä?†:
+^
+LotConfig__step9__codes
+LotConfig__step9__codes__t0LotConfig__step9__codes__t0__eq"Equal
+M
+LotConfig__step9__codes__t0__eqLotConfig__Inside__step10"Cast*	
+to†
+^
+LotConfig__step9__codes
+LotConfig__step9__codes__t1LotConfig__step9__codes__t1__eq"Equal
+M
+LotConfig__step9__codes__t1__eqLotConfig__Corner__step10"Cast*	
+to†
+^
+LotConfig__step9__codes
+LotConfig__step9__codes__t2LotConfig__step9__codes__t2__eq"Equal
+N
+LotConfig__step9__codes__t2__eqLotConfig__CulDSac__step10"Cast*	
+to†
+^
+LotConfig__step9__codes
+LotConfig__step9__codes__t3LotConfig__step9__codes__t3__eq"Equal
+J
+LotConfig__step9__codes__t3__eqLotConfig__FR2__step10"Cast*	
+to†
+^
+LotConfig__step9__codes
+LotConfig__step9__codes__t4LotConfig__step9__codes__t4__eq"Equal
+J
+LotConfig__step9__codes__t4__eqLotConfig__FR3__step10"Cast*	
+to†
+ó
+LandSlope__step9LandSlope__step9__codes"LabelEncoder*
+default_int64†* 
+keys_stringsJGtlJModJSev†*
+values_int64s@ @@†:
 ai.onnx.ml
+^
+LandSlope__step9__codes
+LandSlope__step9__codes__t0LandSlope__step9__codes__t0__eq"Equal
+J
+LandSlope__step9__codes__t0__eqLandSlope__Gtl__step10"Cast*	
+to†
+^
+LandSlope__step9__codes
+LandSlope__step9__codes__t1LandSlope__step9__codes__t1__eq"Equal
+J
+LandSlope__step9__codes__t1__eqLandSlope__Mod__step10"Cast*	
+to†
+^
+LandSlope__step9__codes
+LandSlope__step9__codes__t2LandSlope__step9__codes__t2__eq"Equal
+J
+LandSlope__step9__codes__t2__eqLandSlope__Sev__step10"Cast*	
+to†
+ì
+Neighborhood__step9Neighborhood__step9__codes"LabelEncoder*
+default_int64†*È
+keys_stringsJNAmesJCollgCrJOldTownJEdwardsJSomerstJGilbertJNridgHtJSawyerJNWAmesJSawyerWJBrkSideJCrawforJMitchelJNoRidgeJTimberJIDOTRRJClearCrJStoneBrJSWISUJMeadowVJBlmngtnJBrDaleJVeenkerJNPkVillJBlueste†*D
+values_int64s@ @@@@@@@@@	@
+@@@@@@@@@@@@@@†:
+ai.onnx.ml
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t0"Neighborhood__step9__codes__t0__eq"Equal
+R
+"Neighborhood__step9__codes__t0__eqNeighborhood__NAmes__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t1"Neighborhood__step9__codes__t1__eq"Equal
+T
+"Neighborhood__step9__codes__t1__eqNeighborhood__CollgCr__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t2"Neighborhood__step9__codes__t2__eq"Equal
+T
+"Neighborhood__step9__codes__t2__eqNeighborhood__OldTown__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t3"Neighborhood__step9__codes__t3__eq"Equal
+T
+"Neighborhood__step9__codes__t3__eqNeighborhood__Edwards__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t4"Neighborhood__step9__codes__t4__eq"Equal
+T
+"Neighborhood__step9__codes__t4__eqNeighborhood__Somerst__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t5"Neighborhood__step9__codes__t5__eq"Equal
+T
+"Neighborhood__step9__codes__t5__eqNeighborhood__Gilbert__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t6"Neighborhood__step9__codes__t6__eq"Equal
+T
+"Neighborhood__step9__codes__t6__eqNeighborhood__NridgHt__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t7"Neighborhood__step9__codes__t7__eq"Equal
+S
+"Neighborhood__step9__codes__t7__eqNeighborhood__Sawyer__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t8"Neighborhood__step9__codes__t8__eq"Equal
+S
+"Neighborhood__step9__codes__t8__eqNeighborhood__NWAmes__step10"Cast*	
+to†
+g
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t9"Neighborhood__step9__codes__t9__eq"Equal
+T
+"Neighborhood__step9__codes__t9__eqNeighborhood__SawyerW__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t10#Neighborhood__step9__codes__t10__eq"Equal
+U
+#Neighborhood__step9__codes__t10__eqNeighborhood__BrkSide__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t11#Neighborhood__step9__codes__t11__eq"Equal
+U
+#Neighborhood__step9__codes__t11__eqNeighborhood__Crawfor__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t12#Neighborhood__step9__codes__t12__eq"Equal
+U
+#Neighborhood__step9__codes__t12__eqNeighborhood__Mitchel__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t13#Neighborhood__step9__codes__t13__eq"Equal
+U
+#Neighborhood__step9__codes__t13__eqNeighborhood__NoRidge__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t14#Neighborhood__step9__codes__t14__eq"Equal
+T
+#Neighborhood__step9__codes__t14__eqNeighborhood__Timber__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t15#Neighborhood__step9__codes__t15__eq"Equal
+T
+#Neighborhood__step9__codes__t15__eqNeighborhood__IDOTRR__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t16#Neighborhood__step9__codes__t16__eq"Equal
+U
+#Neighborhood__step9__codes__t16__eqNeighborhood__ClearCr__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t17#Neighborhood__step9__codes__t17__eq"Equal
+U
+#Neighborhood__step9__codes__t17__eqNeighborhood__StoneBr__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t18#Neighborhood__step9__codes__t18__eq"Equal
+S
+#Neighborhood__step9__codes__t18__eqNeighborhood__SWISU__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t19#Neighborhood__step9__codes__t19__eq"Equal
+U
+#Neighborhood__step9__codes__t19__eqNeighborhood__MeadowV__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t20#Neighborhood__step9__codes__t20__eq"Equal
+U
+#Neighborhood__step9__codes__t20__eqNeighborhood__Blmngtn__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t21#Neighborhood__step9__codes__t21__eq"Equal
+T
+#Neighborhood__step9__codes__t21__eqNeighborhood__BrDale__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t22#Neighborhood__step9__codes__t22__eq"Equal
+U
+#Neighborhood__step9__codes__t22__eqNeighborhood__Veenker__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t23#Neighborhood__step9__codes__t23__eq"Equal
+U
+#Neighborhood__step9__codes__t23__eqNeighborhood__NPkVill__step10"Cast*	
+to†
+i
+Neighborhood__step9__codes
+Neighborhood__step9__codes__t24#Neighborhood__step9__codes__t24__eq"Equal
+U
+#Neighborhood__step9__codes__t24__eqNeighborhood__Blueste__step10"Cast*	
+to†
+œ
+Condition1__step9Condition1__step9__codes"LabelEncoder*
+default_int64	†*J
+keys_stringsJNormJFeedrJArteryJRRAnJPosNJRRAeJPosAJRRNnJRRNe†*$
+values_int64s@ @@@@@@@@†:
+ai.onnx.ml
+a
+Condition1__step9__codes
+Condition1__step9__codes__t0 Condition1__step9__codes__t0__eq"Equal
+M
+ Condition1__step9__codes__t0__eqCondition1__Norm__step10"Cast*	
+to†
+a
+Condition1__step9__codes
+Condition1__step9__codes__t1 Condition1__step9__codes__t1__eq"Equal
+N
+ Condition1__step9__codes__t1__eqCondition1__Feedr__step10"Cast*	
+to†
+a
+Condition1__step9__codes
+Condition1__step9__codes__t2 Condition1__step9__codes__t2__eq"Equal
+O
+ Condition1__step9__codes__t2__eqCondition1__Artery__step10"Cast*	
+to†
+a
+Condition1__step9__codes
+Condition1__step9__codes__t3 Condition1__step9__codes__t3__eq"Equal
+M
+ Condition1__step9__codes__t3__eqCondition1__RRAn__step10"Cast*	
+to†
+a
+Condition1__step9__codes
+Condition1__step9__codes__t4 Condition1__step9__codes__t4__eq"Equal
+M
+ Condition1__step9__codes__t4__eqCondition1__PosN__step10"Cast*	
+to†
+a
+Condition1__step9__codes
+Condition1__step9__codes__t5 Condition1__step9__codes__t5__eq"Equal
+M
+ Condition1__step9__codes__t5__eqCondition1__RRAe__step10"Cast*	
+to†
+a
+Condition1__step9__codes
+Condition1__step9__codes__t6 Condition1__step9__codes__t6__eq"Equal
+M
+ Condition1__step9__codes__t6__eqCondition1__PosA__step10"Cast*	
+to†
+a
+Condition1__step9__codes
+Condition1__step9__codes__t7 Condition1__step9__codes__t7__eq"Equal
+M
+ Condition1__step9__codes__t7__eqCondition1__RRNn__step10"Cast*	
+to†
+a
+Condition1__step9__codes
+Condition1__step9__codes__t8 Condition1__step9__codes__t8__eq"Equal
+M
+ Condition1__step9__codes__t8__eqCondition1__RRNe__step10"Cast*	
+to†
+«
+Condition2__step9Condition2__step9__codes"LabelEncoder*
+default_int64†*D
+keys_stringsJNormJFeedrJArteryJRRNnJPosNJPosAJRRAnJRRAe†*"
+values_int64s@ @@@@@@@†:
+ai.onnx.ml
+a
+Condition2__step9__codes
+Condition2__step9__codes__t0 Condition2__step9__codes__t0__eq"Equal
+M
+ Condition2__step9__codes__t0__eqCondition2__Norm__step10"Cast*	
+to†
+a
+Condition2__step9__codes
+Condition2__step9__codes__t1 Condition2__step9__codes__t1__eq"Equal
+N
+ Condition2__step9__codes__t1__eqCondition2__Feedr__step10"Cast*	
+to†
+a
+Condition2__step9__codes
+Condition2__step9__codes__t2 Condition2__step9__codes__t2__eq"Equal
+O
+ Condition2__step9__codes__t2__eqCondition2__Artery__step10"Cast*	
+to†
+a
+Condition2__step9__codes
+Condition2__step9__codes__t3 Condition2__step9__codes__t3__eq"Equal
+M
+ Condition2__step9__codes__t3__eqCondition2__RRNn__step10"Cast*	
+to†
+a
+Condition2__step9__codes
+Condition2__step9__codes__t4 Condition2__step9__codes__t4__eq"Equal
+M
+ Condition2__step9__codes__t4__eqCondition2__PosN__step10"Cast*	
+to†
+a
+Condition2__step9__codes
+Condition2__step9__codes__t5 Condition2__step9__codes__t5__eq"Equal
+M
+ Condition2__step9__codes__t5__eqCondition2__PosA__step10"Cast*	
+to†
+a
+Condition2__step9__codes
+Condition2__step9__codes__t6 Condition2__step9__codes__t6__eq"Equal
+M
+ Condition2__step9__codes__t6__eqCondition2__RRAn__step10"Cast*	
+to†
+a
+Condition2__step9__codes
+Condition2__step9__codes__t7 Condition2__step9__codes__t7__eq"Equal
+M
+ Condition2__step9__codes__t7__eqCondition2__RRAe__step10"Cast*	
+to†
+Ø
+BldgType__step9BldgType__step9__codes"LabelEncoder*
+default_int64†*6
+keys_stringsJ1FamJTwnhsEJDuplexJTwnhsJ2fmCon†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+[
+BldgType__step9__codes
+BldgType__step9__codes__t0BldgType__step9__codes__t0__eq"Equal
+I
+BldgType__step9__codes__t0__eqBldgType__1Fam__step10"Cast*	
+to†
+[
+BldgType__step9__codes
+BldgType__step9__codes__t1BldgType__step9__codes__t1__eq"Equal
+K
+BldgType__step9__codes__t1__eqBldgType__TwnhsE__step10"Cast*	
+to†
+[
+BldgType__step9__codes
+BldgType__step9__codes__t2BldgType__step9__codes__t2__eq"Equal
+K
+BldgType__step9__codes__t2__eqBldgType__Duplex__step10"Cast*	
+to†
+[
+BldgType__step9__codes
+BldgType__step9__codes__t3BldgType__step9__codes__t3__eq"Equal
+J
+BldgType__step9__codes__t3__eqBldgType__Twnhs__step10"Cast*	
+to†
+[
+BldgType__step9__codes
+BldgType__step9__codes__t4BldgType__step9__codes__t4__eq"Equal
+K
+BldgType__step9__codes__t4__eqBldgType__2fmCon__step10"Cast*	
+to†
+“
+HouseStyle__step9HouseStyle__step9__codes"LabelEncoder*
+default_int64†*O
+keys_stringsJ1StoryJ2StoryJ1.5FinJSLvlJSFoyerJ1.5UnfJ2.5UnfJ2.5Fin†*"
+values_int64s@ @@@@@@@†:
+ai.onnx.ml
+a
+HouseStyle__step9__codes
+HouseStyle__step9__codes__t0 HouseStyle__step9__codes__t0__eq"Equal
+O
+ HouseStyle__step9__codes__t0__eqHouseStyle__1Story__step10"Cast*	
+to†
+a
+HouseStyle__step9__codes
+HouseStyle__step9__codes__t1 HouseStyle__step9__codes__t1__eq"Equal
+O
+ HouseStyle__step9__codes__t1__eqHouseStyle__2Story__step10"Cast*	
+to†
+a
+HouseStyle__step9__codes
+HouseStyle__step9__codes__t2 HouseStyle__step9__codes__t2__eq"Equal
+O
+ HouseStyle__step9__codes__t2__eqHouseStyle__1.5Fin__step10"Cast*	
+to†
+a
+HouseStyle__step9__codes
+HouseStyle__step9__codes__t3 HouseStyle__step9__codes__t3__eq"Equal
+M
+ HouseStyle__step9__codes__t3__eqHouseStyle__SLvl__step10"Cast*	
+to†
+a
+HouseStyle__step9__codes
+HouseStyle__step9__codes__t4 HouseStyle__step9__codes__t4__eq"Equal
+O
+ HouseStyle__step9__codes__t4__eqHouseStyle__SFoyer__step10"Cast*	
+to†
+a
+HouseStyle__step9__codes
+HouseStyle__step9__codes__t5 HouseStyle__step9__codes__t5__eq"Equal
+O
+ HouseStyle__step9__codes__t5__eqHouseStyle__1.5Unf__step10"Cast*	
+to†
+a
+HouseStyle__step9__codes
+HouseStyle__step9__codes__t6 HouseStyle__step9__codes__t6__eq"Equal
+O
+ HouseStyle__step9__codes__t6__eqHouseStyle__2.5Unf__step10"Cast*	
+to†
+a
+HouseStyle__step9__codes
+HouseStyle__step9__codes__t7 HouseStyle__step9__codes__t7__eq"Equal
+O
+ HouseStyle__step9__codes__t7__eqHouseStyle__2.5Fin__step10"Cast*	
+to†
+∏
+RoofStyle__step9RoofStyle__step9__codes"LabelEncoder*
+default_int64†*;
+keys_stringsJGableJHipJFlatJGambrelJMansardJShed†*
+values_int64s@ @@@@@†:
+ai.onnx.ml
+^
+RoofStyle__step9__codes
+RoofStyle__step9__codes__t0RoofStyle__step9__codes__t0__eq"Equal
+L
+RoofStyle__step9__codes__t0__eqRoofStyle__Gable__step10"Cast*	
+to†
+^
+RoofStyle__step9__codes
+RoofStyle__step9__codes__t1RoofStyle__step9__codes__t1__eq"Equal
+J
+RoofStyle__step9__codes__t1__eqRoofStyle__Hip__step10"Cast*	
+to†
+^
+RoofStyle__step9__codes
+RoofStyle__step9__codes__t2RoofStyle__step9__codes__t2__eq"Equal
+K
+RoofStyle__step9__codes__t2__eqRoofStyle__Flat__step10"Cast*	
+to†
+^
+RoofStyle__step9__codes
+RoofStyle__step9__codes__t3RoofStyle__step9__codes__t3__eq"Equal
+N
+RoofStyle__step9__codes__t3__eqRoofStyle__Gambrel__step10"Cast*	
+to†
+^
+RoofStyle__step9__codes
+RoofStyle__step9__codes__t4RoofStyle__step9__codes__t4__eq"Equal
+N
+RoofStyle__step9__codes__t4__eqRoofStyle__Mansard__step10"Cast*	
+to†
+^
+RoofStyle__step9__codes
+RoofStyle__step9__codes__t5RoofStyle__step9__codes__t5__eq"Equal
+K
+RoofStyle__step9__codes__t5__eqRoofStyle__Shed__step10"Cast*	
+to†
+”
+RoofMatl__step9RoofMatl__step9__codes"LabelEncoder*
+default_int64†*T
+keys_stringsJCompShgJTar&GrvJWdShnglJWdShakeJMetalJMembranJRollJClyTile†*"
+values_int64s@ @@@@@@@†:
+ai.onnx.ml
+[
+RoofMatl__step9__codes
+RoofMatl__step9__codes__t0RoofMatl__step9__codes__t0__eq"Equal
+L
+RoofMatl__step9__codes__t0__eqRoofMatl__CompShg__step10"Cast*	
+to†
+[
+RoofMatl__step9__codes
+RoofMatl__step9__codes__t1RoofMatl__step9__codes__t1__eq"Equal
+L
+RoofMatl__step9__codes__t1__eqRoofMatl__Tar&Grv__step10"Cast*	
+to†
+[
+RoofMatl__step9__codes
+RoofMatl__step9__codes__t2RoofMatl__step9__codes__t2__eq"Equal
+L
+RoofMatl__step9__codes__t2__eqRoofMatl__WdShngl__step10"Cast*	
+to†
+[
+RoofMatl__step9__codes
+RoofMatl__step9__codes__t3RoofMatl__step9__codes__t3__eq"Equal
+L
+RoofMatl__step9__codes__t3__eqRoofMatl__WdShake__step10"Cast*	
+to†
+[
+RoofMatl__step9__codes
+RoofMatl__step9__codes__t4RoofMatl__step9__codes__t4__eq"Equal
+J
+RoofMatl__step9__codes__t4__eqRoofMatl__Metal__step10"Cast*	
+to†
+[
+RoofMatl__step9__codes
+RoofMatl__step9__codes__t5RoofMatl__step9__codes__t5__eq"Equal
+L
+RoofMatl__step9__codes__t5__eqRoofMatl__Membran__step10"Cast*	
+to†
+[
+RoofMatl__step9__codes
+RoofMatl__step9__codes__t6RoofMatl__step9__codes__t6__eq"Equal
+I
+RoofMatl__step9__codes__t6__eqRoofMatl__Roll__step10"Cast*	
+to†
+[
+RoofMatl__step9__codes
+RoofMatl__step9__codes__t7RoofMatl__step9__codes__t7__eq"Equal
+L
+RoofMatl__step9__codes__t7__eqRoofMatl__ClyTile__step10"Cast*	
+to†
+®
+Exterior1st__step9Exterior1st__step9__codes"LabelEncoder*
+default_int64†*î
+keys_stringsJVinylSdJHdBoardJMetalSdJWd SdngJPlywoodJCemntBdJBrkFaceJWdShingJStuccoJAsbShngJBrkCommJStoneJAsphShnJImStuccJCBlock†*0
+values_int64s@ @@@@@@@@@	@
+@@@@†:
+ai.onnx.ml
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t0!Exterior1st__step9__codes__t0__eq"Equal
+R
+!Exterior1st__step9__codes__t0__eqExterior1st__VinylSd__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t1!Exterior1st__step9__codes__t1__eq"Equal
+R
+!Exterior1st__step9__codes__t1__eqExterior1st__HdBoard__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t2!Exterior1st__step9__codes__t2__eq"Equal
+R
+!Exterior1st__step9__codes__t2__eqExterior1st__MetalSd__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t3!Exterior1st__step9__codes__t3__eq"Equal
+R
+!Exterior1st__step9__codes__t3__eqExterior1st__Wd Sdng__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t4!Exterior1st__step9__codes__t4__eq"Equal
+R
+!Exterior1st__step9__codes__t4__eqExterior1st__Plywood__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t5!Exterior1st__step9__codes__t5__eq"Equal
+R
+!Exterior1st__step9__codes__t5__eqExterior1st__CemntBd__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t6!Exterior1st__step9__codes__t6__eq"Equal
+R
+!Exterior1st__step9__codes__t6__eqExterior1st__BrkFace__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t7!Exterior1st__step9__codes__t7__eq"Equal
+R
+!Exterior1st__step9__codes__t7__eqExterior1st__WdShing__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t8!Exterior1st__step9__codes__t8__eq"Equal
+Q
+!Exterior1st__step9__codes__t8__eqExterior1st__Stucco__step10"Cast*	
+to†
+d
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t9!Exterior1st__step9__codes__t9__eq"Equal
+R
+!Exterior1st__step9__codes__t9__eqExterior1st__AsbShng__step10"Cast*	
+to†
+f
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t10"Exterior1st__step9__codes__t10__eq"Equal
+S
+"Exterior1st__step9__codes__t10__eqExterior1st__BrkComm__step10"Cast*	
+to†
+f
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t11"Exterior1st__step9__codes__t11__eq"Equal
+Q
+"Exterior1st__step9__codes__t11__eqExterior1st__Stone__step10"Cast*	
+to†
+f
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t12"Exterior1st__step9__codes__t12__eq"Equal
+S
+"Exterior1st__step9__codes__t12__eqExterior1st__AsphShn__step10"Cast*	
+to†
+f
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t13"Exterior1st__step9__codes__t13__eq"Equal
+S
+"Exterior1st__step9__codes__t13__eqExterior1st__ImStucc__step10"Cast*	
+to†
+f
+Exterior1st__step9__codes
+Exterior1st__step9__codes__t14"Exterior1st__step9__codes__t14__eq"Equal
+R
+"Exterior1st__step9__codes__t14__eqExterior1st__CBlock__step10"Cast*	
+to†
+±
+Exterior2nd__step9Exterior2nd__step9__codes"LabelEncoder*
+default_int64†*õ
+keys_stringsJVinylSdJMetalSdJHdBoardJWd SdngJPlywoodJCmentBdJWd ShngJStuccoJBrkFaceJAsbShngJImStuccJBrkCommJStoneJAsphShnJOtherJCBlock†*2
+values_int64s@ @@@@@@@@@	@
+@@@@@†:
+ai.onnx.ml
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t0!Exterior2nd__step9__codes__t0__eq"Equal
+R
+!Exterior2nd__step9__codes__t0__eqExterior2nd__VinylSd__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t1!Exterior2nd__step9__codes__t1__eq"Equal
+R
+!Exterior2nd__step9__codes__t1__eqExterior2nd__MetalSd__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t2!Exterior2nd__step9__codes__t2__eq"Equal
+R
+!Exterior2nd__step9__codes__t2__eqExterior2nd__HdBoard__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t3!Exterior2nd__step9__codes__t3__eq"Equal
+R
+!Exterior2nd__step9__codes__t3__eqExterior2nd__Wd Sdng__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t4!Exterior2nd__step9__codes__t4__eq"Equal
+R
+!Exterior2nd__step9__codes__t4__eqExterior2nd__Plywood__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t5!Exterior2nd__step9__codes__t5__eq"Equal
+R
+!Exterior2nd__step9__codes__t5__eqExterior2nd__CmentBd__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t6!Exterior2nd__step9__codes__t6__eq"Equal
+R
+!Exterior2nd__step9__codes__t6__eqExterior2nd__Wd Shng__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t7!Exterior2nd__step9__codes__t7__eq"Equal
+Q
+!Exterior2nd__step9__codes__t7__eqExterior2nd__Stucco__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t8!Exterior2nd__step9__codes__t8__eq"Equal
+R
+!Exterior2nd__step9__codes__t8__eqExterior2nd__BrkFace__step10"Cast*	
+to†
+d
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t9!Exterior2nd__step9__codes__t9__eq"Equal
+R
+!Exterior2nd__step9__codes__t9__eqExterior2nd__AsbShng__step10"Cast*	
+to†
+f
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t10"Exterior2nd__step9__codes__t10__eq"Equal
+S
+"Exterior2nd__step9__codes__t10__eqExterior2nd__ImStucc__step10"Cast*	
+to†
+f
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t11"Exterior2nd__step9__codes__t11__eq"Equal
+S
+"Exterior2nd__step9__codes__t11__eqExterior2nd__BrkComm__step10"Cast*	
+to†
+f
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t12"Exterior2nd__step9__codes__t12__eq"Equal
+Q
+"Exterior2nd__step9__codes__t12__eqExterior2nd__Stone__step10"Cast*	
+to†
+f
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t13"Exterior2nd__step9__codes__t13__eq"Equal
+S
+"Exterior2nd__step9__codes__t13__eqExterior2nd__AsphShn__step10"Cast*	
+to†
+f
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t14"Exterior2nd__step9__codes__t14__eq"Equal
+Q
+"Exterior2nd__step9__codes__t14__eqExterior2nd__Other__step10"Cast*	
+to†
+f
+Exterior2nd__step9__codes
+Exterior2nd__step9__codes__t15"Exterior2nd__step9__codes__t15__eq"Equal
+R
+"Exterior2nd__step9__codes__t15__eqExterior2nd__CBlock__step10"Cast*	
+to†
+µ
+MasVnrType__step9MasVnrType__step9__codes"LabelEncoder*
+default_int64†*8
+keys_stringsJNoneJBrkFaceJStoneJBrkCmnJMISSING†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+a
+MasVnrType__step9__codes
+MasVnrType__step9__codes__t0 MasVnrType__step9__codes__t0__eq"Equal
+M
+ MasVnrType__step9__codes__t0__eqMasVnrType__None__step10"Cast*	
+to†
+a
+MasVnrType__step9__codes
+MasVnrType__step9__codes__t1 MasVnrType__step9__codes__t1__eq"Equal
+P
+ MasVnrType__step9__codes__t1__eqMasVnrType__BrkFace__step10"Cast*	
+to†
+a
+MasVnrType__step9__codes
+MasVnrType__step9__codes__t2 MasVnrType__step9__codes__t2__eq"Equal
+N
+ MasVnrType__step9__codes__t2__eqMasVnrType__Stone__step10"Cast*	
+to†
+a
+MasVnrType__step9__codes
+MasVnrType__step9__codes__t3 MasVnrType__step9__codes__t3__eq"Equal
+O
+ MasVnrType__step9__codes__t3__eqMasVnrType__BrkCmn__step10"Cast*	
+to†
+a
+MasVnrType__step9__codes
+MasVnrType__step9__codes__t4 MasVnrType__step9__codes__t4__eq"Equal
+P
+ MasVnrType__step9__codes__t4__eqMasVnrType__MISSING__step10"Cast*	
+to†
+ö
+ExterQual__step9ExterQual__step9__codes"LabelEncoder*
+default_int64†*!
+keys_stringsJTAJGdJExJFa†*
+values_int64s@ @@@†:
+ai.onnx.ml
+^
+ExterQual__step9__codes
+ExterQual__step9__codes__t0ExterQual__step9__codes__t0__eq"Equal
+I
+ExterQual__step9__codes__t0__eqExterQual__TA__step10"Cast*	
+to†
+^
+ExterQual__step9__codes
+ExterQual__step9__codes__t1ExterQual__step9__codes__t1__eq"Equal
+I
+ExterQual__step9__codes__t1__eqExterQual__Gd__step10"Cast*	
+to†
+^
+ExterQual__step9__codes
+ExterQual__step9__codes__t2ExterQual__step9__codes__t2__eq"Equal
+I
+ExterQual__step9__codes__t2__eqExterQual__Ex__step10"Cast*	
+to†
+^
+ExterQual__step9__codes
+ExterQual__step9__codes__t3ExterQual__step9__codes__t3__eq"Equal
+I
+ExterQual__step9__codes__t3__eqExterQual__Fa__step10"Cast*	
+to†
+†
+ExterCond__step9ExterCond__step9__codes"LabelEncoder*
+default_int64†*%
+keys_stringsJTAJGdJFaJExJPo†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+^
+ExterCond__step9__codes
+ExterCond__step9__codes__t0ExterCond__step9__codes__t0__eq"Equal
+I
+ExterCond__step9__codes__t0__eqExterCond__TA__step10"Cast*	
+to†
+^
+ExterCond__step9__codes
+ExterCond__step9__codes__t1ExterCond__step9__codes__t1__eq"Equal
+I
+ExterCond__step9__codes__t1__eqExterCond__Gd__step10"Cast*	
+to†
+^
+ExterCond__step9__codes
+ExterCond__step9__codes__t2ExterCond__step9__codes__t2__eq"Equal
+I
+ExterCond__step9__codes__t2__eqExterCond__Fa__step10"Cast*	
+to†
+^
+ExterCond__step9__codes
+ExterCond__step9__codes__t3ExterCond__step9__codes__t3__eq"Equal
+I
+ExterCond__step9__codes__t3__eqExterCond__Ex__step10"Cast*	
+to†
+^
+ExterCond__step9__codes
+ExterCond__step9__codes__t4ExterCond__step9__codes__t4__eq"Equal
+I
+ExterCond__step9__codes__t4__eqExterCond__Po__step10"Cast*	
+to†
+∫
+Foundation__step9Foundation__step9__codes"LabelEncoder*
+default_int64†*;
+keys_stringsJPConcJCBlockJBrkTilJSlabJStoneJWood†*
+values_int64s@ @@@@@†:
+ai.onnx.ml
+a
+Foundation__step9__codes
+Foundation__step9__codes__t0 Foundation__step9__codes__t0__eq"Equal
+N
+ Foundation__step9__codes__t0__eqFoundation__PConc__step10"Cast*	
+to†
+a
+Foundation__step9__codes
+Foundation__step9__codes__t1 Foundation__step9__codes__t1__eq"Equal
+O
+ Foundation__step9__codes__t1__eqFoundation__CBlock__step10"Cast*	
+to†
+a
+Foundation__step9__codes
+Foundation__step9__codes__t2 Foundation__step9__codes__t2__eq"Equal
+O
+ Foundation__step9__codes__t2__eqFoundation__BrkTil__step10"Cast*	
+to†
+a
+Foundation__step9__codes
+Foundation__step9__codes__t3 Foundation__step9__codes__t3__eq"Equal
+M
+ Foundation__step9__codes__t3__eqFoundation__Slab__step10"Cast*	
+to†
+a
+Foundation__step9__codes
+Foundation__step9__codes__t4 Foundation__step9__codes__t4__eq"Equal
+N
+ Foundation__step9__codes__t4__eqFoundation__Stone__step10"Cast*	
+to†
+a
+Foundation__step9__codes
+Foundation__step9__codes__t5 Foundation__step9__codes__t5__eq"Equal
+M
+ Foundation__step9__codes__t5__eqFoundation__Wood__step10"Cast*	
+to†
+£
+BsmtQual__step9BsmtQual__step9__codes"LabelEncoder*
+default_int64†**
+keys_stringsJTAJGdJExJMISSINGJFa†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+[
+BsmtQual__step9__codes
+BsmtQual__step9__codes__t0BsmtQual__step9__codes__t0__eq"Equal
+G
+BsmtQual__step9__codes__t0__eqBsmtQual__TA__step10"Cast*	
+to†
+[
+BsmtQual__step9__codes
+BsmtQual__step9__codes__t1BsmtQual__step9__codes__t1__eq"Equal
+G
+BsmtQual__step9__codes__t1__eqBsmtQual__Gd__step10"Cast*	
+to†
+[
+BsmtQual__step9__codes
+BsmtQual__step9__codes__t2BsmtQual__step9__codes__t2__eq"Equal
+G
+BsmtQual__step9__codes__t2__eqBsmtQual__Ex__step10"Cast*	
+to†
+[
+BsmtQual__step9__codes
+BsmtQual__step9__codes__t3BsmtQual__step9__codes__t3__eq"Equal
+L
+BsmtQual__step9__codes__t3__eqBsmtQual__MISSING__step10"Cast*	
+to†
+[
+BsmtQual__step9__codes
+BsmtQual__step9__codes__t4BsmtQual__step9__codes__t4__eq"Equal
+G
+BsmtQual__step9__codes__t4__eqBsmtQual__Fa__step10"Cast*	
+to†
+£
+BsmtCond__step9BsmtCond__step9__codes"LabelEncoder*
+default_int64†**
+keys_stringsJTAJGdJFaJMISSINGJPo†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+[
+BsmtCond__step9__codes
+BsmtCond__step9__codes__t0BsmtCond__step9__codes__t0__eq"Equal
+G
+BsmtCond__step9__codes__t0__eqBsmtCond__TA__step10"Cast*	
+to†
+[
+BsmtCond__step9__codes
+BsmtCond__step9__codes__t1BsmtCond__step9__codes__t1__eq"Equal
+G
+BsmtCond__step9__codes__t1__eqBsmtCond__Gd__step10"Cast*	
+to†
+[
+BsmtCond__step9__codes
+BsmtCond__step9__codes__t2BsmtCond__step9__codes__t2__eq"Equal
+G
+BsmtCond__step9__codes__t2__eqBsmtCond__Fa__step10"Cast*	
+to†
+[
+BsmtCond__step9__codes
+BsmtCond__step9__codes__t3BsmtCond__step9__codes__t3__eq"Equal
+L
+BsmtCond__step9__codes__t3__eqBsmtCond__MISSING__step10"Cast*	
+to†
+[
+BsmtCond__step9__codes
+BsmtCond__step9__codes__t4BsmtCond__step9__codes__t4__eq"Equal
+G
+BsmtCond__step9__codes__t4__eqBsmtCond__Po__step10"Cast*	
+to†
+´
+BsmtExposure__step9BsmtExposure__step9__codes"LabelEncoder*
+default_int64†**
+keys_stringsJNoJAvJGdJMnJMISSING†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+g
+BsmtExposure__step9__codes
+BsmtExposure__step9__codes__t0"BsmtExposure__step9__codes__t0__eq"Equal
+O
+"BsmtExposure__step9__codes__t0__eqBsmtExposure__No__step10"Cast*	
+to†
+g
+BsmtExposure__step9__codes
+BsmtExposure__step9__codes__t1"BsmtExposure__step9__codes__t1__eq"Equal
+O
+"BsmtExposure__step9__codes__t1__eqBsmtExposure__Av__step10"Cast*	
+to†
+g
+BsmtExposure__step9__codes
+BsmtExposure__step9__codes__t2"BsmtExposure__step9__codes__t2__eq"Equal
+O
+"BsmtExposure__step9__codes__t2__eqBsmtExposure__Gd__step10"Cast*	
+to†
+g
+BsmtExposure__step9__codes
+BsmtExposure__step9__codes__t3"BsmtExposure__step9__codes__t3__eq"Equal
+O
+"BsmtExposure__step9__codes__t3__eqBsmtExposure__Mn__step10"Cast*	
+to†
+g
+BsmtExposure__step9__codes
+BsmtExposure__step9__codes__t4"BsmtExposure__step9__codes__t4__eq"Equal
+T
+"BsmtExposure__step9__codes__t4__eqBsmtExposure__MISSING__step10"Cast*	
+to†
+Ω
+BsmtFinType1__step9BsmtFinType1__step9__codes"LabelEncoder*
+default_int64†*8
+keys_stringsJUnfJGLQJALQJBLQJRecJLwQJMISSING†* 
+values_int64s@ @@@@@@†:
+ai.onnx.ml
+g
+BsmtFinType1__step9__codes
+BsmtFinType1__step9__codes__t0"BsmtFinType1__step9__codes__t0__eq"Equal
+P
+"BsmtFinType1__step9__codes__t0__eqBsmtFinType1__Unf__step10"Cast*	
+to†
+g
+BsmtFinType1__step9__codes
+BsmtFinType1__step9__codes__t1"BsmtFinType1__step9__codes__t1__eq"Equal
+P
+"BsmtFinType1__step9__codes__t1__eqBsmtFinType1__GLQ__step10"Cast*	
+to†
+g
+BsmtFinType1__step9__codes
+BsmtFinType1__step9__codes__t2"BsmtFinType1__step9__codes__t2__eq"Equal
+P
+"BsmtFinType1__step9__codes__t2__eqBsmtFinType1__ALQ__step10"Cast*	
+to†
+g
+BsmtFinType1__step9__codes
+BsmtFinType1__step9__codes__t3"BsmtFinType1__step9__codes__t3__eq"Equal
+P
+"BsmtFinType1__step9__codes__t3__eqBsmtFinType1__BLQ__step10"Cast*	
+to†
+g
+BsmtFinType1__step9__codes
+BsmtFinType1__step9__codes__t4"BsmtFinType1__step9__codes__t4__eq"Equal
+P
+"BsmtFinType1__step9__codes__t4__eqBsmtFinType1__Rec__step10"Cast*	
+to†
+g
+BsmtFinType1__step9__codes
+BsmtFinType1__step9__codes__t5"BsmtFinType1__step9__codes__t5__eq"Equal
+P
+"BsmtFinType1__step9__codes__t5__eqBsmtFinType1__LwQ__step10"Cast*	
+to†
+g
+BsmtFinType1__step9__codes
+BsmtFinType1__step9__codes__t6"BsmtFinType1__step9__codes__t6__eq"Equal
+T
+"BsmtFinType1__step9__codes__t6__eqBsmtFinType1__MISSING__step10"Cast*	
+to†
+Ω
+BsmtFinType2__step9BsmtFinType2__step9__codes"LabelEncoder*
+default_int64†*8
+keys_stringsJUnfJRecJLwQJMISSINGJBLQJALQJGLQ†* 
+values_int64s@ @@@@@@†:
+ai.onnx.ml
+g
+BsmtFinType2__step9__codes
+BsmtFinType2__step9__codes__t0"BsmtFinType2__step9__codes__t0__eq"Equal
+P
+"BsmtFinType2__step9__codes__t0__eqBsmtFinType2__Unf__step10"Cast*	
+to†
+g
+BsmtFinType2__step9__codes
+BsmtFinType2__step9__codes__t1"BsmtFinType2__step9__codes__t1__eq"Equal
+P
+"BsmtFinType2__step9__codes__t1__eqBsmtFinType2__Rec__step10"Cast*	
+to†
+g
+BsmtFinType2__step9__codes
+BsmtFinType2__step9__codes__t2"BsmtFinType2__step9__codes__t2__eq"Equal
+P
+"BsmtFinType2__step9__codes__t2__eqBsmtFinType2__LwQ__step10"Cast*	
+to†
+g
+BsmtFinType2__step9__codes
+BsmtFinType2__step9__codes__t3"BsmtFinType2__step9__codes__t3__eq"Equal
+T
+"BsmtFinType2__step9__codes__t3__eqBsmtFinType2__MISSING__step10"Cast*	
+to†
+g
+BsmtFinType2__step9__codes
+BsmtFinType2__step9__codes__t4"BsmtFinType2__step9__codes__t4__eq"Equal
+P
+"BsmtFinType2__step9__codes__t4__eqBsmtFinType2__BLQ__step10"Cast*	
+to†
+g
+BsmtFinType2__step9__codes
+BsmtFinType2__step9__codes__t5"BsmtFinType2__step9__codes__t5__eq"Equal
+P
+"BsmtFinType2__step9__codes__t5__eqBsmtFinType2__ALQ__step10"Cast*	
+to†
+g
+BsmtFinType2__step9__codes
+BsmtFinType2__step9__codes__t6"BsmtFinType2__step9__codes__t6__eq"Equal
+P
+"BsmtFinType2__step9__codes__t6__eqBsmtFinType2__GLQ__step10"Cast*	
+to†
+Ø
+Heating__step9Heating__step9__codes"LabelEncoder*
+default_int64†*6
+keys_stringsJGasAJGasWJGravJWallJOthWJFloor†*
+values_int64s@ @@@@@†:
+ai.onnx.ml
+X
+Heating__step9__codes
+Heating__step9__codes__t0Heating__step9__codes__t0__eq"Equal
+G
+Heating__step9__codes__t0__eqHeating__GasA__step10"Cast*	
+to†
+X
+Heating__step9__codes
+Heating__step9__codes__t1Heating__step9__codes__t1__eq"Equal
+G
+Heating__step9__codes__t1__eqHeating__GasW__step10"Cast*	
+to†
+X
+Heating__step9__codes
+Heating__step9__codes__t2Heating__step9__codes__t2__eq"Equal
+G
+Heating__step9__codes__t2__eqHeating__Grav__step10"Cast*	
+to†
+X
+Heating__step9__codes
+Heating__step9__codes__t3Heating__step9__codes__t3__eq"Equal
+G
+Heating__step9__codes__t3__eqHeating__Wall__step10"Cast*	
+to†
+X
+Heating__step9__codes
+Heating__step9__codes__t4Heating__step9__codes__t4__eq"Equal
+G
+Heating__step9__codes__t4__eqHeating__OthW__step10"Cast*	
+to†
+X
+Heating__step9__codes
+Heating__step9__codes__t5Heating__step9__codes__t5__eq"Equal
+H
+Heating__step9__codes__t5__eqHeating__Floor__step10"Cast*	
+to†
+†
+HeatingQC__step9HeatingQC__step9__codes"LabelEncoder*
+default_int64†*%
+keys_stringsJExJTAJGdJFaJPo†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+^
+HeatingQC__step9__codes
+HeatingQC__step9__codes__t0HeatingQC__step9__codes__t0__eq"Equal
+I
+HeatingQC__step9__codes__t0__eqHeatingQC__Ex__step10"Cast*	
+to†
+^
+HeatingQC__step9__codes
+HeatingQC__step9__codes__t1HeatingQC__step9__codes__t1__eq"Equal
+I
+HeatingQC__step9__codes__t1__eqHeatingQC__TA__step10"Cast*	
+to†
+^
+HeatingQC__step9__codes
+HeatingQC__step9__codes__t2HeatingQC__step9__codes__t2__eq"Equal
+I
+HeatingQC__step9__codes__t2__eqHeatingQC__Gd__step10"Cast*	
+to†
+^
+HeatingQC__step9__codes
+HeatingQC__step9__codes__t3HeatingQC__step9__codes__t3__eq"Equal
+I
+HeatingQC__step9__codes__t3__eqHeatingQC__Fa__step10"Cast*	
+to†
+^
+HeatingQC__step9__codes
+HeatingQC__step9__codes__t4HeatingQC__step9__codes__t4__eq"Equal
+I
+HeatingQC__step9__codes__t4__eqHeatingQC__Po__step10"Cast*	
+to†
 é
-Alley__step9Alley__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-à
-Alley__step9Alley__Grvl__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGrvl†*
-values_floats=  Ä?†:
-ai.onnx.ml
-à
-Alley__step9Alley__Pave__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPave†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-LotShape__step9LotShape__Reg__step10"LabelEncoder*
-default_float    †*
-keys_stringsJReg†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-LotShape__step9LotShape__IR1__step10"LabelEncoder*
-default_float    †*
-keys_stringsJIR1†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-LotShape__step9LotShape__IR2__step10"LabelEncoder*
-default_float    †*
-keys_stringsJIR2†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-LotShape__step9LotShape__IR3__step10"LabelEncoder*
-default_float    †*
-keys_stringsJIR3†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-LandContour__step9LandContour__Lvl__step10"LabelEncoder*
-default_float    †*
-keys_stringsJLvl†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-LandContour__step9LandContour__Bnk__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBnk†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-LandContour__step9LandContour__HLS__step10"LabelEncoder*
-default_float    †*
-keys_stringsJHLS†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-LandContour__step9LandContour__Low__step10"LabelEncoder*
-default_float    †*
-keys_stringsJLow†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-LotConfig__step9LotConfig__Inside__step10"LabelEncoder*
-default_float    †*
-keys_stringsJInside†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-LotConfig__step9LotConfig__Corner__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCorner†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-LotConfig__step9LotConfig__CulDSac__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCulDSac†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-LotConfig__step9LotConfig__FR2__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFR2†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-LotConfig__step9LotConfig__FR3__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFR3†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-LandSlope__step9LandSlope__Gtl__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGtl†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-LandSlope__step9LandSlope__Mod__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMod†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-LandSlope__step9LandSlope__Sev__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSev†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-Neighborhood__step9Neighborhood__NAmes__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNAmes†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__CollgCr__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCollgCr†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__OldTown__step10"LabelEncoder*
-default_float    †*
-keys_stringsJOldTown†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__Edwards__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEdwards†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__Somerst__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSomerst†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__Gilbert__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGilbert†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__NridgHt__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNridgHt†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Neighborhood__step9Neighborhood__Sawyer__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSawyer†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Neighborhood__step9Neighborhood__NWAmes__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNWAmes†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__SawyerW__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSawyerW†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__BrkSide__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrkSide†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__Crawfor__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCrawfor†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__Mitchel__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMitchel†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__NoRidge__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNoRidge†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Neighborhood__step9Neighborhood__Timber__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTimber†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Neighborhood__step9Neighborhood__IDOTRR__step10"LabelEncoder*
-default_float    †*
-keys_stringsJIDOTRR†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__ClearCr__step10"LabelEncoder*
-default_float    †*
-keys_stringsJClearCr†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__StoneBr__step10"LabelEncoder*
-default_float    †*
-keys_stringsJStoneBr†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-Neighborhood__step9Neighborhood__SWISU__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSWISU†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__MeadowV__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMeadowV†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__Blmngtn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBlmngtn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Neighborhood__step9Neighborhood__BrDale__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrDale†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__Veenker__step10"LabelEncoder*
-default_float    †*
-keys_stringsJVeenker†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__NPkVill__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNPkVill†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-Neighborhood__step9Neighborhood__Blueste__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBlueste†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition1__step9Condition1__Norm__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNorm†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-Condition1__step9Condition1__Feedr__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFeedr†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-Condition1__step9Condition1__Artery__step10"LabelEncoder*
-default_float    †*
-keys_stringsJArtery†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition1__step9Condition1__RRAn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRRAn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition1__step9Condition1__PosN__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPosN†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition1__step9Condition1__RRAe__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRRAe†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition1__step9Condition1__PosA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPosA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition1__step9Condition1__RRNn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRRNn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition1__step9Condition1__RRNe__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRRNe†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition2__step9Condition2__Norm__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNorm†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-Condition2__step9Condition2__Feedr__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFeedr†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-Condition2__step9Condition2__Artery__step10"LabelEncoder*
-default_float    †*
-keys_stringsJArtery†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition2__step9Condition2__RRNn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRRNn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition2__step9Condition2__PosN__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPosN†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition2__step9Condition2__PosA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPosA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition2__step9Condition2__RRAn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRRAn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Condition2__step9Condition2__RRAe__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRRAe†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-BldgType__step9BldgType__1Fam__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ1Fam†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-BldgType__step9BldgType__TwnhsE__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTwnhsE†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-BldgType__step9BldgType__Duplex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJDuplex†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-BldgType__step9BldgType__Twnhs__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTwnhs†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-BldgType__step9BldgType__2fmCon__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ2fmCon†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-HouseStyle__step9HouseStyle__1Story__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ1Story†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-HouseStyle__step9HouseStyle__2Story__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ2Story†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-HouseStyle__step9HouseStyle__1.5Fin__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ1.5Fin†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-HouseStyle__step9HouseStyle__SLvl__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSLvl†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-HouseStyle__step9HouseStyle__SFoyer__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSFoyer†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-HouseStyle__step9HouseStyle__1.5Unf__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ1.5Unf†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-HouseStyle__step9HouseStyle__2.5Unf__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ2.5Unf†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-HouseStyle__step9HouseStyle__2.5Fin__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ2.5Fin†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-RoofStyle__step9RoofStyle__Gable__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGable†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-RoofStyle__step9RoofStyle__Hip__step10"LabelEncoder*
-default_float    †*
-keys_stringsJHip†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-RoofStyle__step9RoofStyle__Flat__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFlat†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-RoofStyle__step9RoofStyle__Gambrel__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGambrel†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-RoofStyle__step9RoofStyle__Mansard__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMansard†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-RoofStyle__step9RoofStyle__Shed__step10"LabelEncoder*
-default_float    †*
-keys_stringsJShed†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-RoofMatl__step9RoofMatl__CompShg__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCompShg†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-RoofMatl__step9RoofMatl__Tar&Grv__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTar&Grv†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-RoofMatl__step9RoofMatl__WdShngl__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWdShngl†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-RoofMatl__step9RoofMatl__WdShake__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWdShake†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-RoofMatl__step9RoofMatl__Metal__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMetal†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-RoofMatl__step9RoofMatl__Membran__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMembran†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-RoofMatl__step9RoofMatl__Roll__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRoll†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-RoofMatl__step9RoofMatl__ClyTile__step10"LabelEncoder*
-default_float    †*
-keys_stringsJClyTile†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__VinylSd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJVinylSd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__HdBoard__step10"LabelEncoder*
-default_float    †*
-keys_stringsJHdBoard†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__MetalSd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMetalSd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__Wd Sdng__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWd Sdng†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__Plywood__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPlywood†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__CemntBd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCemntBd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__BrkFace__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrkFace†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__WdShing__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWdShing†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-Exterior1st__step9Exterior1st__Stucco__step10"LabelEncoder*
-default_float    †*
-keys_stringsJStucco†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__AsbShng__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAsbShng†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__BrkComm__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrkComm†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-Exterior1st__step9Exterior1st__Stone__step10"LabelEncoder*
-default_float    †*
-keys_stringsJStone†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__AsphShn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAsphShn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior1st__step9Exterior1st__ImStucc__step10"LabelEncoder*
-default_float    †*
-keys_stringsJImStucc†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-Exterior1st__step9Exterior1st__CBlock__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCBlock†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__VinylSd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJVinylSd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__MetalSd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMetalSd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__HdBoard__step10"LabelEncoder*
-default_float    †*
-keys_stringsJHdBoard†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__Wd Sdng__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWd Sdng†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__Plywood__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPlywood†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__CmentBd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCmentBd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__Wd Shng__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWd Shng†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-Exterior2nd__step9Exterior2nd__Stucco__step10"LabelEncoder*
-default_float    †*
-keys_stringsJStucco†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__BrkFace__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrkFace†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__AsbShng__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAsbShng†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__ImStucc__step10"LabelEncoder*
-default_float    †*
-keys_stringsJImStucc†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__BrkComm__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrkComm†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-Exterior2nd__step9Exterior2nd__Stone__step10"LabelEncoder*
-default_float    †*
-keys_stringsJStone†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-Exterior2nd__step9Exterior2nd__AsphShn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAsphShn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-Exterior2nd__step9Exterior2nd__Other__step10"LabelEncoder*
-default_float    †*
-keys_stringsJOther†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-Exterior2nd__step9Exterior2nd__CBlock__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCBlock†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-MasVnrType__step9MasVnrType__None__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNone†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-MasVnrType__step9MasVnrType__BrkFace__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrkFace†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-MasVnrType__step9MasVnrType__Stone__step10"LabelEncoder*
-default_float    †*
-keys_stringsJStone†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-MasVnrType__step9MasVnrType__BrkCmn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrkCmn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-MasVnrType__step9MasVnrType__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterQual__step9ExterQual__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterQual__step9ExterQual__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterQual__step9ExterQual__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterQual__step9ExterQual__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterCond__step9ExterCond__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterCond__step9ExterCond__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterCond__step9ExterCond__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterCond__step9ExterCond__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-ExterCond__step9ExterCond__Po__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPo†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-Foundation__step9Foundation__PConc__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPConc†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-Foundation__step9Foundation__CBlock__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCBlock†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-Foundation__step9Foundation__BrkTil__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBrkTil†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Foundation__step9Foundation__Slab__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSlab†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-Foundation__step9Foundation__Stone__step10"LabelEncoder*
-default_float    †*
-keys_stringsJStone†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Foundation__step9Foundation__Wood__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWood†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-BsmtQual__step9BsmtQual__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-BsmtQual__step9BsmtQual__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-BsmtQual__step9BsmtQual__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtQual__step9BsmtQual__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-BsmtQual__step9BsmtQual__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-BsmtCond__step9BsmtCond__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-BsmtCond__step9BsmtCond__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-BsmtCond__step9BsmtCond__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtCond__step9BsmtCond__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-BsmtCond__step9BsmtCond__Po__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPo†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-BsmtExposure__step9BsmtExposure__No__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNo†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-BsmtExposure__step9BsmtExposure__Av__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAv†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-BsmtExposure__step9BsmtExposure__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-BsmtExposure__step9BsmtExposure__Mn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-BsmtExposure__step9BsmtExposure__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType1__step9BsmtFinType1__Unf__step10"LabelEncoder*
-default_float    †*
-keys_stringsJUnf†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType1__step9BsmtFinType1__GLQ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGLQ†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType1__step9BsmtFinType1__ALQ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJALQ†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType1__step9BsmtFinType1__BLQ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBLQ†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType1__step9BsmtFinType1__Rec__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRec†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType1__step9BsmtFinType1__LwQ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJLwQ†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-BsmtFinType1__step9BsmtFinType1__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType2__step9BsmtFinType2__Unf__step10"LabelEncoder*
-default_float    †*
-keys_stringsJUnf†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType2__step9BsmtFinType2__Rec__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRec†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType2__step9BsmtFinType2__LwQ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJLwQ†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-BsmtFinType2__step9BsmtFinType2__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType2__step9BsmtFinType2__BLQ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBLQ†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType2__step9BsmtFinType2__ALQ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJALQ†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-BsmtFinType2__step9BsmtFinType2__GLQ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGLQ†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-Heating__step9Heating__GasA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGasA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-Heating__step9Heating__GasW__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGasW†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-Heating__step9Heating__Grav__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGrav†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-Heating__step9Heating__Wall__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWall†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-Heating__step9Heating__OthW__step10"LabelEncoder*
-default_float    †*
-keys_stringsJOthW†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-Heating__step9Heating__Floor__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFloor†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-HeatingQC__step9HeatingQC__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-HeatingQC__step9HeatingQC__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-HeatingQC__step9HeatingQC__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-HeatingQC__step9HeatingQC__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-HeatingQC__step9HeatingQC__Po__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPo†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-CentralAir__step9CentralAir__Y__step10"LabelEncoder*
-default_float    †*
-keys_stringsJY†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-CentralAir__step9CentralAir__N__step10"LabelEncoder*
-default_float    †*
-keys_stringsJN†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-Electrical__step9Electrical__SBrkr__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSBrkr†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-Electrical__step9Electrical__FuseA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFuseA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-Electrical__step9Electrical__FuseF__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFuseF†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-Electrical__step9Electrical__FuseP__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFuseP†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-Electrical__step9Electrical__Mix__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMix†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-KitchenQual__step9KitchenQual__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-KitchenQual__step9KitchenQual__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-KitchenQual__step9KitchenQual__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-KitchenQual__step9KitchenQual__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-Functional__step9Functional__Typ__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTyp†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Functional__step9Functional__Min2__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMin2†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Functional__step9Functional__Min1__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMin1†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-Functional__step9Functional__Mod__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMod†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Functional__step9Functional__Maj1__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMaj1†*
-values_floats=  Ä?†:
-ai.onnx.ml
-í
-Functional__step9Functional__Maj2__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMaj2†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-Functional__step9Functional__Sev__step10"LabelEncoder*
-default_float    †*
-keys_stringsJSev†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-FireplaceQu__step9FireplaceQu__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-FireplaceQu__step9FireplaceQu__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-FireplaceQu__step9FireplaceQu__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-FireplaceQu__step9FireplaceQu__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-FireplaceQu__step9FireplaceQu__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-FireplaceQu__step9FireplaceQu__Po__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPo†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-GarageType__step9GarageType__Attchd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAttchd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-GarageType__step9GarageType__Detchd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJDetchd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-GarageType__step9GarageType__BuiltIn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBuiltIn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-GarageType__step9GarageType__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-GarageType__step9GarageType__Basment__step10"LabelEncoder*
-default_float    †*
-keys_stringsJBasment†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-GarageType__step9GarageType__CarPort__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCarPort†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ñ
-GarageType__step9GarageType__2Types__step10"LabelEncoder*
-default_float    †*
-keys_stringsJ2Types†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-GarageFinish__step9GarageFinish__Unf__step10"LabelEncoder*
-default_float    †*
-keys_stringsJUnf†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-GarageFinish__step9GarageFinish__RFn__step10"LabelEncoder*
-default_float    †*
-keys_stringsJRFn†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-GarageFinish__step9GarageFinish__Fin__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFin†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-GarageFinish__step9GarageFinish__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageQual__step9GarageQual__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-GarageQual__step9GarageQual__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageQual__step9GarageQual__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageQual__step9GarageQual__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageQual__step9GarageQual__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageQual__step9GarageQual__Po__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPo†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageCond__step9GarageCond__TA__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTA†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ò
-GarageCond__step9GarageCond__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageCond__step9GarageCond__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageCond__step9GarageCond__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageCond__step9GarageCond__Po__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPo†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-GarageCond__step9GarageCond__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-PavedDrive__step9PavedDrive__Y__step10"LabelEncoder*
-default_float    †*
-keys_stringsJY†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-PavedDrive__step9PavedDrive__N__step10"LabelEncoder*
-default_float    †*
-keys_stringsJN†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-PavedDrive__step9PavedDrive__P__step10"LabelEncoder*
-default_float    †*
-keys_stringsJP†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-PoolQC__step9PoolQC__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-Ü
-PoolQC__step9PoolQC__Gd__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGd†*
-values_floats=  Ä?†:
-ai.onnx.ml
-Ü
-PoolQC__step9PoolQC__Ex__step10"LabelEncoder*
-default_float    †*
-keys_stringsJEx†*
-values_floats=  Ä?†:
-ai.onnx.ml
-Ü
-PoolQC__step9PoolQC__Fa__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFa†*
-values_floats=  Ä?†:
-ai.onnx.ml
-é
-Fence__step9Fence__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-Fence__step9Fence__MnPrv__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMnPrv†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-Fence__step9Fence__GdPrv__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGdPrv†*
-values_floats=  Ä?†:
-ai.onnx.ml
-à
-Fence__step9Fence__GdWo__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGdWo†*
-values_floats=  Ä?†:
-ai.onnx.ml
-à
-Fence__step9Fence__MnWw__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMnWw†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ö
-MiscFeature__step9MiscFeature__MISSING__step10"LabelEncoder*
-default_float    †*
-keys_stringsJMISSING†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-MiscFeature__step9MiscFeature__Shed__step10"LabelEncoder*
-default_float    †*
-keys_stringsJShed†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-MiscFeature__step9MiscFeature__Gar2__step10"LabelEncoder*
-default_float    †*
-keys_stringsJGar2†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-MiscFeature__step9MiscFeature__Othr__step10"LabelEncoder*
-default_float    †*
-keys_stringsJOthr†*
-values_floats=  Ä?†:
-ai.onnx.ml
-î
-MiscFeature__step9MiscFeature__TenC__step10"LabelEncoder*
-default_float    †*
-keys_stringsJTenC†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ä
-SaleType__step9SaleType__WD__step10"LabelEncoder*
-default_float    †*
-keys_stringsJWD†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-SaleType__step9SaleType__New__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNew†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-SaleType__step9SaleType__COD__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCOD†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-SaleType__step9SaleType__ConLD__step10"LabelEncoder*
-default_float    †*
-keys_stringsJConLD†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-SaleType__step9SaleType__ConLI__step10"LabelEncoder*
-default_float    †*
-keys_stringsJConLI†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ê
-SaleType__step9SaleType__ConLw__step10"LabelEncoder*
-default_float    †*
-keys_stringsJConLw†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-SaleType__step9SaleType__CWD__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCWD†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-SaleType__step9SaleType__Oth__step10"LabelEncoder*
-default_float    †*
-keys_stringsJOth†*
-values_floats=  Ä?†:
-ai.onnx.ml
-å
-SaleType__step9SaleType__Con__step10"LabelEncoder*
-default_float    †*
-keys_stringsJCon†*
-values_floats=  Ä?†:
-ai.onnx.ml
-ú
-SaleCondition__step9SaleCondition__Normal__step10"LabelEncoder*
-default_float    †*
-keys_stringsJNormal†*
-values_floats=  Ä?†:
-ai.onnx.ml
+CentralAir__step9CentralAir__step9__codes"LabelEncoder*
+default_int64†*
+keys_stringsJYJN†*
+values_int64s@ @†:
+ai.onnx.ml
+a
+CentralAir__step9__codes
+CentralAir__step9__codes__t0 CentralAir__step9__codes__t0__eq"Equal
+J
+ CentralAir__step9__codes__t0__eqCentralAir__Y__step10"Cast*	
+to†
+a
+CentralAir__step9__codes
+CentralAir__step9__codes__t1 CentralAir__step9__codes__t1__eq"Equal
+J
+ CentralAir__step9__codes__t1__eqCentralAir__N__step10"Cast*	
+to†
+Ø
+Electrical__step9Electrical__step9__codes"LabelEncoder*
+default_int64†*2
+keys_stringsJSBrkrJFuseAJFuseFJFusePJMix†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+a
+Electrical__step9__codes
+Electrical__step9__codes__t0 Electrical__step9__codes__t0__eq"Equal
+N
+ Electrical__step9__codes__t0__eqElectrical__SBrkr__step10"Cast*	
+to†
+a
+Electrical__step9__codes
+Electrical__step9__codes__t1 Electrical__step9__codes__t1__eq"Equal
+N
+ Electrical__step9__codes__t1__eqElectrical__FuseA__step10"Cast*	
+to†
+a
+Electrical__step9__codes
+Electrical__step9__codes__t2 Electrical__step9__codes__t2__eq"Equal
+N
+ Electrical__step9__codes__t2__eqElectrical__FuseF__step10"Cast*	
+to†
+a
+Electrical__step9__codes
+Electrical__step9__codes__t3 Electrical__step9__codes__t3__eq"Equal
+N
+ Electrical__step9__codes__t3__eqElectrical__FuseP__step10"Cast*	
+to†
+a
+Electrical__step9__codes
+Electrical__step9__codes__t4 Electrical__step9__codes__t4__eq"Equal
+L
+ Electrical__step9__codes__t4__eqElectrical__Mix__step10"Cast*	
+to†
 û
-SaleCondition__step9SaleCondition__Partial__step10"LabelEncoder*
-default_float    †*
-keys_stringsJPartial†*
-values_floats=  Ä?†:
+KitchenQual__step9KitchenQual__step9__codes"LabelEncoder*
+default_int64†*!
+keys_stringsJTAJGdJExJFa†*
+values_int64s@ @@@†:
 ai.onnx.ml
-û
-SaleCondition__step9SaleCondition__Abnorml__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAbnorml†*
-values_floats=  Ä?†:
+d
+KitchenQual__step9__codes
+KitchenQual__step9__codes__t0!KitchenQual__step9__codes__t0__eq"Equal
+M
+!KitchenQual__step9__codes__t0__eqKitchenQual__TA__step10"Cast*	
+to†
+d
+KitchenQual__step9__codes
+KitchenQual__step9__codes__t1!KitchenQual__step9__codes__t1__eq"Equal
+M
+!KitchenQual__step9__codes__t1__eqKitchenQual__Gd__step10"Cast*	
+to†
+d
+KitchenQual__step9__codes
+KitchenQual__step9__codes__t2!KitchenQual__step9__codes__t2__eq"Equal
+M
+!KitchenQual__step9__codes__t2__eqKitchenQual__Ex__step10"Cast*	
+to†
+d
+KitchenQual__step9__codes
+KitchenQual__step9__codes__t3!KitchenQual__step9__codes__t3__eq"Equal
+M
+!KitchenQual__step9__codes__t3__eqKitchenQual__Fa__step10"Cast*	
+to†
+π
+Functional__step9Functional__step9__codes"LabelEncoder*
+default_int64†*8
+keys_stringsJTypJMin2JMin1JModJMaj1JMaj2JSev†* 
+values_int64s@ @@@@@@†:
 ai.onnx.ml
-ú
-SaleCondition__step9SaleCondition__Family__step10"LabelEncoder*
-default_float    †*
-keys_stringsJFamily†*
-values_floats=  Ä?†:
+a
+Functional__step9__codes
+Functional__step9__codes__t0 Functional__step9__codes__t0__eq"Equal
+L
+ Functional__step9__codes__t0__eqFunctional__Typ__step10"Cast*	
+to†
+a
+Functional__step9__codes
+Functional__step9__codes__t1 Functional__step9__codes__t1__eq"Equal
+M
+ Functional__step9__codes__t1__eqFunctional__Min2__step10"Cast*	
+to†
+a
+Functional__step9__codes
+Functional__step9__codes__t2 Functional__step9__codes__t2__eq"Equal
+M
+ Functional__step9__codes__t2__eqFunctional__Min1__step10"Cast*	
+to†
+a
+Functional__step9__codes
+Functional__step9__codes__t3 Functional__step9__codes__t3__eq"Equal
+L
+ Functional__step9__codes__t3__eqFunctional__Mod__step10"Cast*	
+to†
+a
+Functional__step9__codes
+Functional__step9__codes__t4 Functional__step9__codes__t4__eq"Equal
+M
+ Functional__step9__codes__t4__eqFunctional__Maj1__step10"Cast*	
+to†
+a
+Functional__step9__codes
+Functional__step9__codes__t5 Functional__step9__codes__t5__eq"Equal
+M
+ Functional__step9__codes__t5__eqFunctional__Maj2__step10"Cast*	
+to†
+a
+Functional__step9__codes
+Functional__step9__codes__t6 Functional__step9__codes__t6__eq"Equal
+L
+ Functional__step9__codes__t6__eqFunctional__Sev__step10"Cast*	
+to†
+Ø
+FireplaceQu__step9FireplaceQu__step9__codes"LabelEncoder*
+default_int64†*.
+keys_stringsJMISSINGJGdJTAJFaJExJPo†*
+values_int64s@ @@@@@†:
 ai.onnx.ml
-ú
-SaleCondition__step9SaleCondition__Alloca__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAlloca†*
-values_floats=  Ä?†:
+d
+FireplaceQu__step9__codes
+FireplaceQu__step9__codes__t0!FireplaceQu__step9__codes__t0__eq"Equal
+R
+!FireplaceQu__step9__codes__t0__eqFireplaceQu__MISSING__step10"Cast*	
+to†
+d
+FireplaceQu__step9__codes
+FireplaceQu__step9__codes__t1!FireplaceQu__step9__codes__t1__eq"Equal
+M
+!FireplaceQu__step9__codes__t1__eqFireplaceQu__Gd__step10"Cast*	
+to†
+d
+FireplaceQu__step9__codes
+FireplaceQu__step9__codes__t2!FireplaceQu__step9__codes__t2__eq"Equal
+M
+!FireplaceQu__step9__codes__t2__eqFireplaceQu__TA__step10"Cast*	
+to†
+d
+FireplaceQu__step9__codes
+FireplaceQu__step9__codes__t3!FireplaceQu__step9__codes__t3__eq"Equal
+M
+!FireplaceQu__step9__codes__t3__eqFireplaceQu__Fa__step10"Cast*	
+to†
+d
+FireplaceQu__step9__codes
+FireplaceQu__step9__codes__t4!FireplaceQu__step9__codes__t4__eq"Equal
+M
+!FireplaceQu__step9__codes__t4__eqFireplaceQu__Ex__step10"Cast*	
+to†
+d
+FireplaceQu__step9__codes
+FireplaceQu__step9__codes__t5!FireplaceQu__step9__codes__t5__eq"Equal
+M
+!FireplaceQu__step9__codes__t5__eqFireplaceQu__Po__step10"Cast*	
+to†
+Œ
+GarageType__step9GarageType__step9__codes"LabelEncoder*
+default_int64†*M
+keys_stringsJAttchdJDetchdJBuiltInJMISSINGJBasmentJCarPortJ2Types†* 
+values_int64s@ @@@@@@†:
 ai.onnx.ml
-û
-SaleCondition__step9SaleCondition__AdjLand__step10"LabelEncoder*
-default_float    †*
-keys_stringsJAdjLand†*
-values_floats=  Ä?†:
+a
+GarageType__step9__codes
+GarageType__step9__codes__t0 GarageType__step9__codes__t0__eq"Equal
+O
+ GarageType__step9__codes__t0__eqGarageType__Attchd__step10"Cast*	
+to†
+a
+GarageType__step9__codes
+GarageType__step9__codes__t1 GarageType__step9__codes__t1__eq"Equal
+O
+ GarageType__step9__codes__t1__eqGarageType__Detchd__step10"Cast*	
+to†
+a
+GarageType__step9__codes
+GarageType__step9__codes__t2 GarageType__step9__codes__t2__eq"Equal
+P
+ GarageType__step9__codes__t2__eqGarageType__BuiltIn__step10"Cast*	
+to†
+a
+GarageType__step9__codes
+GarageType__step9__codes__t3 GarageType__step9__codes__t3__eq"Equal
+P
+ GarageType__step9__codes__t3__eqGarageType__MISSING__step10"Cast*	
+to†
+a
+GarageType__step9__codes
+GarageType__step9__codes__t4 GarageType__step9__codes__t4__eq"Equal
+P
+ GarageType__step9__codes__t4__eqGarageType__Basment__step10"Cast*	
+to†
+a
+GarageType__step9__codes
+GarageType__step9__codes__t5 GarageType__step9__codes__t5__eq"Equal
+P
+ GarageType__step9__codes__t5__eqGarageType__CarPort__step10"Cast*	
+to†
+a
+GarageType__step9__codes
+GarageType__step9__codes__t6 GarageType__step9__codes__t6__eq"Equal
+O
+ GarageType__step9__codes__t6__eqGarageType__2Types__step10"Cast*	
+to†
+®
+GarageFinish__step9GarageFinish__step9__codes"LabelEncoder*
+default_int64†*)
+keys_stringsJUnfJRFnJFinJMISSING†*
+values_int64s@ @@@†:
 ai.onnx.ml
+g
+GarageFinish__step9__codes
+GarageFinish__step9__codes__t0"GarageFinish__step9__codes__t0__eq"Equal
+P
+"GarageFinish__step9__codes__t0__eqGarageFinish__Unf__step10"Cast*	
+to†
+g
+GarageFinish__step9__codes
+GarageFinish__step9__codes__t1"GarageFinish__step9__codes__t1__eq"Equal
+P
+"GarageFinish__step9__codes__t1__eqGarageFinish__RFn__step10"Cast*	
+to†
+g
+GarageFinish__step9__codes
+GarageFinish__step9__codes__t2"GarageFinish__step9__codes__t2__eq"Equal
+P
+"GarageFinish__step9__codes__t2__eqGarageFinish__Fin__step10"Cast*	
+to†
+g
+GarageFinish__step9__codes
+GarageFinish__step9__codes__t3"GarageFinish__step9__codes__t3__eq"Equal
+T
+"GarageFinish__step9__codes__t3__eqGarageFinish__MISSING__step10"Cast*	
+to†
+≠
+GarageQual__step9GarageQual__step9__codes"LabelEncoder*
+default_int64†*.
+keys_stringsJTAJMISSINGJFaJGdJExJPo†*
+values_int64s@ @@@@@†:
+ai.onnx.ml
+a
+GarageQual__step9__codes
+GarageQual__step9__codes__t0 GarageQual__step9__codes__t0__eq"Equal
+K
+ GarageQual__step9__codes__t0__eqGarageQual__TA__step10"Cast*	
+to†
+a
+GarageQual__step9__codes
+GarageQual__step9__codes__t1 GarageQual__step9__codes__t1__eq"Equal
+P
+ GarageQual__step9__codes__t1__eqGarageQual__MISSING__step10"Cast*	
+to†
+a
+GarageQual__step9__codes
+GarageQual__step9__codes__t2 GarageQual__step9__codes__t2__eq"Equal
+K
+ GarageQual__step9__codes__t2__eqGarageQual__Fa__step10"Cast*	
+to†
+a
+GarageQual__step9__codes
+GarageQual__step9__codes__t3 GarageQual__step9__codes__t3__eq"Equal
+K
+ GarageQual__step9__codes__t3__eqGarageQual__Gd__step10"Cast*	
+to†
+a
+GarageQual__step9__codes
+GarageQual__step9__codes__t4 GarageQual__step9__codes__t4__eq"Equal
+K
+ GarageQual__step9__codes__t4__eqGarageQual__Ex__step10"Cast*	
+to†
+a
+GarageQual__step9__codes
+GarageQual__step9__codes__t5 GarageQual__step9__codes__t5__eq"Equal
+K
+ GarageQual__step9__codes__t5__eqGarageQual__Po__step10"Cast*	
+to†
+≠
+GarageCond__step9GarageCond__step9__codes"LabelEncoder*
+default_int64†*.
+keys_stringsJTAJMISSINGJFaJGdJPoJEx†*
+values_int64s@ @@@@@†:
+ai.onnx.ml
+a
+GarageCond__step9__codes
+GarageCond__step9__codes__t0 GarageCond__step9__codes__t0__eq"Equal
+K
+ GarageCond__step9__codes__t0__eqGarageCond__TA__step10"Cast*	
+to†
+a
+GarageCond__step9__codes
+GarageCond__step9__codes__t1 GarageCond__step9__codes__t1__eq"Equal
+P
+ GarageCond__step9__codes__t1__eqGarageCond__MISSING__step10"Cast*	
+to†
+a
+GarageCond__step9__codes
+GarageCond__step9__codes__t2 GarageCond__step9__codes__t2__eq"Equal
+K
+ GarageCond__step9__codes__t2__eqGarageCond__Fa__step10"Cast*	
+to†
+a
+GarageCond__step9__codes
+GarageCond__step9__codes__t3 GarageCond__step9__codes__t3__eq"Equal
+K
+ GarageCond__step9__codes__t3__eqGarageCond__Gd__step10"Cast*	
+to†
+a
+GarageCond__step9__codes
+GarageCond__step9__codes__t4 GarageCond__step9__codes__t4__eq"Equal
+K
+ GarageCond__step9__codes__t4__eqGarageCond__Po__step10"Cast*	
+to†
+a
+GarageCond__step9__codes
+GarageCond__step9__codes__t5 GarageCond__step9__codes__t5__eq"Equal
+K
+ GarageCond__step9__codes__t5__eqGarageCond__Ex__step10"Cast*	
+to†
+ì
+PavedDrive__step9PavedDrive__step9__codes"LabelEncoder*
+default_int64†*
+keys_stringsJYJNJP†*
+values_int64s@ @@†:
+ai.onnx.ml
+a
+PavedDrive__step9__codes
+PavedDrive__step9__codes__t0 PavedDrive__step9__codes__t0__eq"Equal
+J
+ PavedDrive__step9__codes__t0__eqPavedDrive__Y__step10"Cast*	
+to†
+a
+PavedDrive__step9__codes
+PavedDrive__step9__codes__t1 PavedDrive__step9__codes__t1__eq"Equal
+J
+ PavedDrive__step9__codes__t1__eqPavedDrive__N__step10"Cast*	
+to†
+a
+PavedDrive__step9__codes
+PavedDrive__step9__codes__t2 PavedDrive__step9__codes__t2__eq"Equal
+J
+ PavedDrive__step9__codes__t2__eqPavedDrive__P__step10"Cast*	
+to†
+ô
+PoolQC__step9PoolQC__step9__codes"LabelEncoder*
+default_int64†*&
+keys_stringsJMISSINGJGdJExJFa†*
+values_int64s@ @@@†:
+ai.onnx.ml
+U
+PoolQC__step9__codes
+PoolQC__step9__codes__t0PoolQC__step9__codes__t0__eq"Equal
+H
+PoolQC__step9__codes__t0__eqPoolQC__MISSING__step10"Cast*	
+to†
+U
+PoolQC__step9__codes
+PoolQC__step9__codes__t1PoolQC__step9__codes__t1__eq"Equal
+C
+PoolQC__step9__codes__t1__eqPoolQC__Gd__step10"Cast*	
+to†
+U
+PoolQC__step9__codes
+PoolQC__step9__codes__t2PoolQC__step9__codes__t2__eq"Equal
+C
+PoolQC__step9__codes__t2__eqPoolQC__Ex__step10"Cast*	
+to†
+U
+PoolQC__step9__codes
+PoolQC__step9__codes__t3PoolQC__step9__codes__t3__eq"Equal
+C
+PoolQC__step9__codes__t3__eqPoolQC__Fa__step10"Cast*	
+to†
+ß
+Fence__step9Fence__step9__codes"LabelEncoder*
+default_int64†*4
+keys_stringsJMISSINGJMnPrvJGdPrvJGdWoJMnWw†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+R
+Fence__step9__codes
+Fence__step9__codes__t0Fence__step9__codes__t0__eq"Equal
+F
+Fence__step9__codes__t0__eqFence__MISSING__step10"Cast*	
+to†
+R
+Fence__step9__codes
+Fence__step9__codes__t1Fence__step9__codes__t1__eq"Equal
+D
+Fence__step9__codes__t1__eqFence__MnPrv__step10"Cast*	
+to†
+R
+Fence__step9__codes
+Fence__step9__codes__t2Fence__step9__codes__t2__eq"Equal
+D
+Fence__step9__codes__t2__eqFence__GdPrv__step10"Cast*	
+to†
+R
+Fence__step9__codes
+Fence__step9__codes__t3Fence__step9__codes__t3__eq"Equal
+C
+Fence__step9__codes__t3__eqFence__GdWo__step10"Cast*	
+to†
+R
+Fence__step9__codes
+Fence__step9__codes__t4Fence__step9__codes__t4__eq"Equal
+C
+Fence__step9__codes__t4__eqFence__MnWw__step10"Cast*	
+to†
+±
+MiscFeature__step9MiscFeature__step9__codes"LabelEncoder*
+default_int64†*2
+keys_stringsJMISSINGJShedJGar2JOthrJTenC†*
+values_int64s@ @@@@†:
+ai.onnx.ml
+d
+MiscFeature__step9__codes
+MiscFeature__step9__codes__t0!MiscFeature__step9__codes__t0__eq"Equal
+R
+!MiscFeature__step9__codes__t0__eqMiscFeature__MISSING__step10"Cast*	
+to†
+d
+MiscFeature__step9__codes
+MiscFeature__step9__codes__t1!MiscFeature__step9__codes__t1__eq"Equal
+O
+!MiscFeature__step9__codes__t1__eqMiscFeature__Shed__step10"Cast*	
+to†
+d
+MiscFeature__step9__codes
+MiscFeature__step9__codes__t2!MiscFeature__step9__codes__t2__eq"Equal
+O
+!MiscFeature__step9__codes__t2__eqMiscFeature__Gar2__step10"Cast*	
+to†
+d
+MiscFeature__step9__codes
+MiscFeature__step9__codes__t3!MiscFeature__step9__codes__t3__eq"Equal
+O
+!MiscFeature__step9__codes__t3__eqMiscFeature__Othr__step10"Cast*	
+to†
+d
+MiscFeature__step9__codes
+MiscFeature__step9__codes__t4!MiscFeature__step9__codes__t4__eq"Equal
+O
+!MiscFeature__step9__codes__t4__eqMiscFeature__TenC__step10"Cast*	
+to†
+ƒ
+SaleType__step9SaleType__step9__codes"LabelEncoder*
+default_int64	†*C
+keys_stringsJWDJNewJCODJConLDJConLIJConLwJCWDJOthJCon†*$
+values_int64s@ @@@@@@@@†:
+ai.onnx.ml
+[
+SaleType__step9__codes
+SaleType__step9__codes__t0SaleType__step9__codes__t0__eq"Equal
+G
+SaleType__step9__codes__t0__eqSaleType__WD__step10"Cast*	
+to†
+[
+SaleType__step9__codes
+SaleType__step9__codes__t1SaleType__step9__codes__t1__eq"Equal
+H
+SaleType__step9__codes__t1__eqSaleType__New__step10"Cast*	
+to†
+[
+SaleType__step9__codes
+SaleType__step9__codes__t2SaleType__step9__codes__t2__eq"Equal
+H
+SaleType__step9__codes__t2__eqSaleType__COD__step10"Cast*	
+to†
+[
+SaleType__step9__codes
+SaleType__step9__codes__t3SaleType__step9__codes__t3__eq"Equal
+J
+SaleType__step9__codes__t3__eqSaleType__ConLD__step10"Cast*	
+to†
+[
+SaleType__step9__codes
+SaleType__step9__codes__t4SaleType__step9__codes__t4__eq"Equal
+J
+SaleType__step9__codes__t4__eqSaleType__ConLI__step10"Cast*	
+to†
+[
+SaleType__step9__codes
+SaleType__step9__codes__t5SaleType__step9__codes__t5__eq"Equal
+J
+SaleType__step9__codes__t5__eqSaleType__ConLw__step10"Cast*	
+to†
+[
+SaleType__step9__codes
+SaleType__step9__codes__t6SaleType__step9__codes__t6__eq"Equal
+H
+SaleType__step9__codes__t6__eqSaleType__CWD__step10"Cast*	
+to†
+[
+SaleType__step9__codes
+SaleType__step9__codes__t7SaleType__step9__codes__t7__eq"Equal
+H
+SaleType__step9__codes__t7__eqSaleType__Oth__step10"Cast*	
+to†
+[
+SaleType__step9__codes
+SaleType__step9__codes__t8SaleType__step9__codes__t8__eq"Equal
+H
+SaleType__step9__codes__t8__eqSaleType__Con__step10"Cast*	
+to†
+…
+SaleCondition__step9SaleCondition__step9__codes"LabelEncoder*
+default_int64†*D
+keys_stringsJNormalJPartialJAbnormlJFamilyJAllocaJAdjLand†*
+values_int64s@ @@@@@†:
+ai.onnx.ml
+j
+SaleCondition__step9__codes
+SaleCondition__step9__codes__t0#SaleCondition__step9__codes__t0__eq"Equal
+U
+#SaleCondition__step9__codes__t0__eqSaleCondition__Normal__step10"Cast*	
+to†
+j
+SaleCondition__step9__codes
+SaleCondition__step9__codes__t1#SaleCondition__step9__codes__t1__eq"Equal
+V
+#SaleCondition__step9__codes__t1__eqSaleCondition__Partial__step10"Cast*	
+to†
+j
+SaleCondition__step9__codes
+SaleCondition__step9__codes__t2#SaleCondition__step9__codes__t2__eq"Equal
+V
+#SaleCondition__step9__codes__t2__eqSaleCondition__Abnorml__step10"Cast*	
+to†
+j
+SaleCondition__step9__codes
+SaleCondition__step9__codes__t3#SaleCondition__step9__codes__t3__eq"Equal
+U
+#SaleCondition__step9__codes__t3__eqSaleCondition__Family__step10"Cast*	
+to†
+j
+SaleCondition__step9__codes
+SaleCondition__step9__codes__t4#SaleCondition__step9__codes__t4__eq"Equal
+U
+#SaleCondition__step9__codes__t4__eqSaleCondition__Alloca__step10"Cast*	
+to†
+j
+SaleCondition__step9__codes
+SaleCondition__step9__codes__t5#SaleCondition__step9__codes__t5__eq"Equal
+V
+#SaleCondition__step9__codes__t5__eqSaleCondition__AdjLand__step10"Cast*	
+to†
 *
 MSSubClass__step10
 MSSubClass"Identity
@@ -4321,8 +4810,8 @@ B
 ®
 MSZoning__step10MSZoning"LabelEncoder*
 default_float    †**
-keys_stringsJRLJRHJRMJFVJC (all)†*+
-values_floats= ‡èD=  ÄA=  ZC=  ÇB=   A†:
+keys_stringsJRLJRMJC (all)JFVJRH†*+
+values_floats= ‡èD=  ZC=   A=  ÇB=  ÄA†:
 ai.onnx.ml
 à
 Street__step10Street"LabelEncoder*
@@ -4339,20 +4828,20 @@ ai.onnx.ml
 û
 LotShape__step10LotShape"LabelEncoder*
 default_float    †*%
-keys_stringsJIR2JRegJIR1JIR3†*&
-values_floats=  $B= @gD=  ÚC=   A†:
+keys_stringsJRegJIR1JIR2JIR3†*&
+values_floats= @gD=  ÚC=  $B=   A†:
 ai.onnx.ml
 §
 LandContour__step10LandContour"LabelEncoder*
 default_float    †*%
-keys_stringsJLowJLvlJBnkJHLS†*&
-values_floats=  B= ‡£D=  |B=  HB†:
+keys_stringsJLvlJBnkJLowJHLS†*&
+values_floats= ‡£D=  |B=  B=  HB†:
 ai.onnx.ml
 ¥
 LotConfig__step10	LotConfig"LabelEncoder*
 default_float    †*4
-keys_stringsJFR2JCornerJFR3JInsideJCulDSac†*+
-values_floats=  <B= ÄÉC=  Ä@= ÄÉD=  ºB†:
+keys_stringsJInsideJFR2JCornerJCulDSacJFR3†*+
+values_floats= ÄÉD=  <B= ÄÉC=  ºB=  Ä@†:
 ai.onnx.ml
 ñ
 LandSlope__step10	LandSlope"LabelEncoder*
@@ -4363,127 +4852,127 @@ ai.onnx.ml
 ’
 Neighborhood__step10Neighborhood"LabelEncoder*
 default_float    †*È
-keys_stringsJTimberJCollgCrJBrDaleJNPkVillJOldTownJCrawforJClearCrJMeadowVJSomerstJStoneBrJSawyerJBrkSideJGilbertJIDOTRRJSawyerWJVeenkerJEdwardsJBluesteJBlmngtnJSWISUJNAmesJNoRidgeJMitchelJNridgHtJNWAmes†*è
-values_floats=  B=  C=  ÄA=  A=  ‚B=  LB=  ‡A=  àA=  ¨B=  »A=  îB=  hB=  ûB=  B=  lB=  0A=  »B=   @=  àA=  »A=  aC=  $B=  DB=  öB=  íB†:
+keys_stringsJCollgCrJVeenkerJCrawforJNoRidgeJMitchelJSomerstJNWAmesJOldTownJBrkSideJSawyerJNridgHtJNAmesJSawyerWJIDOTRRJMeadowVJEdwardsJTimberJGilbertJStoneBrJClearCrJNPkVillJBlmngtnJBluesteJSWISUJBrDale†*è
+values_floats=  C=  0A=  LB=  $B=  DB=  ¨B=  íB=  ‚B=  hB=  îB=  öB=  aC=  lB=  B=  àA=  »B=  B=  ûB=  »A=  ‡A=  A=  àA=   @=  »A=  ÄA†:
 ai.onnx.ml
 ‡
 Condition1__step10
 Condition1"LabelEncoder*
 default_float    †*J
-keys_stringsJRRAeJFeedrJRRNnJRRAnJPosAJArteryJNormJPosNJRRNe†*?
-values_floats=  0A=  ¢B=  †@=  –A=   A=  @B= ÄùD=  òA=   @†:
+keys_stringsJNormJFeedrJPosNJArteryJRRAeJRRNnJRRAnJPosAJRRNe†*?
+values_floats= ÄùD=  ¢B=  òA=  @B=  0A=  †@=  –A=   A=   @†:
 ai.onnx.ml
 ’
 Condition2__step10
 Condition2"LabelEncoder*
 default_float    †*D
-keys_stringsJRRNnJNormJRRAeJFeedrJRRAnJPosNJArteryJPosA†*:
-values_floats=   @= †¥D=  Ä?=  ¿@=  Ä?=   @=   @=  Ä?†:
+keys_stringsJNormJArteryJRRNnJFeedrJPosNJRRAnJPosAJRRAe†*:
+values_floats= †¥D=   @=   @=  ¿@=   @=  Ä?=  Ä?=  Ä?†:
 ai.onnx.ml
 ¥
 BldgType__step10BldgType"LabelEncoder*
 default_float    †*6
-keys_stringsJ2fmConJ1FamJTwnhsJTwnhsEJDuplex†*+
-values_floats=  ¯A= ÄòD=  ,B=  ‰B=  PB†:
+keys_stringsJ1FamJ2fmConJDuplexJTwnhsEJTwnhs†*+
+values_floats= ÄòD=  ¯A=  PB=  ‰B=  ,B†:
 ai.onnx.ml
 ‡
 HouseStyle__step10
 HouseStyle"LabelEncoder*
 default_float    †*O
-keys_stringsJ1.5UnfJSFoyerJ2.5FinJSLvlJ2.5UnfJ2StoryJ1.5FinJ1Story†*:
-values_floats=  `A=  B=   A=  ÇB=  0A= ÄﬁC=  C= Ä5D†:
+keys_stringsJ2StoryJ1StoryJ1.5FinJ1.5UnfJSFoyerJSLvlJ2.5UnfJ2.5Fin†*:
+values_floats= ÄﬁC= Ä5D=  C=  `A=  B=  ÇB=  0A=   A†:
 ai.onnx.ml
 ¿
 RoofStyle__step10	RoofStyle"LabelEncoder*
 default_float    †*;
-keys_stringsJGambrelJMansardJGableJFlatJHipJShed†*0
-values_floats=  0A=  ‡@= †éD=  PA=  èC=   @†:
+keys_stringsJGableJHipJGambrelJMansardJFlatJShed†*0
+values_floats= †éD=  èC=  0A=  ‡@=  PA=   @†:
 ai.onnx.ml
 ·
 RoofMatl__step10RoofMatl"LabelEncoder*
 default_float    †*T
-keys_stringsJRollJWdShakeJCompShgJClyTileJMetalJWdShnglJMembranJTar&Grv†*:
-values_floats=  Ä?=  †@= @≥D=  Ä?=  Ä?=  ¿@=  Ä?=  0A†:
+keys_stringsJCompShgJWdShnglJMetalJTar&GrvJWdShakeJMembranJRollJClyTile†*:
+values_floats= @≥D=  ¿@=  Ä?=  0A=  †@=  Ä?=  Ä?=  Ä?†:
 ai.onnx.ml
 À
 Exterior1st__step10Exterior1st"LabelEncoder*
 default_float    †*î
-keys_stringsJAsphShnJCemntBdJImStuccJBrkCommJStoneJWdShingJPlywoodJWd SdngJHdBoardJBrkFaceJCBlockJVinylSdJAsbShngJStuccoJMetalSd†*]
-values_floats=  Ä?=  tB=  Ä?=   @=   @=  –A=  ÿB=  NC=  ^C=  HB=  Ä?= ¿ D=  †A=  »A=  \C†:
+keys_stringsJVinylSdJMetalSdJWd SdngJHdBoardJBrkFaceJWdShingJCemntBdJPlywoodJAsbShngJStuccoJBrkCommJAsphShnJImStuccJCBlockJStone†*]
+values_floats= ¿ D=  \C=  NC=  ^C=  HB=  –A=  tB=  ÿB=  †A=  »A=   @=  Ä?=  Ä?=  Ä?=   @†:
 ai.onnx.ml
 ◊
 Exterior2nd__step10Exterior2nd"LabelEncoder*
 default_float    †*õ
-keys_stringsJVinylSdJPlywoodJWd ShngJBrkCommJStuccoJHdBoardJMetalSdJBrkFaceJAsbShngJCmentBdJStoneJImStuccJOtherJCBlockJWd SdngJAsphShn†*b
-values_floats=  ¸C=  C=  B=  ‡@=  –A=  OC=  VC=  »A=  †A=  pB=  †@=   A=  Ä?=  Ä?=  EC=  @@†:
+keys_stringsJVinylSdJMetalSdJWd ShngJHdBoardJPlywoodJWd SdngJCmentBdJBrkFaceJStuccoJAsbShngJOtherJImStuccJBrkCommJStoneJCBlockJAsphShn†*b
+values_floats=  ¸C=  VC=  B=  OC=  C=  EC=  pB=  »A=  –A=  †A=  Ä?=   A=  ‡@=  †@=  Ä?=  @@†:
 ai.onnx.ml
 ∫
 MasVnrType__step10
 MasVnrType"LabelEncoder*
 default_float    †*8
-keys_stringsJBrkFaceJNoneJBrkCmnJMISSINGJStone†*+
-values_floats= ÄﬁC=  XD=  pA=   A=   C†:
+keys_stringsJBrkFaceJNoneJStoneJBrkCmnJMISSING†*+
+values_floats= ÄﬁC=  XD=   C=  pA=   A†:
 ai.onnx.ml
 ú
 ExterQual__step10	ExterQual"LabelEncoder*
 default_float    †*!
-keys_stringsJFaJTAJGdJEx†*&
-values_floats=  `A= ÄbD=  ÙC=  PB†:
+keys_stringsJGdJTAJExJFa†*&
+values_floats=  ÙC= ÄbD=  PB=  `A†:
 ai.onnx.ml
 •
 ExterCond__step10	ExterCond"LabelEncoder*
 default_float    †*%
-keys_stringsJGdJPoJFaJTAJEx†*+
-values_floats=  C=  Ä?=  ‡A= @†D=  @@†:
+keys_stringsJTAJGdJFaJPoJEx†*+
+values_floats= @†D=  C=  ‡A=  Ä?=  @@†:
 ai.onnx.ml
 ¬
 Foundation__step10
 Foundation"LabelEncoder*
 default_float    †*;
-keys_stringsJWoodJBrkTilJPConcJStoneJSlabJCBlock†*0
-values_floats=  @@=  C= ¿!D=  ¿@=  ¿A= ÄD†:
+keys_stringsJPConcJCBlockJBrkTilJWoodJSlabJStone†*0
+values_floats= ¿!D= ÄD=  C=  @@=  ¿A=  ¿@†:
 ai.onnx.ml
 ®
 BsmtQual__step10BsmtQual"LabelEncoder*
 default_float    †**
-keys_stringsJExJTAJGdJFaJMISSING†*+
-values_floats=  ÚB= @"D= ÄD=  B=  B†:
+keys_stringsJGdJTAJExJMISSINGJFa†*+
+values_floats= ÄD= @"D=  ÚB=  B=  B†:
 ai.onnx.ml
 ®
 BsmtCond__step10BsmtCond"LabelEncoder*
 default_float    †**
-keys_stringsJTAJPoJMISSINGJGdJFa†*+
-values_floats= ‡£D=   @=  B=  ÇB=  4B†:
+keys_stringsJTAJGdJMISSINGJFaJPo†*+
+values_floats= ‡£D=  ÇB=  B=  4B=   @†:
 ai.onnx.ml
 ∞
 BsmtExposure__step10BsmtExposure"LabelEncoder*
 default_float    †**
-keys_stringsJMISSINGJMnJNoJAvJGd†*+
-values_floats=  B=  ‰B= @nD=  ]C=  C†:
+keys_stringsJNoJGdJMnJAvJMISSING†*+
+values_floats= @nD=  C=  ‰B=  ]C=  B†:
 ai.onnx.ml
 »
 BsmtFinType1__step10BsmtFinType1"LabelEncoder*
 default_float    †*8
-keys_stringsJALQJGLQJMISSINGJRecJBLQJUnfJLwQ†*5
-values_floats=  \C=  —C=  B=  C=  C=  ◊C=  îB†:
+keys_stringsJGLQJALQJUnfJRecJBLQJMISSINGJLwQ†*5
+values_floats=  —C=  \C=  ◊C=  C=  C=  B=  îB†:
 ai.onnx.ml
 »
 BsmtFinType2__step10BsmtFinType2"LabelEncoder*
 default_float    †*8
-keys_stringsJUnfJRecJMISSINGJALQJBLQJGLQJLwQ†*5
-values_floats=  ùD=  XB=  B=  òA=  B=  `A=  8B†:
+keys_stringsJUnfJBLQJMISSINGJALQJRecJLwQJGLQ†*5
+values_floats=  ùD=  B=  B=  òA=  XB=  8B=  `A†:
 ai.onnx.ml
 ∑
 Heating__step10Heating"LabelEncoder*
 default_float    †*6
-keys_stringsJGasAJGravJWallJOthWJGasWJFloor†*0
-values_floats= Ä≤D=  ‡@=  Ä@=   @=  êA=  Ä?†:
+keys_stringsJGasAJGasWJGravJFloorJOthWJWall†*0
+values_floats= Ä≤D=  êA=  ‡@=  Ä?=   @=  Ä@†:
 ai.onnx.ml
 •
 HeatingQC__step10	HeatingQC"LabelEncoder*
 default_float    †*%
-keys_stringsJPoJFaJExJTAJGd†*+
-values_floats=  Ä?=  DB= @9D=  ÷C=  qC†:
+keys_stringsJExJGdJTAJFaJPo†*+
+values_floats= @9D=  qC=  ÷C=  DB=  Ä?†:
 ai.onnx.ml
 ä
 CentralAir__step10
@@ -4496,8 +4985,8 @@ ai.onnx.ml
 Electrical__step10
 Electrical"LabelEncoder*
 default_float    †*2
-keys_stringsJSBrkrJMixJFusePJFuseAJFuseF†*+
-values_floats= ‡¶D=  Ä?=  @@=  ºB=  ÿA†:
+keys_stringsJSBrkrJFuseFJFuseAJFusePJMix†*+
+values_floats= ‡¶D=  ÿA=  ºB=  @@=  Ä?†:
 ai.onnx.ml
 †
 KitchenQual__step10KitchenQual"LabelEncoder*
@@ -4509,41 +4998,41 @@ ai.onnx.ml
 Functional__step10
 Functional"LabelEncoder*
 default_float    †*8
-keys_stringsJMin2JMaj1JMin1JTypJSevJModJMaj2†*5
-values_floats=  B=  `A=  ¯A=  ™D=  Ä?=  pA=  †@†:
+keys_stringsJTypJMin1JMaj1JMin2JMaj2JSevJMod†*5
+values_floats=  ™D=  ¯A=  `A=  B=  †@=  Ä?=  pA†:
 ai.onnx.ml
 ∑
 FireplaceQu__step10FireplaceQu"LabelEncoder*
 default_float    †*.
-keys_stringsJExJMISSINGJTAJPoJFaJGd†*0
-values_floats=  ¿A= Ä,D= ÄúC=  †A=  B=  æC†:
+keys_stringsJMISSINGJTAJGdJFaJExJPo†*0
+values_floats= Ä,D= ÄúC=  æC=  B=  ¿A=  †A†:
 ai.onnx.ml
 Ÿ
 GarageType__step10
 GarageType"LabelEncoder*
 default_float    †*M
-keys_stringsJ2TypesJDetchdJBuiltInJAttchdJMISSINGJBasmentJCarPort†*5
-values_floats=  ¿@= Ä¡C=  ∞B= ÄYD=  ¢B=  òA=  A†:
+keys_stringsJAttchdJDetchdJBuiltInJCarPortJMISSINGJBasmentJ2Types†*5
+values_floats= ÄYD= Ä¡C=  ∞B=  A=  ¢B=  òA=  ¿@†:
 ai.onnx.ml
 ™
 GarageFinish__step10GarageFinish"LabelEncoder*
 default_float    †*)
-keys_stringsJMISSINGJRFnJFinJUnf†*&
-values_floats=  ¢B=  ”C=  ∞C= @D†:
+keys_stringsJRFnJUnfJFinJMISSING†*&
+values_floats=  ”C= @D=  ∞C=  ¢B†:
 ai.onnx.ml
 µ
 GarageQual__step10
 GarageQual"LabelEncoder*
 default_float    †*.
-keys_stringsJGdJMISSINGJExJPoJTAJFa†*0
-values_floats=  `A=  ¢B=  @@=  @@= ‡£D=  @B†:
+keys_stringsJTAJFaJGdJMISSINGJExJPo†*0
+values_floats= ‡£D=  @B=  `A=  ¢B=  @@=  @@†:
 ai.onnx.ml
 µ
 GarageCond__step10
 GarageCond"LabelEncoder*
 default_float    †*.
-keys_stringsJExJFaJMISSINGJPoJGdJTA†*0
-values_floats=   @=  B=  ¢B=  ‡@=  A= ¿•D†:
+keys_stringsJTAJFaJMISSINGJGdJPoJEx†*0
+values_floats= ¿•D=  B=  ¢B=  A=  ‡@=   @†:
 ai.onnx.ml
 í
 PavedDrive__step10
@@ -4555,33 +5044,36 @@ ai.onnx.ml
 õ
 PoolQC__step10PoolQC"LabelEncoder*
 default_float    †*&
-keys_stringsJGdJMISSINGJFaJEx†*&
-values_floats=  @@= †µD=   @=   @†:
+keys_stringsJMISSINGJExJFaJGd†*&
+values_floats= †µD=   @=   @=  @@†:
 ai.onnx.ml
 ¨
 Fence__step10Fence"LabelEncoder*
 default_float    †*4
-keys_stringsJMnWwJMISSINGJMnPrvJGdWoJGdPrv†*+
-values_floats=  0A= `ìD=  C=  XB=  lB†:
+keys_stringsJMISSINGJMnPrvJGdWoJGdPrvJMnWw†*+
+values_floats= `ìD=  C=  XB=  lB=  0A†:
 ai.onnx.ml
 ∂
 MiscFeature__step10MiscFeature"LabelEncoder*
 default_float    †*2
-keys_stringsJGar2JMISSINGJShedJTenCJOthr†*+
-values_floats=   @= ¿ØD=  DB=  Ä?=   @†:
+keys_stringsJMISSINGJShedJOthrJGar2JTenC†*+
+values_floats= ¿ØD=  DB=   @=   @=  Ä?†:
 ai.onnx.ml
 ’
 SaleType__step10SaleType"LabelEncoder*
 default_float    †*C
-keys_stringsJCODJCWDJWDJConLDJConJConLIJOthJNewJConLw†*?
-values_floats=  ,B=  Ä@= `ûD=  A=   @=  †@=  @@=  ÙB=  †@†:
+keys_stringsJWDJNewJCODJConLDJConLIJConLwJCWDJConJOth†*?
+values_floats= `ûD=  ÙB=  ,B=  A=  †@=  †@=  Ä@=   @=  @@†:
 ai.onnx.ml
 —
 SaleCondition__step10SaleCondition"LabelEncoder*
 default_float    †*D
-keys_stringsJFamilyJNormalJAdjLandJPartialJAbnormlJAlloca†*0
-values_floats=  †A= ¿ïD=  Ä@=  ˙B=   B=  @A†:
-ai.onnx.mlGatorsPipeline*12MISSINGB"PoolQC__step2__StringImputer__fill*62MISSINGB'MiscFeature__step2__StringImputer__fill*02MISSINGB!Alley__step2__StringImputer__fill*02MISSINGB!Fence__step2__StringImputer__fill*62MISSINGB'FireplaceQu__step2__StringImputer__fill*52MISSINGB&GarageType__step2__StringImputer__fill*72MISSINGB(GarageFinish__step2__StringImputer__fill*52MISSINGB&GarageQual__step2__StringImputer__fill*52MISSINGB&GarageCond__step2__StringImputer__fill*32MISSINGB$BsmtQual__step2__StringImputer__fill*32MISSINGB$BsmtCond__step2__StringImputer__fill*72MISSINGB(BsmtExposure__step2__StringImputer__fill*72MISSINGB(BsmtFinType1__step2__StringImputer__fill*72MISSINGB(BsmtFinType2__step2__StringImputer__fill*52MISSINGB&MasVnrType__step2__StringImputer__fill*12TypB&Functional__step3__StringImputer__fill*.2RLB$MSZoning__step4__StringImputer__fill*32SBrkrB&Electrical__step4__StringImputer__fill*12TAB'KitchenQual__step4__StringImputer__fill*62VinylSdB'Exterior1st__step4__StringImputer__fill*.2WDB$SaleType__step4__StringImputer__fill*0220B&MSSubClass__step4__StringImputer__fill*025B'OverallCond__step4__StringImputer__fill*.22009B"YrSold__step4__StringImputer__fill*+26B"MoSold__step4__StringImputer__fill*<B,GrLivArea__step7__Ratio__LotArea__step7__oneJ       *>B.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_nJ      @*?B/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n1J       @Z
+keys_stringsJNormalJAbnormlJPartialJAdjLandJAllocaJFamily†*0
+values_floats= ¿ïD=   B=  ˙B=  Ä@=  @A=  †A†:
+ai.onnx.mlGatorsPipeline*12MISSINGB"PoolQC__step2__StringImputer__fill*62MISSINGB'MiscFeature__step2__StringImputer__fill*02MISSINGB!Alley__step2__StringImputer__fill*02MISSINGB!Fence__step2__StringImputer__fill*62MISSINGB'FireplaceQu__step2__StringImputer__fill*52MISSINGB&GarageType__step2__StringImputer__fill*72MISSINGB(GarageFinish__step2__StringImputer__fill*52MISSINGB&GarageQual__step2__StringImputer__fill*52MISSINGB&GarageCond__step2__StringImputer__fill*32MISSINGB$BsmtQual__step2__StringImputer__fill*32MISSINGB$BsmtCond__step2__StringImputer__fill*72MISSINGB(BsmtExposure__step2__StringImputer__fill*72MISSINGB(BsmtFinType1__step2__StringImputer__fill*72MISSINGB(BsmtFinType2__step2__StringImputer__fill*52MISSINGB&MasVnrType__step2__StringImputer__fill*12TypB&Functional__step3__StringImputer__fill*.2RLB$MSZoning__step4__StringImputer__fill*32SBrkrB&Electrical__step4__StringImputer__fill*12TAB'KitchenQual__step4__StringImputer__fill*62VinylSdB'Exterior1st__step4__StringImputer__fill*.2WDB$SaleType__step4__StringImputer__fill*0220B&MSSubClass__step4__StringImputer__fill*025B'OverallCond__step4__StringImputer__fill*.22009B"YrSold__step4__StringImputer__fill*+26B"MoSold__step4__StringImputer__fill*8B(GarageYrBlt__step5__NumericImputer__fillJ        *7B'MasVnrArea__step5__NumericImputer__fillJ        *<B,GrLivArea__step7__Ratio__LotArea__step7__oneJ      ?*>B.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fillJ        *>B.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fillJ        *EB5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fillJ        *@B0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_oneJ      ?*BB2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv__zeroJ        *HB8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fillJ      ˇ*HB8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fillJ      *?B/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__nanJ      ¯*FB6Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fillJ      *=B-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__nanJ      ¯*FB6Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fillJ      ˇ*=B-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__nanJ      ¯**BMSZoning__step9__codes__t0J        **BMSZoning__step9__codes__t1J       **BMSZoning__step9__codes__t2J       **BMSZoning__step9__codes__t3J       **BMSZoning__step9__codes__t4J       *(BStreet__step9__codes__t0J        *(BStreet__step9__codes__t1J       *'BAlley__step9__codes__t0J        *'BAlley__step9__codes__t1J       *'BAlley__step9__codes__t2J       **BLotShape__step9__codes__t0J        **BLotShape__step9__codes__t1J       **BLotShape__step9__codes__t2J       **BLotShape__step9__codes__t3J       *-BLandContour__step9__codes__t0J        *-BLandContour__step9__codes__t1J       *-BLandContour__step9__codes__t2J       *-BLandContour__step9__codes__t3J       *+BLotConfig__step9__codes__t0J        *+BLotConfig__step9__codes__t1J       *+BLotConfig__step9__codes__t2J       *+BLotConfig__step9__codes__t3J       *+BLotConfig__step9__codes__t4J       *+BLandSlope__step9__codes__t0J        *+BLandSlope__step9__codes__t1J       *+BLandSlope__step9__codes__t2J       *.BNeighborhood__step9__codes__t0J        *.BNeighborhood__step9__codes__t1J       *.BNeighborhood__step9__codes__t2J       *.BNeighborhood__step9__codes__t3J       *.BNeighborhood__step9__codes__t4J       *.BNeighborhood__step9__codes__t5J       *.BNeighborhood__step9__codes__t6J       *.BNeighborhood__step9__codes__t7J       *.BNeighborhood__step9__codes__t8J       *.BNeighborhood__step9__codes__t9J	       */BNeighborhood__step9__codes__t10J
+       */BNeighborhood__step9__codes__t11J       */BNeighborhood__step9__codes__t12J       */BNeighborhood__step9__codes__t13J       */BNeighborhood__step9__codes__t14J       */BNeighborhood__step9__codes__t15J       */BNeighborhood__step9__codes__t16J       */BNeighborhood__step9__codes__t17J       */BNeighborhood__step9__codes__t18J       */BNeighborhood__step9__codes__t19J       */BNeighborhood__step9__codes__t20J       */BNeighborhood__step9__codes__t21J       */BNeighborhood__step9__codes__t22J       */BNeighborhood__step9__codes__t23J       */BNeighborhood__step9__codes__t24J       *,BCondition1__step9__codes__t0J        *,BCondition1__step9__codes__t1J       *,BCondition1__step9__codes__t2J       *,BCondition1__step9__codes__t3J       *,BCondition1__step9__codes__t4J       *,BCondition1__step9__codes__t5J       *,BCondition1__step9__codes__t6J       *,BCondition1__step9__codes__t7J       *,BCondition1__step9__codes__t8J       *,BCondition2__step9__codes__t0J        *,BCondition2__step9__codes__t1J       *,BCondition2__step9__codes__t2J       *,BCondition2__step9__codes__t3J       *,BCondition2__step9__codes__t4J       *,BCondition2__step9__codes__t5J       *,BCondition2__step9__codes__t6J       *,BCondition2__step9__codes__t7J       **BBldgType__step9__codes__t0J        **BBldgType__step9__codes__t1J       **BBldgType__step9__codes__t2J       **BBldgType__step9__codes__t3J       **BBldgType__step9__codes__t4J       *,BHouseStyle__step9__codes__t0J        *,BHouseStyle__step9__codes__t1J       *,BHouseStyle__step9__codes__t2J       *,BHouseStyle__step9__codes__t3J       *,BHouseStyle__step9__codes__t4J       *,BHouseStyle__step9__codes__t5J       *,BHouseStyle__step9__codes__t6J       *,BHouseStyle__step9__codes__t7J       *+BRoofStyle__step9__codes__t0J        *+BRoofStyle__step9__codes__t1J       *+BRoofStyle__step9__codes__t2J       *+BRoofStyle__step9__codes__t3J       *+BRoofStyle__step9__codes__t4J       *+BRoofStyle__step9__codes__t5J       **BRoofMatl__step9__codes__t0J        **BRoofMatl__step9__codes__t1J       **BRoofMatl__step9__codes__t2J       **BRoofMatl__step9__codes__t3J       **BRoofMatl__step9__codes__t4J       **BRoofMatl__step9__codes__t5J       **BRoofMatl__step9__codes__t6J       **BRoofMatl__step9__codes__t7J       *-BExterior1st__step9__codes__t0J        *-BExterior1st__step9__codes__t1J       *-BExterior1st__step9__codes__t2J       *-BExterior1st__step9__codes__t3J       *-BExterior1st__step9__codes__t4J       *-BExterior1st__step9__codes__t5J       *-BExterior1st__step9__codes__t6J       *-BExterior1st__step9__codes__t7J       *-BExterior1st__step9__codes__t8J       *-BExterior1st__step9__codes__t9J	       *.BExterior1st__step9__codes__t10J
+       *.BExterior1st__step9__codes__t11J       *.BExterior1st__step9__codes__t12J       *.BExterior1st__step9__codes__t13J       *.BExterior1st__step9__codes__t14J       *-BExterior2nd__step9__codes__t0J        *-BExterior2nd__step9__codes__t1J       *-BExterior2nd__step9__codes__t2J       *-BExterior2nd__step9__codes__t3J       *-BExterior2nd__step9__codes__t4J       *-BExterior2nd__step9__codes__t5J       *-BExterior2nd__step9__codes__t6J       *-BExterior2nd__step9__codes__t7J       *-BExterior2nd__step9__codes__t8J       *-BExterior2nd__step9__codes__t9J	       *.BExterior2nd__step9__codes__t10J
+       *.BExterior2nd__step9__codes__t11J       *.BExterior2nd__step9__codes__t12J       *.BExterior2nd__step9__codes__t13J       *.BExterior2nd__step9__codes__t14J       *.BExterior2nd__step9__codes__t15J       *,BMasVnrType__step9__codes__t0J        *,BMasVnrType__step9__codes__t1J       *,BMasVnrType__step9__codes__t2J       *,BMasVnrType__step9__codes__t3J       *,BMasVnrType__step9__codes__t4J       *+BExterQual__step9__codes__t0J        *+BExterQual__step9__codes__t1J       *+BExterQual__step9__codes__t2J       *+BExterQual__step9__codes__t3J       *+BExterCond__step9__codes__t0J        *+BExterCond__step9__codes__t1J       *+BExterCond__step9__codes__t2J       *+BExterCond__step9__codes__t3J       *+BExterCond__step9__codes__t4J       *,BFoundation__step9__codes__t0J        *,BFoundation__step9__codes__t1J       *,BFoundation__step9__codes__t2J       *,BFoundation__step9__codes__t3J       *,BFoundation__step9__codes__t4J       *,BFoundation__step9__codes__t5J       **BBsmtQual__step9__codes__t0J        **BBsmtQual__step9__codes__t1J       **BBsmtQual__step9__codes__t2J       **BBsmtQual__step9__codes__t3J       **BBsmtQual__step9__codes__t4J       **BBsmtCond__step9__codes__t0J        **BBsmtCond__step9__codes__t1J       **BBsmtCond__step9__codes__t2J       **BBsmtCond__step9__codes__t3J       **BBsmtCond__step9__codes__t4J       *.BBsmtExposure__step9__codes__t0J        *.BBsmtExposure__step9__codes__t1J       *.BBsmtExposure__step9__codes__t2J       *.BBsmtExposure__step9__codes__t3J       *.BBsmtExposure__step9__codes__t4J       *.BBsmtFinType1__step9__codes__t0J        *.BBsmtFinType1__step9__codes__t1J       *.BBsmtFinType1__step9__codes__t2J       *.BBsmtFinType1__step9__codes__t3J       *.BBsmtFinType1__step9__codes__t4J       *.BBsmtFinType1__step9__codes__t5J       *.BBsmtFinType1__step9__codes__t6J       *.BBsmtFinType2__step9__codes__t0J        *.BBsmtFinType2__step9__codes__t1J       *.BBsmtFinType2__step9__codes__t2J       *.BBsmtFinType2__step9__codes__t3J       *.BBsmtFinType2__step9__codes__t4J       *.BBsmtFinType2__step9__codes__t5J       *.BBsmtFinType2__step9__codes__t6J       *)BHeating__step9__codes__t0J        *)BHeating__step9__codes__t1J       *)BHeating__step9__codes__t2J       *)BHeating__step9__codes__t3J       *)BHeating__step9__codes__t4J       *)BHeating__step9__codes__t5J       *+BHeatingQC__step9__codes__t0J        *+BHeatingQC__step9__codes__t1J       *+BHeatingQC__step9__codes__t2J       *+BHeatingQC__step9__codes__t3J       *+BHeatingQC__step9__codes__t4J       *,BCentralAir__step9__codes__t0J        *,BCentralAir__step9__codes__t1J       *,BElectrical__step9__codes__t0J        *,BElectrical__step9__codes__t1J       *,BElectrical__step9__codes__t2J       *,BElectrical__step9__codes__t3J       *,BElectrical__step9__codes__t4J       *-BKitchenQual__step9__codes__t0J        *-BKitchenQual__step9__codes__t1J       *-BKitchenQual__step9__codes__t2J       *-BKitchenQual__step9__codes__t3J       *,BFunctional__step9__codes__t0J        *,BFunctional__step9__codes__t1J       *,BFunctional__step9__codes__t2J       *,BFunctional__step9__codes__t3J       *,BFunctional__step9__codes__t4J       *,BFunctional__step9__codes__t5J       *,BFunctional__step9__codes__t6J       *-BFireplaceQu__step9__codes__t0J        *-BFireplaceQu__step9__codes__t1J       *-BFireplaceQu__step9__codes__t2J       *-BFireplaceQu__step9__codes__t3J       *-BFireplaceQu__step9__codes__t4J       *-BFireplaceQu__step9__codes__t5J       *,BGarageType__step9__codes__t0J        *,BGarageType__step9__codes__t1J       *,BGarageType__step9__codes__t2J       *,BGarageType__step9__codes__t3J       *,BGarageType__step9__codes__t4J       *,BGarageType__step9__codes__t5J       *,BGarageType__step9__codes__t6J       *.BGarageFinish__step9__codes__t0J        *.BGarageFinish__step9__codes__t1J       *.BGarageFinish__step9__codes__t2J       *.BGarageFinish__step9__codes__t3J       *,BGarageQual__step9__codes__t0J        *,BGarageQual__step9__codes__t1J       *,BGarageQual__step9__codes__t2J       *,BGarageQual__step9__codes__t3J       *,BGarageQual__step9__codes__t4J       *,BGarageQual__step9__codes__t5J       *,BGarageCond__step9__codes__t0J        *,BGarageCond__step9__codes__t1J       *,BGarageCond__step9__codes__t2J       *,BGarageCond__step9__codes__t3J       *,BGarageCond__step9__codes__t4J       *,BGarageCond__step9__codes__t5J       *,BPavedDrive__step9__codes__t0J        *,BPavedDrive__step9__codes__t1J       *,BPavedDrive__step9__codes__t2J       *(BPoolQC__step9__codes__t0J        *(BPoolQC__step9__codes__t1J       *(BPoolQC__step9__codes__t2J       *(BPoolQC__step9__codes__t3J       *'BFence__step9__codes__t0J        *'BFence__step9__codes__t1J       *'BFence__step9__codes__t2J       *'BFence__step9__codes__t3J       *'BFence__step9__codes__t4J       *-BMiscFeature__step9__codes__t0J        *-BMiscFeature__step9__codes__t1J       *-BMiscFeature__step9__codes__t2J       *-BMiscFeature__step9__codes__t3J       *-BMiscFeature__step9__codes__t4J       **BSaleType__step9__codes__t0J        **BSaleType__step9__codes__t1J       **BSaleType__step9__codes__t2J       **BSaleType__step9__codes__t3J       **BSaleType__step9__codes__t4J       **BSaleType__step9__codes__t5J       **BSaleType__step9__codes__t6J       **BSaleType__step9__codes__t7J       **BSaleType__step9__codes__t8J       */BSaleCondition__step9__codes__t0J        */BSaleCondition__step9__codes__t1J       */BSaleCondition__step9__codes__t2J       */BSaleCondition__step9__codes__t3J       */BSaleCondition__step9__codes__t4J       */BSaleCondition__step9__codes__t5J       Z
 MSSubClass__in
 
  Z
@@ -4589,7 +5081,7 @@ ai.onnx.mlGatorsPipeline*12MISSINGB"PoolQC__step2__StringImputer__fill*6
 
  Z
 LotFrontage__in
-
+
  Z
 LotArea__in
 
@@ -4656,7 +5148,7 @@ Street__in
 
  Z
 MasVnrArea__in
-
+
  Z
 ExterQual__in
 
@@ -4755,7 +5247,7 @@ Street__in
 
  Z
 GarageYrBlt__in
-
+
  Z
 GarageFinish__in
 
@@ -4828,11 +5320,10 @@ MSSubClass
 MSZoning
 
 
-unk__1b
-LotFrontage
-
-
-unk__2b
+unk__1b 
+LotFrontage
+
+	unk__78b
 LotArea
 
 
@@ -4909,7 +5400,7 @@ MasVnrType
 	unk__23b
 
 MasVnrArea
-
+
 	unk__24b
 	ExterQual
 
@@ -5016,7 +5507,7 @@ GarageType
 
 	unk__56b 
 GarageYrBlt
-
+
 	unk__57b!
 GarageFinish
 
@@ -5086,23 +5577,26 @@ WoodDeckSF
 	unk__77b
 
 LivLotArea
-
-	unk__78b6
+
+	unk__79b6
 !TotalBsmtSF_1stFlrSF_2ndFlrSF_sum
 
-	unk__80b6
+	unk__81b6
 !TotalBsmtSF_1stFlrSF_2ndFlrSF_std
 
-	unk__87b8
-#TotalBsmtSF_1stFlrSF_2ndFlrSF_range
-
-	unk__90b6
-!TotalBsmtSF_1stFlrSF_2ndFlrSF_min
-
-	unk__91b6
-!TotalBsmtSF_1stFlrSF_2ndFlrSF_max
-
-	unk__92b 
+	unk__95b9
+#TotalBsmtSF_1stFlrSF_2ndFlrSF_range
+
+
+unk__101b7
+!TotalBsmtSF_1stFlrSF_2ndFlrSF_min
+
+
+unk__105b7
+!TotalBsmtSF_1stFlrSF_2ndFlrSF_max
+
+
+unk__109b 
 MSZoning__RL
 
 
@@ -5936,7 +6430,7 @@ PoolQC__Fa
 
 unk__1j&
 LotFrontage__step0
-
+
 
 unk__2j"
 LotArea__step0
@@ -6010,7 +6504,7 @@ PoolQC__Fa
 
 	unk__23j&
 MasVnrArea__step0
-
+
 	unk__24j%
 ExterQual__step0
 
@@ -6109,7 +6603,7 @@ PoolQC__Fa
 
 	unk__56j'
 GarageYrBlt__step0
-
+
 	unk__57j(
 GarageFinish__step0
 
@@ -6176,7 +6670,7 @@ PoolQC__Fa
 
 unk__1j&
 LotFrontage__step1
-
+
 
 unk__2j"
 LotArea__step1
@@ -6247,7 +6741,7 @@ PoolQC__Fa
 
 	unk__23j&
 MasVnrArea__step1
-
+
 	unk__24j%
 ExterQual__step1
 
@@ -6346,7 +6840,7 @@ PoolQC__Fa
 
 	unk__56j'
 GarageYrBlt__step1
-
+
 	unk__57j(
 GarageFinish__step1
 
@@ -6437,7 +6931,7 @@ PoolQC__Fa
 
 unk__1j&
 LotFrontage__step2
-
+
 
 unk__2j"
 LotArea__step2
@@ -6511,7 +7005,7 @@ PoolQC__Fa
 
 	unk__23j&
 MasVnrArea__step2
-
+
 	unk__24j%
 ExterQual__step2
 
@@ -6610,7 +7104,7 @@ PoolQC__Fa
 
 	unk__56j'
 GarageYrBlt__step2
-
+
 	unk__57j(
 GarageFinish__step2
 
@@ -6681,7 +7175,7 @@ PoolQC__Fa
 
 unk__1j&
 LotFrontage__step3
-
+
 
 unk__2j"
 LotArea__step3
@@ -6748,7 +7242,7 @@ PoolQC__Fa
 
 	unk__22j&
 MasVnrArea__step3
-
+
 	unk__24j%
 ExterQual__step3
 
@@ -6826,7 +7320,7 @@ PoolQC__Fa
 
 	unk__54j'
 GarageYrBlt__step3
-
+
 	unk__57j&
 GarageCars__step3
 
@@ -7017,7 +7511,7 @@ PoolQC__Fa
 
 unk__1j&
 LotFrontage__step4
-
+
 
 unk__2j"
 LotArea__step4
@@ -7091,7 +7585,7 @@ PoolQC__Fa
 
 	unk__23j&
 MasVnrArea__step4
-
+
 	unk__24j%
 ExterQual__step4
 
@@ -7187,7 +7681,7 @@ PoolQC__Fa
 
 	unk__56j'
 GarageYrBlt__step4
-
+
 	unk__57j(
 GarageFinish__step4
 
@@ -7259,7 +7753,7 @@ PoolQC__Fa
 
 	unk__53j&
 LotFrontage__step5
-
+
 
 unk__2j"
 LotArea__step5
@@ -7327,7 +7821,7 @@ PoolQC__Fa
 
 	unk__23j&
 MasVnrArea__step5
-
+
 	unk__24j%
 ExterQual__step5
 
@@ -7420,7 +7914,7 @@ PoolQC__Fa
 
 	unk__56j'
 GarageYrBlt__step5
-
+
 	unk__57j(
 GarageFinish__step5
 
@@ -7569,7 +8063,7 @@ PoolQC__Fa
 
 unk__1j&
 LotFrontage__step6
-
+
 
 unk__2j"
 LotArea__step6
@@ -7773,9 +8267,12 @@ PoolQC__Fa
 	unk__76j)
 SaleCondition__step6
 
-	unk__77j'
+	unk__77j>
+)GarageYrBlt__step5__NumericImputer__isnan
+	
+	unk__57j'
 GarageYrBlt__step6
-
+
 	unk__57j&
 GarageArea__step6
 
@@ -7800,9 +8297,12 @@ PoolQC__Fa
 	unk__45j(
 BsmtHalfBath__step6
 
-	unk__46j&
+	unk__46j=
+(MasVnrArea__step5__NumericImputer__isnan
+	
+	unk__24j&
 MasVnrArea__step6
-
+
 	unk__24j%
 MSSubClass__step7
 
@@ -7880,7 +8380,7 @@ PoolQC__Fa
 
 	unk__23j&
 MasVnrArea__step7
-
+
 	unk__24j%
 ExterQual__step7
 
@@ -7979,7 +8479,7 @@ PoolQC__Fa
 
 	unk__56j'
 GarageYrBlt__step7
-
+
 	unk__57j(
 GarageFinish__step7
 
@@ -8043,11 +8543,20 @@ PoolQC__Fa
 	unk__77j(
 Neighborhood__step7
 
-	unk__10j&
-LotFrontage__step7
-
+	unk__10jA
+,LotFrontage__step6__GroupByImputer__fill_f32
+
+	unk__10j=
+(LotFrontage__step6__GroupByImputer__fill
+
+	unk__10j=
+)LotFrontage__step6__GroupByImputer__isnan
+	
 
-unk__2j%
+unk__2j'
+LotFrontage__step7
+
+	unk__78j%
 MSSubClass__step8
 
 
@@ -8055,11 +8564,10 @@ PoolQC__Fa
 MSZoning__step8
 
 
-unk__1j&
-LotFrontage__step8
-
-
-unk__2j"
+unk__1j'
+LotFrontage__step8
+
+	unk__78j"
 LotArea__step8
 
 
@@ -8131,7 +8639,7 @@ PoolQC__Fa
 
 	unk__23j&
 MasVnrArea__step8
-
+
 	unk__24j%
 ExterQual__step8
 
@@ -8230,7 +8738,7 @@ PoolQC__Fa
 
 	unk__56j'
 GarageYrBlt__step8
-
+
 	unk__57j(
 GarageFinish__step8
 
@@ -8291,14 +8799,21 @@ PoolQC__Fa
 	unk__76j)
 SaleCondition__step8
 
-	unk__77jA
--GrLivArea__step7__Ratio__LotArea__step7__dep1
-
+	unk__77jJ
+6GrLivArea__step7__Ratio__LotArea__step7__den__as_float
+
 
-unk__3j&
+unk__3jA
+-GrLivArea__step7__Ratio__LotArea__step7__dep1
+
+
+unk__3jE
+0GrLivArea__step7__Ratio__LotArea__step7__numcast
+
+	unk__44j&
 LivLotArea__step8
-
-	unk__78j%
+
+	unk__79j%
 MSSubClass__step9
 
 
@@ -8306,11 +8821,10 @@ PoolQC__Fa
 MSZoning__step9
 
 
-unk__1j&
-LotFrontage__step9
-
-
-unk__2j"
+unk__1j'
+LotFrontage__step9
+
+	unk__78j"
 LotArea__step9
 
 
@@ -8382,7 +8896,7 @@ PoolQC__Fa
 
 	unk__23j&
 MasVnrArea__step9
-
+
 	unk__24j%
 ExterQual__step9
 
@@ -8481,7 +8995,7 @@ PoolQC__Fa
 
 	unk__56j'
 GarageYrBlt__step9
-
+
 	unk__57j(
 GarageFinish__step9
 
@@ -8544,8 +9058,8 @@ PoolQC__Fa
 
 	unk__77j&
 LivLotArea__step9
-
-	unk__78jK
+
+	unk__79jK
 6Math__cast__TotalBsmtSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
 
 	unk__36jH
@@ -8554,75 +9068,303 @@ PoolQC__Fa
 	unk__41jH
 3Math__cast__2ndFlrSF__TotalBsmtSF_1stFlrSF_2ndFlrSF
 
+	unk__42jJ
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan0
+	
+	unk__36jF
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled0
+
+	unk__36jJ
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan1
+	
+	unk__41jF
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled1
+
+	unk__41jJ
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__fill_isnan2
+	
+	unk__42jF
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__filled2
+
 	unk__42jA
 ,Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__sum__s0
 
-	unk__79j=
+	unk__80j=
 (TotalBsmtSF_1stFlrSF_2ndFlrSF_sum__step9
 
-	unk__80jE
+	unk__81jJ
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan0
+	
+	unk__36jF
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled0
+
+	unk__36jJ
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan1
+	
+	unk__41jF
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled1
+
+	unk__41jJ
+5Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__fill_isnan2
+	
+	unk__42jF
+1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__filled2
+
+	unk__42jE
 0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_ms0
 
-	unk__81jF
+	unk__82jF
 1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_msum
 
-	unk__82jF
+	unk__83jI
+4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan0
+	
+	unk__36jG
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not0
+	
+	unk__36jH
+3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast0
+
+	unk__36jI
+4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan1
+	
+	unk__41jG
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not1
+	
+	unk__41jH
+3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast1
+
+	unk__41jI
+4Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_isnan2
+	
+	unk__42jG
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_not2
+	
+	unk__42jH
+3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_cast2
+
+	unk__42jG
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__cnt_add0
+
+	unk__84jC
+.Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n
+
+	unk__85jF
 1Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_mean
 
-	unk__82jG
+	unk__86jG
 2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_diff0
 
-	unk__83jE
+	unk__87jE
 0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq0
 
-	unk__83jG
+	unk__87jG
 2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_diff1
 
-	unk__84jE
+	unk__88jE
 0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq1
 
-	unk__84jG
+	unk__88jG
 2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_diff2
 
-	unk__85jE
+	unk__89jE
 0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq2
 
-	unk__85jH
+	unk__89jQ
+<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan0
+	
+	unk__36jM
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled0
+
+	unk__90jQ
+<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan1
+	
+	unk__41jM
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled1
+
+	unk__91jQ
+<Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__fill_isnan2
+	
+	unk__42jM
+8Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sq__filled2
+
+	unk__92jH
 3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sqadd0
 
-	unk__86jG
+	unk__93jG
 2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_sqsum
 
-	unk__87jE
+	unk__94jD
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_n1
+
+	unk__85jE
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_dof
+
+	unk__85jE
 0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__std__sv_var
 
-	unk__87j=
+	unk__95j=
 (TotalBsmtSF_1stFlrSF_2ndFlrSF_std__step9
 
-	unk__87jH
-3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng_max
+	unk__95jT
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan0
+	
+	unk__36jP
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled0
 
-	unk__88jH
-3Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng_min
+	unk__36jT
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan1
+	
+	unk__41jP
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled1
 
-	unk__89j?
-*TotalBsmtSF_1stFlrSF_2ndFlrSF_range__step9
+	unk__41jT
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__fill_isnan2
+	
+	unk__42jP
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max_in__filled2
 
-	unk__90j=
-(TotalBsmtSF_1stFlrSF_2ndFlrSF_min__step9
+	unk__42jD
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Max
 
-	unk__91j=
-(TotalBsmtSF_1stFlrSF_2ndFlrSF_max__step9
+	unk__96jT
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan0
+	
+	unk__36jP
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled0
 
-	unk__92j&
+	unk__36jT
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan1
+	
+	unk__41jP
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled1
+
+	unk__41jT
+?Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__fill_isnan2
+	
+	unk__42jP
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min_in__filled2
+
+	unk__42jD
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__Min
+
+	unk__97jD
+/Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__rng
+
+	unk__98jG
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan0
+	
+	unk__36jG
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan1
+	
+	unk__41jG
+2Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__isnan2
+	
+	unk__42jR
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__all_missing__and0
+	
+	unk__99jS
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__range__all_missing__and1
+	
+
+unk__100j@
+*TotalBsmtSF_1stFlrSF_2ndFlrSF_range__step9
+
+
+unk__101jR
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan0
+	
+	unk__36jN
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled0
+
+	unk__36jR
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan1
+	
+	unk__41jN
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled1
+
+	unk__41jR
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__fill_isnan2
+	
+	unk__42jN
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min_in__filled2
+
+	unk__42jC
+-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__Min
+
+
+unk__102jE
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan0
+	
+	unk__36jE
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan1
+	
+	unk__41jE
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__isnan2
+	
+	unk__42jQ
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__all_missing__and0
+	
+
+unk__103jQ
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__min__all_missing__and1
+	
+
+unk__104j>
+(TotalBsmtSF_1stFlrSF_2ndFlrSF_min__step9
+
+
+unk__105jR
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan0
+	
+	unk__36jN
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled0
+
+	unk__36jR
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan1
+	
+	unk__41jN
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled1
+
+	unk__41jR
+=Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__fill_isnan2
+	
+	unk__42jN
+9Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max_in__filled2
+
+	unk__42jC
+-Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__Max
+
+
+unk__106jE
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan0
+	
+	unk__36jE
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan1
+	
+	unk__41jE
+0Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__isnan2
+	
+	unk__42jQ
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__all_missing__and0
+	
+
+unk__107jQ
+;Math__TotalBsmtSF_1stFlrSF_2ndFlrSF__max__all_missing__and1
+	
+
+unk__108j>
+(TotalBsmtSF_1stFlrSF_2ndFlrSF_max__step9
+
+
+unk__109j&
 MSSubClass__step10
 
 
-unk__0j'
-LotFrontage__step10
-
-
-unk__2j#
+unk__0j(
+LotFrontage__step10
+
+	unk__78j#
 LotArea__step10
 
 
@@ -8640,7 +9382,7 @@ PoolQC__Fa
 
 	unk__18j'
 MasVnrArea__step10
-
+
 	unk__24j'
 BsmtFinSF1__step10
 
@@ -8691,7 +9433,7 @@ PoolQC__Fa
 
 	unk__54j(
 GarageYrBlt__step10
-
+
 	unk__57j'
 GarageCars__step10
 
@@ -8727,23 +9469,26 @@ PoolQC__Fa
 
 	unk__75j'
 LivLotArea__step10
-
-	unk__78j>
+
+	unk__79j>
 )TotalBsmtSF_1stFlrSF_2ndFlrSF_sum__step10
 
-	unk__80j>
+	unk__81j>
 )TotalBsmtSF_1stFlrSF_2ndFlrSF_std__step10
 
-	unk__87j@
-+TotalBsmtSF_1stFlrSF_2ndFlrSF_range__step10
-
-	unk__90j>
-)TotalBsmtSF_1stFlrSF_2ndFlrSF_min__step10
-
-	unk__91j>
-)TotalBsmtSF_1stFlrSF_2ndFlrSF_max__step10
-
-	unk__92j$
+	unk__95jA
++TotalBsmtSF_1stFlrSF_2ndFlrSF_range__step10
+
+
+unk__101j?
+)TotalBsmtSF_1stFlrSF_2ndFlrSF_min__step10
+
+
+unk__105j?
+)TotalBsmtSF_1stFlrSF_2ndFlrSF_max__step10
+
+
+unk__109j$
 MSZoning__step10
 
 
@@ -8876,824 +9621,1778 @@ PoolQC__Fa
 	unk__76j*
 SaleCondition__step10
 
-	unk__77j(
+	unk__77j*
+MSZoning__step9__codes
+
+
+unk__1j2
+MSZoning__step9__codes__t0__eq
+	
+
+unk__1j(
 MSZoning__RL__step10
 
+
+unk__1j2
+MSZoning__step9__codes__t1__eq
+	
 
 unk__1j(
 MSZoning__RM__step10
 
 
+unk__1j2
+MSZoning__step9__codes__t2__eq
+	
+
 unk__1j(
 MSZoning__FV__step10
 
 
+unk__1j2
+MSZoning__step9__codes__t3__eq
+	
+
 unk__1j(
 MSZoning__RH__step10
 
+
+unk__1j2
+MSZoning__step9__codes__t4__eq
+	
 
 unk__1j-
 MSZoning__C (all)__step10
 
 
 unk__1j(
+Street__step9__codes
+
+
+unk__4j0
+Street__step9__codes__t0__eq
+	
+
+unk__4j(
 Street__Pave__step10
 
+
+unk__4j0
+Street__step9__codes__t1__eq
+	
 
 unk__4j(
 Street__Grvl__step10
 
 
-unk__4j*
+unk__4j'
+Alley__step9__codes
+
+
+unk__5j/
+Alley__step9__codes__t0__eq
+	
+
+unk__5j*
 Alley__MISSING__step10
 
+
+unk__5j/
+Alley__step9__codes__t1__eq
+	
 
 unk__5j'
 Alley__Grvl__step10
 
 
+unk__5j/
+Alley__step9__codes__t2__eq
+	
+
 unk__5j'
 Alley__Pave__step10
 
 
-unk__5j)
+unk__5j*
+LotShape__step9__codes
+
+
+unk__6j2
+LotShape__step9__codes__t0__eq
+	
+
+unk__6j)
 LotShape__Reg__step10
 
+
+unk__6j2
+LotShape__step9__codes__t1__eq
+	
 
 unk__6j)
 LotShape__IR1__step10
 
 
+unk__6j2
+LotShape__step9__codes__t2__eq
+	
+
 unk__6j)
 LotShape__IR2__step10
 
+
+unk__6j2
+LotShape__step9__codes__t3__eq
+	
 
 unk__6j)
 LotShape__IR3__step10
 
 
-unk__6j,
+unk__6j-
+LandContour__step9__codes
+
+
+unk__7j5
+!LandContour__step9__codes__t0__eq
+	
+
+unk__7j,
 LandContour__Lvl__step10
 
+
+unk__7j5
+!LandContour__step9__codes__t1__eq
+	
 
 unk__7j,
 LandContour__Bnk__step10
 
 
+unk__7j5
+!LandContour__step9__codes__t2__eq
+	
+
 unk__7j,
 LandContour__HLS__step10
 
+
+unk__7j5
+!LandContour__step9__codes__t3__eq
+	
 
 unk__7j,
 LandContour__Low__step10
 
 
-unk__7j-
+unk__7j+
+LotConfig__step9__codes
+
+
+unk__8j3
+LotConfig__step9__codes__t0__eq
+	
+
+unk__8j-
 LotConfig__Inside__step10
 
+
+unk__8j3
+LotConfig__step9__codes__t1__eq
+	
 
 unk__8j-
 LotConfig__Corner__step10
 
 
+unk__8j3
+LotConfig__step9__codes__t2__eq
+	
+
 unk__8j.
 LotConfig__CulDSac__step10
 
+
+unk__8j3
+LotConfig__step9__codes__t3__eq
+	
 
 unk__8j*
 LotConfig__FR2__step10
 
 
+unk__8j3
+LotConfig__step9__codes__t4__eq
+	
+
 unk__8j*
 LotConfig__FR3__step10
 
 
-unk__8j*
+unk__8j+
+LandSlope__step9__codes
+
+
+unk__9j3
+LandSlope__step9__codes__t0__eq
+	
+
+unk__9j*
 LandSlope__Gtl__step10
 
+
+unk__9j3
+LandSlope__step9__codes__t1__eq
+	
 
 unk__9j*
 LandSlope__Mod__step10
 
 
+unk__9j3
+LandSlope__step9__codes__t2__eq
+	
+
 unk__9j*
 LandSlope__Sev__step10
 
 
-unk__9j0
+unk__9j/
+Neighborhood__step9__codes
+
+	unk__10j7
+"Neighborhood__step9__codes__t0__eq
+	
+	unk__10j0
 Neighborhood__NAmes__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t1__eq
+	
 	unk__10j2
 Neighborhood__CollgCr__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t2__eq
+	
 	unk__10j2
 Neighborhood__OldTown__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t3__eq
+	
 	unk__10j2
 Neighborhood__Edwards__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t4__eq
+	
 	unk__10j2
 Neighborhood__Somerst__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t5__eq
+	
 	unk__10j2
 Neighborhood__Gilbert__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t6__eq
+	
 	unk__10j2
 Neighborhood__NridgHt__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t7__eq
+	
 	unk__10j1
 Neighborhood__Sawyer__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t8__eq
+	
 	unk__10j1
 Neighborhood__NWAmes__step10
 
+	unk__10j7
+"Neighborhood__step9__codes__t9__eq
+	
 	unk__10j2
 Neighborhood__SawyerW__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t10__eq
+	
 	unk__10j2
 Neighborhood__BrkSide__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t11__eq
+	
 	unk__10j2
 Neighborhood__Crawfor__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t12__eq
+	
 	unk__10j2
 Neighborhood__Mitchel__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t13__eq
+	
 	unk__10j2
 Neighborhood__NoRidge__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t14__eq
+	
 	unk__10j1
 Neighborhood__Timber__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t15__eq
+	
 	unk__10j1
 Neighborhood__IDOTRR__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t16__eq
+	
 	unk__10j2
 Neighborhood__ClearCr__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t17__eq
+	
 	unk__10j2
 Neighborhood__StoneBr__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t18__eq
+	
 	unk__10j0
 Neighborhood__SWISU__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t19__eq
+	
 	unk__10j2
 Neighborhood__MeadowV__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t20__eq
+	
 	unk__10j2
 Neighborhood__Blmngtn__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t21__eq
+	
 	unk__10j1
 Neighborhood__BrDale__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t22__eq
+	
 	unk__10j2
 Neighborhood__Veenker__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t23__eq
+	
 	unk__10j2
 Neighborhood__NPkVill__step10
 
+	unk__10j8
+#Neighborhood__step9__codes__t24__eq
+	
 	unk__10j2
 Neighborhood__Blueste__step10
 
 	unk__10j-
+Condition1__step9__codes
+
+	unk__11j5
+ Condition1__step9__codes__t0__eq
+	
+	unk__11j-
 Condition1__Norm__step10
 
+	unk__11j5
+ Condition1__step9__codes__t1__eq
+	
 	unk__11j.
 Condition1__Feedr__step10
 
+	unk__11j5
+ Condition1__step9__codes__t2__eq
+	
 	unk__11j/
 Condition1__Artery__step10
 
+	unk__11j5
+ Condition1__step9__codes__t3__eq
+	
 	unk__11j-
 Condition1__RRAn__step10
 
+	unk__11j5
+ Condition1__step9__codes__t4__eq
+	
 	unk__11j-
 Condition1__PosN__step10
 
+	unk__11j5
+ Condition1__step9__codes__t5__eq
+	
 	unk__11j-
 Condition1__RRAe__step10
 
+	unk__11j5
+ Condition1__step9__codes__t6__eq
+	
 	unk__11j-
 Condition1__PosA__step10
 
+	unk__11j5
+ Condition1__step9__codes__t7__eq
+	
 	unk__11j-
 Condition1__RRNn__step10
 
+	unk__11j5
+ Condition1__step9__codes__t8__eq
+	
 	unk__11j-
 Condition1__RRNe__step10
 
 	unk__11j-
+Condition2__step9__codes
+
+	unk__12j5
+ Condition2__step9__codes__t0__eq
+	
+	unk__12j-
 Condition2__Norm__step10
 
+	unk__12j5
+ Condition2__step9__codes__t1__eq
+	
 	unk__12j.
 Condition2__Feedr__step10
 
+	unk__12j5
+ Condition2__step9__codes__t2__eq
+	
 	unk__12j/
 Condition2__Artery__step10
 
+	unk__12j5
+ Condition2__step9__codes__t3__eq
+	
 	unk__12j-
 Condition2__RRNn__step10
 
+	unk__12j5
+ Condition2__step9__codes__t4__eq
+	
 	unk__12j-
 Condition2__PosN__step10
 
+	unk__12j5
+ Condition2__step9__codes__t5__eq
+	
 	unk__12j-
 Condition2__PosA__step10
 
+	unk__12j5
+ Condition2__step9__codes__t6__eq
+	
 	unk__12j-
 Condition2__RRAn__step10
 
+	unk__12j5
+ Condition2__step9__codes__t7__eq
+	
 	unk__12j-
 Condition2__RRAe__step10
 
 	unk__12j+
+BldgType__step9__codes
+
+	unk__13j3
+BldgType__step9__codes__t0__eq
+	
+	unk__13j+
 BldgType__1Fam__step10
 
+	unk__13j3
+BldgType__step9__codes__t1__eq
+	
 	unk__13j-
 BldgType__TwnhsE__step10
 
+	unk__13j3
+BldgType__step9__codes__t2__eq
+	
 	unk__13j-
 BldgType__Duplex__step10
 
+	unk__13j3
+BldgType__step9__codes__t3__eq
+	
 	unk__13j,
 BldgType__Twnhs__step10
 
+	unk__13j3
+BldgType__step9__codes__t4__eq
+	
 	unk__13j-
 BldgType__2fmCon__step10
 
-	unk__13j/
+	unk__13j-
+HouseStyle__step9__codes
+
+	unk__14j5
+ HouseStyle__step9__codes__t0__eq
+	
+	unk__14j/
 HouseStyle__1Story__step10
 
+	unk__14j5
+ HouseStyle__step9__codes__t1__eq
+	
 	unk__14j/
 HouseStyle__2Story__step10
 
+	unk__14j5
+ HouseStyle__step9__codes__t2__eq
+	
 	unk__14j/
 HouseStyle__1.5Fin__step10
 
+	unk__14j5
+ HouseStyle__step9__codes__t3__eq
+	
 	unk__14j-
 HouseStyle__SLvl__step10
 
+	unk__14j5
+ HouseStyle__step9__codes__t4__eq
+	
 	unk__14j/
 HouseStyle__SFoyer__step10
 
+	unk__14j5
+ HouseStyle__step9__codes__t5__eq
+	
 	unk__14j/
 HouseStyle__1.5Unf__step10
 
+	unk__14j5
+ HouseStyle__step9__codes__t6__eq
+	
 	unk__14j/
 HouseStyle__2.5Unf__step10
 
+	unk__14j5
+ HouseStyle__step9__codes__t7__eq
+	
 	unk__14j/
 HouseStyle__2.5Fin__step10
 
-	unk__14j-
+	unk__14j,
+RoofStyle__step9__codes
+
+	unk__19j4
+RoofStyle__step9__codes__t0__eq
+	
+	unk__19j-
 RoofStyle__Gable__step10
 
+	unk__19j4
+RoofStyle__step9__codes__t1__eq
+	
 	unk__19j+
 RoofStyle__Hip__step10
 
+	unk__19j4
+RoofStyle__step9__codes__t2__eq
+	
 	unk__19j,
 RoofStyle__Flat__step10
 
+	unk__19j4
+RoofStyle__step9__codes__t3__eq
+	
 	unk__19j/
 RoofStyle__Gambrel__step10
 
+	unk__19j4
+RoofStyle__step9__codes__t4__eq
+	
 	unk__19j/
 RoofStyle__Mansard__step10
 
+	unk__19j4
+RoofStyle__step9__codes__t5__eq
+	
 	unk__19j,
 RoofStyle__Shed__step10
 
-	unk__19j.
+	unk__19j+
+RoofMatl__step9__codes
+
+	unk__20j3
+RoofMatl__step9__codes__t0__eq
+	
+	unk__20j.
 RoofMatl__CompShg__step10
 
+	unk__20j3
+RoofMatl__step9__codes__t1__eq
+	
 	unk__20j.
 RoofMatl__Tar&Grv__step10
 
+	unk__20j3
+RoofMatl__step9__codes__t2__eq
+	
 	unk__20j.
 RoofMatl__WdShngl__step10
 
+	unk__20j3
+RoofMatl__step9__codes__t3__eq
+	
 	unk__20j.
 RoofMatl__WdShake__step10
 
+	unk__20j3
+RoofMatl__step9__codes__t4__eq
+	
 	unk__20j,
 RoofMatl__Metal__step10
 
+	unk__20j3
+RoofMatl__step9__codes__t5__eq
+	
 	unk__20j.
 RoofMatl__Membran__step10
 
+	unk__20j3
+RoofMatl__step9__codes__t6__eq
+	
 	unk__20j+
 RoofMatl__Roll__step10
 
+	unk__20j3
+RoofMatl__step9__codes__t7__eq
+	
 	unk__20j.
 RoofMatl__ClyTile__step10
 
-	unk__20j1
+	unk__20j.
+Exterior1st__step9__codes
+
+	unk__21j6
+!Exterior1st__step9__codes__t0__eq
+	
+	unk__21j1
 Exterior1st__VinylSd__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t1__eq
+	
 	unk__21j1
 Exterior1st__HdBoard__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t2__eq
+	
 	unk__21j1
 Exterior1st__MetalSd__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t3__eq
+	
 	unk__21j1
 Exterior1st__Wd Sdng__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t4__eq
+	
 	unk__21j1
 Exterior1st__Plywood__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t5__eq
+	
 	unk__21j1
 Exterior1st__CemntBd__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t6__eq
+	
 	unk__21j1
 Exterior1st__BrkFace__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t7__eq
+	
 	unk__21j1
 Exterior1st__WdShing__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t8__eq
+	
 	unk__21j0
 Exterior1st__Stucco__step10
 
+	unk__21j6
+!Exterior1st__step9__codes__t9__eq
+	
 	unk__21j1
 Exterior1st__AsbShng__step10
 
+	unk__21j7
+"Exterior1st__step9__codes__t10__eq
+	
 	unk__21j1
 Exterior1st__BrkComm__step10
 
+	unk__21j7
+"Exterior1st__step9__codes__t11__eq
+	
 	unk__21j/
 Exterior1st__Stone__step10
 
+	unk__21j7
+"Exterior1st__step9__codes__t12__eq
+	
 	unk__21j1
 Exterior1st__AsphShn__step10
 
+	unk__21j7
+"Exterior1st__step9__codes__t13__eq
+	
 	unk__21j1
 Exterior1st__ImStucc__step10
 
+	unk__21j7
+"Exterior1st__step9__codes__t14__eq
+	
 	unk__21j0
 Exterior1st__CBlock__step10
 
-	unk__21j1
+	unk__21j.
+Exterior2nd__step9__codes
+
+	unk__22j6
+!Exterior2nd__step9__codes__t0__eq
+	
+	unk__22j1
 Exterior2nd__VinylSd__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t1__eq
+	
 	unk__22j1
 Exterior2nd__MetalSd__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t2__eq
+	
 	unk__22j1
 Exterior2nd__HdBoard__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t3__eq
+	
 	unk__22j1
 Exterior2nd__Wd Sdng__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t4__eq
+	
 	unk__22j1
 Exterior2nd__Plywood__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t5__eq
+	
 	unk__22j1
 Exterior2nd__CmentBd__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t6__eq
+	
 	unk__22j1
 Exterior2nd__Wd Shng__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t7__eq
+	
 	unk__22j0
 Exterior2nd__Stucco__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t8__eq
+	
 	unk__22j1
 Exterior2nd__BrkFace__step10
 
+	unk__22j6
+!Exterior2nd__step9__codes__t9__eq
+	
 	unk__22j1
 Exterior2nd__AsbShng__step10
 
+	unk__22j7
+"Exterior2nd__step9__codes__t10__eq
+	
 	unk__22j1
 Exterior2nd__ImStucc__step10
 
+	unk__22j7
+"Exterior2nd__step9__codes__t11__eq
+	
 	unk__22j1
 Exterior2nd__BrkComm__step10
 
+	unk__22j7
+"Exterior2nd__step9__codes__t12__eq
+	
 	unk__22j/
 Exterior2nd__Stone__step10
 
+	unk__22j7
+"Exterior2nd__step9__codes__t13__eq
+	
 	unk__22j1
 Exterior2nd__AsphShn__step10
 
+	unk__22j7
+"Exterior2nd__step9__codes__t14__eq
+	
 	unk__22j/
 Exterior2nd__Other__step10
 
+	unk__22j7
+"Exterior2nd__step9__codes__t15__eq
+	
 	unk__22j0
 Exterior2nd__CBlock__step10
 
 	unk__22j-
+MasVnrType__step9__codes
+
+	unk__23j5
+ MasVnrType__step9__codes__t0__eq
+	
+	unk__23j-
 MasVnrType__None__step10
 
+	unk__23j5
+ MasVnrType__step9__codes__t1__eq
+	
 	unk__23j0
 MasVnrType__BrkFace__step10
 
+	unk__23j5
+ MasVnrType__step9__codes__t2__eq
+	
 	unk__23j.
 MasVnrType__Stone__step10
 
+	unk__23j5
+ MasVnrType__step9__codes__t3__eq
+	
 	unk__23j/
 MasVnrType__BrkCmn__step10
 
+	unk__23j5
+ MasVnrType__step9__codes__t4__eq
+	
 	unk__23j0
 MasVnrType__MISSING__step10
 
-	unk__23j*
+	unk__23j,
+ExterQual__step9__codes
+
+	unk__25j4
+ExterQual__step9__codes__t0__eq
+	
+	unk__25j*
 ExterQual__TA__step10
 
+	unk__25j4
+ExterQual__step9__codes__t1__eq
+	
 	unk__25j*
 ExterQual__Gd__step10
 
+	unk__25j4
+ExterQual__step9__codes__t2__eq
+	
 	unk__25j*
 ExterQual__Ex__step10
 
+	unk__25j4
+ExterQual__step9__codes__t3__eq
+	
 	unk__25j*
 ExterQual__Fa__step10
 
-	unk__25j*
+	unk__25j,
+ExterCond__step9__codes
+
+	unk__26j4
+ExterCond__step9__codes__t0__eq
+	
+	unk__26j*
 ExterCond__TA__step10
 
+	unk__26j4
+ExterCond__step9__codes__t1__eq
+	
 	unk__26j*
 ExterCond__Gd__step10
 
+	unk__26j4
+ExterCond__step9__codes__t2__eq
+	
 	unk__26j*
 ExterCond__Fa__step10
 
+	unk__26j4
+ExterCond__step9__codes__t3__eq
+	
 	unk__26j*
 ExterCond__Ex__step10
 
+	unk__26j4
+ExterCond__step9__codes__t4__eq
+	
 	unk__26j*
 ExterCond__Po__step10
 
-	unk__26j.
+	unk__26j-
+Foundation__step9__codes
+
+	unk__27j5
+ Foundation__step9__codes__t0__eq
+	
+	unk__27j.
 Foundation__PConc__step10
 
+	unk__27j5
+ Foundation__step9__codes__t1__eq
+	
 	unk__27j/
 Foundation__CBlock__step10
 
+	unk__27j5
+ Foundation__step9__codes__t2__eq
+	
 	unk__27j/
 Foundation__BrkTil__step10
 
+	unk__27j5
+ Foundation__step9__codes__t3__eq
+	
 	unk__27j-
 Foundation__Slab__step10
 
+	unk__27j5
+ Foundation__step9__codes__t4__eq
+	
 	unk__27j.
 Foundation__Stone__step10
 
+	unk__27j5
+ Foundation__step9__codes__t5__eq
+	
 	unk__27j-
 Foundation__Wood__step10
 
-	unk__27j)
+	unk__27j+
+BsmtQual__step9__codes
+
+	unk__28j3
+BsmtQual__step9__codes__t0__eq
+	
+	unk__28j)
 BsmtQual__TA__step10
 
+	unk__28j3
+BsmtQual__step9__codes__t1__eq
+	
 	unk__28j)
 BsmtQual__Gd__step10
 
+	unk__28j3
+BsmtQual__step9__codes__t2__eq
+	
 	unk__28j)
 BsmtQual__Ex__step10
 
+	unk__28j3
+BsmtQual__step9__codes__t3__eq
+	
 	unk__28j.
 BsmtQual__MISSING__step10
 
+	unk__28j3
+BsmtQual__step9__codes__t4__eq
+	
 	unk__28j)
 BsmtQual__Fa__step10
 
-	unk__28j)
+	unk__28j+
+BsmtCond__step9__codes
+
+	unk__29j3
+BsmtCond__step9__codes__t0__eq
+	
+	unk__29j)
 BsmtCond__TA__step10
 
+	unk__29j3
+BsmtCond__step9__codes__t1__eq
+	
 	unk__29j)
 BsmtCond__Gd__step10
 
+	unk__29j3
+BsmtCond__step9__codes__t2__eq
+	
 	unk__29j)
 BsmtCond__Fa__step10
 
+	unk__29j3
+BsmtCond__step9__codes__t3__eq
+	
 	unk__29j.
 BsmtCond__MISSING__step10
 
+	unk__29j3
+BsmtCond__step9__codes__t4__eq
+	
 	unk__29j)
 BsmtCond__Po__step10
 
-	unk__29j-
+	unk__29j/
+BsmtExposure__step9__codes
+
+	unk__30j7
+"BsmtExposure__step9__codes__t0__eq
+	
+	unk__30j-
 BsmtExposure__No__step10
 
+	unk__30j7
+"BsmtExposure__step9__codes__t1__eq
+	
 	unk__30j-
 BsmtExposure__Av__step10
 
+	unk__30j7
+"BsmtExposure__step9__codes__t2__eq
+	
 	unk__30j-
 BsmtExposure__Gd__step10
 
+	unk__30j7
+"BsmtExposure__step9__codes__t3__eq
+	
 	unk__30j-
 BsmtExposure__Mn__step10
 
+	unk__30j7
+"BsmtExposure__step9__codes__t4__eq
+	
 	unk__30j2
 BsmtExposure__MISSING__step10
 
-	unk__30j.
+	unk__30j/
+BsmtFinType1__step9__codes
+
+	unk__31j7
+"BsmtFinType1__step9__codes__t0__eq
+	
+	unk__31j.
 BsmtFinType1__Unf__step10
 
+	unk__31j7
+"BsmtFinType1__step9__codes__t1__eq
+	
 	unk__31j.
 BsmtFinType1__GLQ__step10
 
+	unk__31j7
+"BsmtFinType1__step9__codes__t2__eq
+	
 	unk__31j.
 BsmtFinType1__ALQ__step10
 
+	unk__31j7
+"BsmtFinType1__step9__codes__t3__eq
+	
 	unk__31j.
 BsmtFinType1__BLQ__step10
 
+	unk__31j7
+"BsmtFinType1__step9__codes__t4__eq
+	
 	unk__31j.
 BsmtFinType1__Rec__step10
 
+	unk__31j7
+"BsmtFinType1__step9__codes__t5__eq
+	
 	unk__31j.
 BsmtFinType1__LwQ__step10
 
+	unk__31j7
+"BsmtFinType1__step9__codes__t6__eq
+	
 	unk__31j2
 BsmtFinType1__MISSING__step10
 
-	unk__31j.
+	unk__31j/
+BsmtFinType2__step9__codes
+
+	unk__33j7
+"BsmtFinType2__step9__codes__t0__eq
+	
+	unk__33j.
 BsmtFinType2__Unf__step10
 
+	unk__33j7
+"BsmtFinType2__step9__codes__t1__eq
+	
 	unk__33j.
 BsmtFinType2__Rec__step10
 
+	unk__33j7
+"BsmtFinType2__step9__codes__t2__eq
+	
 	unk__33j.
 BsmtFinType2__LwQ__step10
 
+	unk__33j7
+"BsmtFinType2__step9__codes__t3__eq
+	
 	unk__33j2
 BsmtFinType2__MISSING__step10
 
+	unk__33j7
+"BsmtFinType2__step9__codes__t4__eq
+	
 	unk__33j.
 BsmtFinType2__BLQ__step10
 
+	unk__33j7
+"BsmtFinType2__step9__codes__t5__eq
+	
 	unk__33j.
 BsmtFinType2__ALQ__step10
 
+	unk__33j7
+"BsmtFinType2__step9__codes__t6__eq
+	
 	unk__33j.
 BsmtFinType2__GLQ__step10
 
 	unk__33j*
+Heating__step9__codes
+
+	unk__37j2
+Heating__step9__codes__t0__eq
+	
+	unk__37j*
 Heating__GasA__step10
 
+	unk__37j2
+Heating__step9__codes__t1__eq
+	
 	unk__37j*
 Heating__GasW__step10
 
+	unk__37j2
+Heating__step9__codes__t2__eq
+	
 	unk__37j*
 Heating__Grav__step10
 
+	unk__37j2
+Heating__step9__codes__t3__eq
+	
 	unk__37j*
 Heating__Wall__step10
 
+	unk__37j2
+Heating__step9__codes__t4__eq
+	
 	unk__37j*
 Heating__OthW__step10
 
+	unk__37j2
+Heating__step9__codes__t5__eq
+	
 	unk__37j+
 Heating__Floor__step10
 
-	unk__37j*
+	unk__37j,
+HeatingQC__step9__codes
+
+	unk__38j4
+HeatingQC__step9__codes__t0__eq
+	
+	unk__38j*
 HeatingQC__Ex__step10
 
+	unk__38j4
+HeatingQC__step9__codes__t1__eq
+	
 	unk__38j*
 HeatingQC__TA__step10
 
+	unk__38j4
+HeatingQC__step9__codes__t2__eq
+	
 	unk__38j*
 HeatingQC__Gd__step10
 
+	unk__38j4
+HeatingQC__step9__codes__t3__eq
+	
 	unk__38j*
 HeatingQC__Fa__step10
 
+	unk__38j4
+HeatingQC__step9__codes__t4__eq
+	
 	unk__38j*
 HeatingQC__Po__step10
 
-	unk__38j*
+	unk__38j-
+CentralAir__step9__codes
+
+	unk__39j5
+ CentralAir__step9__codes__t0__eq
+	
+	unk__39j*
 CentralAir__Y__step10
 
+	unk__39j5
+ CentralAir__step9__codes__t1__eq
+	
 	unk__39j*
 CentralAir__N__step10
 
-	unk__39j.
+	unk__39j-
+Electrical__step9__codes
+
+	unk__40j5
+ Electrical__step9__codes__t0__eq
+	
+	unk__40j.
 Electrical__SBrkr__step10
 
+	unk__40j5
+ Electrical__step9__codes__t1__eq
+	
 	unk__40j.
 Electrical__FuseA__step10
 
+	unk__40j5
+ Electrical__step9__codes__t2__eq
+	
 	unk__40j.
 Electrical__FuseF__step10
 
+	unk__40j5
+ Electrical__step9__codes__t3__eq
+	
 	unk__40j.
 Electrical__FuseP__step10
 
+	unk__40j5
+ Electrical__step9__codes__t4__eq
+	
 	unk__40j,
 Electrical__Mix__step10
 
-	unk__40j,
+	unk__40j.
+KitchenQual__step9__codes
+
+	unk__51j6
+!KitchenQual__step9__codes__t0__eq
+	
+	unk__51j,
 KitchenQual__TA__step10
 
+	unk__51j6
+!KitchenQual__step9__codes__t1__eq
+	
 	unk__51j,
 KitchenQual__Gd__step10
 
+	unk__51j6
+!KitchenQual__step9__codes__t2__eq
+	
 	unk__51j,
 KitchenQual__Ex__step10
 
+	unk__51j6
+!KitchenQual__step9__codes__t3__eq
+	
 	unk__51j,
 KitchenQual__Fa__step10
 
-	unk__51j,
+	unk__51j-
+Functional__step9__codes
+
+	unk__53j5
+ Functional__step9__codes__t0__eq
+	
+	unk__53j,
 Functional__Typ__step10
 
+	unk__53j5
+ Functional__step9__codes__t1__eq
+	
 	unk__53j-
 Functional__Min2__step10
 
+	unk__53j5
+ Functional__step9__codes__t2__eq
+	
 	unk__53j-
 Functional__Min1__step10
 
+	unk__53j5
+ Functional__step9__codes__t3__eq
+	
 	unk__53j,
 Functional__Mod__step10
 
+	unk__53j5
+ Functional__step9__codes__t4__eq
+	
 	unk__53j-
 Functional__Maj1__step10
 
+	unk__53j5
+ Functional__step9__codes__t5__eq
+	
 	unk__53j-
 Functional__Maj2__step10
 
+	unk__53j5
+ Functional__step9__codes__t6__eq
+	
 	unk__53j,
 Functional__Sev__step10
 
-	unk__53j1
+	unk__53j.
+FireplaceQu__step9__codes
+
+	unk__55j6
+!FireplaceQu__step9__codes__t0__eq
+	
+	unk__55j1
 FireplaceQu__MISSING__step10
 
+	unk__55j6
+!FireplaceQu__step9__codes__t1__eq
+	
 	unk__55j,
 FireplaceQu__Gd__step10
 
+	unk__55j6
+!FireplaceQu__step9__codes__t2__eq
+	
 	unk__55j,
 FireplaceQu__TA__step10
 
+	unk__55j6
+!FireplaceQu__step9__codes__t3__eq
+	
 	unk__55j,
 FireplaceQu__Fa__step10
 
+	unk__55j6
+!FireplaceQu__step9__codes__t4__eq
+	
 	unk__55j,
 FireplaceQu__Ex__step10
 
+	unk__55j6
+!FireplaceQu__step9__codes__t5__eq
+	
 	unk__55j,
 FireplaceQu__Po__step10
 
-	unk__55j/
+	unk__55j-
+GarageType__step9__codes
+
+	unk__56j5
+ GarageType__step9__codes__t0__eq
+	
+	unk__56j/
 GarageType__Attchd__step10
 
+	unk__56j5
+ GarageType__step9__codes__t1__eq
+	
 	unk__56j/
 GarageType__Detchd__step10
 
+	unk__56j5
+ GarageType__step9__codes__t2__eq
+	
 	unk__56j0
 GarageType__BuiltIn__step10
 
+	unk__56j5
+ GarageType__step9__codes__t3__eq
+	
 	unk__56j0
 GarageType__MISSING__step10
 
+	unk__56j5
+ GarageType__step9__codes__t4__eq
+	
 	unk__56j0
 GarageType__Basment__step10
 
+	unk__56j5
+ GarageType__step9__codes__t5__eq
+	
 	unk__56j0
 GarageType__CarPort__step10
 
+	unk__56j5
+ GarageType__step9__codes__t6__eq
+	
 	unk__56j/
 GarageType__2Types__step10
 
-	unk__56j.
+	unk__56j/
+GarageFinish__step9__codes
+
+	unk__58j7
+"GarageFinish__step9__codes__t0__eq
+	
+	unk__58j.
 GarageFinish__Unf__step10
 
+	unk__58j7
+"GarageFinish__step9__codes__t1__eq
+	
 	unk__58j.
 GarageFinish__RFn__step10
 
+	unk__58j7
+"GarageFinish__step9__codes__t2__eq
+	
 	unk__58j.
 GarageFinish__Fin__step10
 
+	unk__58j7
+"GarageFinish__step9__codes__t3__eq
+	
 	unk__58j2
 GarageFinish__MISSING__step10
 
-	unk__58j+
+	unk__58j-
+GarageQual__step9__codes
+
+	unk__61j5
+ GarageQual__step9__codes__t0__eq
+	
+	unk__61j+
 GarageQual__TA__step10
 
+	unk__61j5
+ GarageQual__step9__codes__t1__eq
+	
 	unk__61j0
 GarageQual__MISSING__step10
 
+	unk__61j5
+ GarageQual__step9__codes__t2__eq
+	
 	unk__61j+
 GarageQual__Fa__step10
 
+	unk__61j5
+ GarageQual__step9__codes__t3__eq
+	
 	unk__61j+
 GarageQual__Gd__step10
 
+	unk__61j5
+ GarageQual__step9__codes__t4__eq
+	
 	unk__61j+
 GarageQual__Ex__step10
 
+	unk__61j5
+ GarageQual__step9__codes__t5__eq
+	
 	unk__61j+
 GarageQual__Po__step10
 
-	unk__61j+
+	unk__61j-
+GarageCond__step9__codes
+
+	unk__62j5
+ GarageCond__step9__codes__t0__eq
+	
+	unk__62j+
 GarageCond__TA__step10
 
+	unk__62j5
+ GarageCond__step9__codes__t1__eq
+	
 	unk__62j0
 GarageCond__MISSING__step10
 
+	unk__62j5
+ GarageCond__step9__codes__t2__eq
+	
 	unk__62j+
 GarageCond__Fa__step10
 
+	unk__62j5
+ GarageCond__step9__codes__t3__eq
+	
 	unk__62j+
 GarageCond__Gd__step10
 
+	unk__62j5
+ GarageCond__step9__codes__t4__eq
+	
 	unk__62j+
 GarageCond__Po__step10
 
+	unk__62j5
+ GarageCond__step9__codes__t5__eq
+	
 	unk__62j+
 GarageCond__Ex__step10
 
-	unk__62j*
+	unk__62j-
+PavedDrive__step9__codes
+
+	unk__63j5
+ PavedDrive__step9__codes__t0__eq
+	
+	unk__63j*
 PavedDrive__Y__step10
 
+	unk__63j5
+ PavedDrive__step9__codes__t1__eq
+	
 	unk__63j*
 PavedDrive__N__step10
 
+	unk__63j5
+ PavedDrive__step9__codes__t2__eq
+	
 	unk__63j*
 PavedDrive__P__step10
 
-	unk__63j,
+	unk__63j)
+PoolQC__step9__codes
+
+	unk__70j1
+PoolQC__step9__codes__t0__eq
+	
+	unk__70j,
 PoolQC__MISSING__step10
 
+	unk__70j1
+PoolQC__step9__codes__t1__eq
+	
 	unk__70j'
 PoolQC__Gd__step10
 
+	unk__70j1
+PoolQC__step9__codes__t2__eq
+	
 	unk__70j'
 PoolQC__Ex__step10
 
+	unk__70j1
+PoolQC__step9__codes__t3__eq
+	
 	unk__70j'
 PoolQC__Fa__step10
 
-	unk__70j+
+	unk__70j(
+Fence__step9__codes
+
+	unk__71j0
+Fence__step9__codes__t0__eq
+	
+	unk__71j+
 Fence__MISSING__step10
 
+	unk__71j0
+Fence__step9__codes__t1__eq
+	
 	unk__71j)
 Fence__MnPrv__step10
 
+	unk__71j0
+Fence__step9__codes__t2__eq
+	
 	unk__71j)
 Fence__GdPrv__step10
 
+	unk__71j0
+Fence__step9__codes__t3__eq
+	
 	unk__71j(
 Fence__GdWo__step10
 
+	unk__71j0
+Fence__step9__codes__t4__eq
+	
 	unk__71j(
 Fence__MnWw__step10
 
-	unk__71j1
+	unk__71j.
+MiscFeature__step9__codes
+
+	unk__72j6
+!MiscFeature__step9__codes__t0__eq
+	
+	unk__72j1
 MiscFeature__MISSING__step10
 
+	unk__72j6
+!MiscFeature__step9__codes__t1__eq
+	
 	unk__72j.
 MiscFeature__Shed__step10
 
+	unk__72j6
+!MiscFeature__step9__codes__t2__eq
+	
 	unk__72j.
 MiscFeature__Gar2__step10
 
+	unk__72j6
+!MiscFeature__step9__codes__t3__eq
+	
 	unk__72j.
 MiscFeature__Othr__step10
 
+	unk__72j6
+!MiscFeature__step9__codes__t4__eq
+	
 	unk__72j.
 MiscFeature__TenC__step10
 
-	unk__72j)
+	unk__72j+
+SaleType__step9__codes
+
+	unk__76j3
+SaleType__step9__codes__t0__eq
+	
+	unk__76j)
 SaleType__WD__step10
 
+	unk__76j3
+SaleType__step9__codes__t1__eq
+	
 	unk__76j*
 SaleType__New__step10
 
+	unk__76j3
+SaleType__step9__codes__t2__eq
+	
 	unk__76j*
 SaleType__COD__step10
 
+	unk__76j3
+SaleType__step9__codes__t3__eq
+	
 	unk__76j,
 SaleType__ConLD__step10
 
+	unk__76j3
+SaleType__step9__codes__t4__eq
+	
 	unk__76j,
 SaleType__ConLI__step10
 
+	unk__76j3
+SaleType__step9__codes__t5__eq
+	
 	unk__76j,
 SaleType__ConLw__step10
 
+	unk__76j3
+SaleType__step9__codes__t6__eq
+	
 	unk__76j*
 SaleType__CWD__step10
 
+	unk__76j3
+SaleType__step9__codes__t7__eq
+	
 	unk__76j*
 SaleType__Oth__step10
 
+	unk__76j3
+SaleType__step9__codes__t8__eq
+	
 	unk__76j*
 SaleType__Con__step10
 
-	unk__76j2
+	unk__76j0
+SaleCondition__step9__codes
+
+	unk__77j8
+#SaleCondition__step9__codes__t0__eq
+	
+	unk__77j2
 SaleCondition__Normal__step10
 
+	unk__77j8
+#SaleCondition__step9__codes__t1__eq
+	
 	unk__77j3
 SaleCondition__Partial__step10
 
+	unk__77j8
+#SaleCondition__step9__codes__t2__eq
+	
 	unk__77j3
 SaleCondition__Abnorml__step10
 
+	unk__77j8
+#SaleCondition__step9__codes__t3__eq
+	
 	unk__77j2
 SaleCondition__Family__step10
 
+	unk__77j8
+#SaleCondition__step9__codes__t4__eq
+	
 	unk__77j2
 SaleCondition__Alloca__step10
 
+	unk__77j8
+#SaleCondition__step9__codes__t5__eq
+	
 	unk__77j3
 SaleCondition__AdjLand__step10
 
