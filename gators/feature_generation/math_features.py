@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+import operator
+from functools import reduce
+
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
@@ -10,7 +13,8 @@ OPERATION_FUNCTIONS = {
     "mean": lambda cols: pl.mean_horizontal(*cols),
     "minus": lambda cols: pl.reduce(lambda x, y: x - y, cols),
     "mul": lambda cols: pl.reduce(lambda x, y: x * y, cols),
-    "div": lambda cols: pl.reduce(lambda x, y: x / y, cols),
+    # Not pl.reduce: it casts the ratio of integers back to an integer.
+    "div": lambda cols: reduce(operator.truediv, cols),
     "min": lambda cols: pl.min_horizontal(*cols),
     "max": lambda cols: pl.max_horizontal(*cols),
     "std": row_std,

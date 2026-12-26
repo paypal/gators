@@ -203,6 +203,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   midnight; they rounded epoch values toward 1970 instead of down.
 - ONNX graphs of `CastColumns` turn a null string into a null number, and `run_session` accepts
   `Time` columns.
+- **`MathFeatures` division**: `div` keeps the decimals when the columns are integers. 1 / 5 gave 0
+  instead of 0.2. Dividing an integer by 0 now gives infinity, or NaN for 0 / 0, as it does with
+  floats, instead of null.
 - **`MathFeatures` name clash**: two groups whose joined column names are equal, such as
   `["a_b", "c"]` and `["a", "b_c"]`, no longer make `transform` fail.
 - `NumericImputer` ignores NaN when it computes the mean or median. One NaN in a float column made

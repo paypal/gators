@@ -37,7 +37,7 @@ VALUES = {
 }
 GROUP = ["a", "b", "c"]
 OPERATORS = [">", "<", ">=", "<=", "==", "!="]
-MATH = ["sum", "mean", "min", "max", "range", "std", "var", "minus", "mul", "abs_diff"]
+MATH = ["sum", "mean", "min", "max", "range", "std", "var", "minus", "mul", "div", "abs_diff"]
 
 
 def _rules(logic, *ops):
@@ -129,16 +129,6 @@ def test_transformer(name, dtype):
     X = pl.DataFrame(VALUES, schema=dict.fromkeys(GROUP, dtype))
     pipe = Pipeline(steps=[("t", TRANSFORMERS[name]())]).fit(X)
     model = pipeline_to_onnx(pipe, float_datatype="float64", nullable=dtype == pl.Int64)
-    _assert_same(run_session(create_session(model), X), pipe.transform(X))
-
-
-def test_division():
-    # Floats only: Polars' pl.reduce truncates the ratio of integers, the graph does not.
-    X = pl.DataFrame(VALUES, schema=dict.fromkeys(GROUP, pl.Float64)).with_columns(
-        pl.col("b", "c").replace(0, 1)
-    )
-    pipe = Pipeline(steps=[("t", MathFeatures(groups=[GROUP], func=["div"]))]).fit(X)
-    model = pipeline_to_onnx(pipe, float_datatype="float64")
     _assert_same(run_session(create_session(model), X), pipe.transform(X))
 
 

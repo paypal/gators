@@ -50,6 +50,9 @@ Other changes in results
 
 * :class:`~gators.feature_generation_str.Contains` matches substrings literally. Pass ``regex=True`` for
   regular expressions, which cannot be exported to ONNX.
+* :class:`~gators.feature_generation.MathFeatures` keeps the decimals of ``div`` on integer columns: 1 / 5
+  gives 0.2, not 0. Dividing an integer by 0 gives infinity, or NaN for 0 / 0, instead of null. Train again
+  the models that use these features.
 * :class:`~gators.imputers.NumericImputer` ignores NaN when it computes the mean or median.
 * :class:`~gators.imputers.KNNImputer` measures distances on the features each row has, instead of using
   complete rows only.
