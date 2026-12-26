@@ -3,8 +3,7 @@
 
 Uses StringConcat (opset 20) to concatenate string columns with a fixed separator.
 
-Note: null values arrive as '' in ONNX (ORT convention) rather than 'null' as in
-Polars. Tests use non-null data to avoid this discrepancy.
+Nulls arrive as '' in ONNX (ORT convention) and are spelled 'null', as in Polars.
 """
 from __future__ import annotations
 
@@ -12,9 +11,10 @@ import numpy as np
 import polars as pl
 import pytest
 
+from gators.encoders import CountEncoder
 from gators.feature_generation_str import CombineFeatures
 from gators.imputers import StringImputer
-from gators.onnx_converters import pipeline_to_onnx, to_onnx_graph
+from gators.onnx_converters import create_session, pipeline_to_onnx, run_session, to_onnx_graph
 from gators.pipeline import Pipeline
 from .conftest import run_onnx
 
@@ -112,6 +112,34 @@ def test_single_col_group(X):
     out = run_onnx(to_onnx_graph(t), X)
     exp = t.transform(X)
     assert _str_eq(out, exp, "cat1_copy")
+
+
+# ── Nulls ─────────────────────────────────────────────────────────────────────
+
+def test_nulls_are_spelled_like_polars():
+    X = pl.DataFrame({"a": ["x", None, "y", None], "b": [None, "u", "v", None]})
+    t = CombineFeatures(column_groups=[["a", "b"], ["b", "a"]], separator="|").fit(X)
+    exp = t.transform(X)
+    out = run_onnx(to_onnx_graph(t), X)
+    assert exp["a__b"].to_list() == ["x|null", "null|u", "y|v", "null|null"]
+    assert _str_eq(out, exp, "a__b") and _str_eq(out, exp, "b__a")
+
+
+def test_counts_of_categorical_pairs_with_nulls():
+    """Categorical and Enum inputs are fed as strings, and null pairs keep their count."""
+    X = pl.DataFrame({
+        "a": pl.Series(["x", None, "x", None], dtype=pl.Categorical),
+        "b": pl.Series(["u", "u", None, "u"], dtype=pl.Enum(["u", "v"])),
+    })
+    pipe = Pipeline(steps=[
+        ("cf", CombineFeatures(column_groups=[["a", "b"]])),
+        ("count", CountEncoder(subset=["a", "b", "a__b"])),
+    ]).fit(X)
+    exp = pipe.transform(X)
+    out = run_session(create_session(pipeline_to_onnx(pipe)), X)
+    assert exp["a__b"].to_list() == [1, 2, 1, 2]
+    for col in exp.columns:
+        np.testing.assert_allclose(out[col].to_numpy(), exp[col].to_numpy(), atol=1e-6)
 
 
 # ── Numeric passthrough ───────────────────────────────────────────────────────

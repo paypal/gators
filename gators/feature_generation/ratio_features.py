@@ -215,7 +215,9 @@ class RatioFeatures(_BaseTransformer):
         if self.new_column_names is None:
             self.new_column_names = default_names
 
-        self._column_mapping = {d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)}
+        self._column_mapping = {
+            d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)
+        }
 
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
@@ -237,7 +239,9 @@ class RatioFeatures(_BaseTransformer):
         """
         new_columns = []
 
-        for num_col, denom_col in zip(self.numerator_columns, self.denominator_columns, strict=False):
+        for num_col, denom_col in zip(
+            self.numerator_columns, self.denominator_columns, strict=False
+        ):
             default_name = f"{num_col}__div__{denom_col}"
             new_col_name = self._column_mapping[default_name][0]
 

@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import apply_lazily
 
 
 class Split(_BaseTransformer):
@@ -129,9 +130,4 @@ class Split(_BaseTransformer):
                 )
 
         # Apply all columns at once
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns:
-            X = X.drop(self._subset)
-
-        return X
+        return apply_lazily(X, new_columns, self._subset if self.drop_columns else ())

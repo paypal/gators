@@ -12,6 +12,7 @@ from .count_encoder import CountEncoder
 from .hash_encoder import HashEncoder
 from .label_encoder import LabelEncoder
 from .leave_one_out_encoder import LeaveOneOutEncoder
+from .multi_hot_encoder import MultiHotEncoder
 from .onehot_encoder import OneHotEncoder
 from .ordinal_encoder import OrdinalEncoder
 from .rare_category_encoder import RareCategoryEncoder
@@ -24,6 +25,7 @@ __all__ = [
     "CountEncoder",
     "HashEncoder",
     "LeaveOneOutEncoder",
+    "MultiHotEncoder",
     "OneHotEncoder",
     "OrdinalEncoder",
     "RareCategoryEncoder",

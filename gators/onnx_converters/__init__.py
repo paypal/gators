@@ -15,6 +15,7 @@ try:
         _feature_generation_converters,  # noqa: F401
         _feature_generation_dt_converters,  # noqa: F401
         _feature_generation_str_converters,  # noqa: F401
+        _feature_generation_str_ext_converters,  # noqa: F401
         _feature_selection_converters,  # noqa: F401
         _imputer_converters,  # noqa: F401
         _scaler_converters,  # noqa: F401
@@ -70,4 +71,3 @@ __all__ = [
     "to_onnx_graph",
     "to_onnx_nodes",
 ]
-

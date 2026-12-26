@@ -92,7 +92,7 @@ class DropLowCardinality(_BaseTransformer):
             self._to_drop = []
             return self
 
-        counts = X[self._subset].with_columns(pl.all().n_unique()).row(0, named=True)
+        counts = X.select(pl.col(self._subset).n_unique()).row(0, named=True)
         self._to_drop = [col for col, val in counts.items() if val < self.min_count]
         return self
 

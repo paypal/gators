@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from typing import Annotated
 
+import numpy as np
 from pydantic import Field
 
 from ._table_encoder import _digit_codes, _TableEncoder
@@ -51,7 +52,7 @@ class BaseNEncoder(_TableEncoder):
 
     base: Annotated[int, Field(ge=2)] = 2
 
-    def _codes(self, n_levels: int) -> list[tuple[float, ...]]:
+    def _codes(self, n_levels: int) -> np.ndarray:
         return _digit_codes(n_levels, self.base)
 
     def _suffix(self) -> str:

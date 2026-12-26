@@ -521,3 +521,10 @@ def test_interpolate_depends_on_transform_batch():
     imputer = NumericImputer(strategy="interpolate").fit(pl.DataFrame({"A": [1.0, 2.0]}))
     result = imputer.transform(pl.DataFrame({"A": [10.0, None, 30.0]}))
     assert result["A"].to_list() == [10.0, 20.0, 30.0]
+
+
+@pytest.mark.parametrize("strategy, expected", [("mean", 7 / 3), ("median", 2.0), ("min", 1.0)])
+def test_nan_does_not_enter_the_statistic(strategy, expected):
+    X = pl.DataFrame({"A": [1.0, 2.0, 4.0, float("nan"), None]})
+    out = NumericImputer(strategy=strategy).fit_transform(X)
+    assert max(abs(v - expected) for v in out["A"][3:]) < 1e-10

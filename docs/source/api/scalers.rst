@@ -16,3 +16,8 @@ Feature Scalers
 * :class:`~gators.scalers.power_scaler.PowerScaler` - Power transformation
 * :class:`~gators.scalers.standard_scaler.StandardScaler` - Z-score standardization
 * :class:`~gators.scalers.yeo_johnson.YeoJohnson` - Yeo-Johnson power transformation, with given or estimated lambdas
+
+.. toctree::
+   :hidden:
+
+   ../gators.scalers

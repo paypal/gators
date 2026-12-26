@@ -56,9 +56,9 @@ class _ContrastEncoder(_TableEncoder):
     def _contrast(self, n_levels: int) -> np.ndarray:
         """Return the ``n_levels x (n_levels - 1)`` contrast matrix."""
 
-    def _codes(self, n_levels: int) -> list[tuple[float, ...]]:
+    def _codes(self, n_levels: int) -> np.ndarray:
         matrix = self._contrast(n_levels).reshape(n_levels, max(n_levels - 1, 0))
-        return [tuple(float(v) for v in row) for row in matrix]
+        return matrix.astype(np.float64)
 
     def _given_levels(self, col: str) -> list[Any] | None:
         return (self.column_categories or {}).get(col)

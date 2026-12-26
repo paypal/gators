@@ -37,3 +37,13 @@ Group Features
 * :class:`~gators.feature_generation.group_lag_features.GroupLagFeatures` - Generate group-based lag features
 * :class:`~gators.feature_generation.rolling_statistics_features.RollingStatisticsFeatures` - Generate rolling window statistics features
 * :class:`~gators.feature_generation.row_statistics_features.RowStatisticsFeatures` - Generate row-based statistics features
+
+List Columns
+------------
+
+* :class:`~gators.feature_generation.list_features.ListFeatures` - Aggregate list columns (length, sum, mean, contains, ...)
+
+.. toctree::
+   :hidden:
+
+   ../gators.feature_generation

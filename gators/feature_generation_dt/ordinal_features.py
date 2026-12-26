@@ -6,6 +6,7 @@ from pydantic import PrivateAttr, ValidationInfo, field_validator
 
 from ..data_cleaning.cast_columns import _convert_time_zone, _output_is_tz_aware
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
+from ._utils import _add_columns, _days_in_month
 
 COMPONENT_FUNCTIONS: dict[str, Callable] = {
     "century": lambda x: x.dt.century(),
@@ -22,16 +23,14 @@ COMPONENT_FUNCTIONS: dict[str, Callable] = {
     "hour": lambda x: x.dt.hour(),
     "minute": lambda x: x.dt.minute(),
     "second": lambda x: x.dt.second(),
-    # Period boundaries (dt.month_end exists in every polars>=1.0; dt.days_in_month does not)
+    # Period boundaries (_days_in_month falls back to dt.month_end on old polars)
     "month_start": lambda x: x.dt.day() == 1,
-    "month_end": lambda x: x.dt.day() == x.dt.month_end().dt.day(),
+    "month_end": lambda x: x.dt.day() == _days_in_month(x),
     "quarter_start": lambda x: (x.dt.day() == 1) & x.dt.month().is_in([1, 4, 7, 10]),
-    "quarter_end": lambda x: (
-        (x.dt.day() == x.dt.month_end().dt.day()) & x.dt.month().is_in([3, 6, 9, 12])
-    ),
+    "quarter_end": lambda x: (x.dt.day() == _days_in_month(x)) & x.dt.month().is_in([3, 6, 9, 12]),
     "year_start": lambda x: (x.dt.month() == 1) & (x.dt.day() == 1),
     "year_end": lambda x: (x.dt.month() == 12) & (x.dt.day() == 31),
-    "days_in_month": lambda x: x.dt.month_end().dt.day(),
+    "days_in_month": _days_in_month,
 }
 
 
@@ -158,7 +157,7 @@ class OrdinalFeatures(_BaseTransformer):
 
         for col in self._subset:
             dtype = X.schema[col]
-            self._dt_units[col] = dtype.time_unit if hasattr(dtype, 'time_unit') else 'date'
+            self._dt_units[col] = dtype.time_unit if hasattr(dtype, "time_unit") else "date"
 
         self._column_mapping = {
             col: [f"{col}__{comp}" for comp in self.components] for col in self._subset
@@ -181,6 +180,7 @@ class OrdinalFeatures(_BaseTransformer):
         schema = _schema(X)
         convert_tz = bool(self.time_zone or self.source_time_zone)
         datetime_conversions = []
+        sources: dict[str, pl.Expr] = {}
         for col in self._subset:
             dtype = schema[col]
             expr: pl.Expr | None = None
@@ -189,22 +189,22 @@ class OrdinalFeatures(_BaseTransformer):
             if convert_tz and dtype in (pl.String, pl.Datetime):
                 base = expr if expr is not None else pl.col(col)
                 expr = _convert_time_zone(
-                    base, _output_is_tz_aware(base, col, dtype),
-                    self.time_zone, self.source_time_zone,
+                    base,
+                    _output_is_tz_aware(base, col, dtype),
+                    self.time_zone,
+                    self.source_time_zone,
                 )
             if expr is not None:
                 datetime_conversions.append(expr.alias(col))
+            sources[col] = pl.col(col) if expr is None else expr
 
-        if datetime_conversions:
-            X = X.with_columns(datetime_conversions)
-
-        # Build all features in one list to minimize with_columns calls
+        # One lazy query: the parsed column and shared parts (dt.day(), dt.month(), ...)
+        # are computed once across all components.
         all_features = [
-            COMPONENT_FUNCTIONS[comp](pl.col(col)).cast(pl.Float64).alias(f"{col}__{comp}")
+            COMPONENT_FUNCTIONS[comp](sources[col]).cast(pl.Float64).alias(f"{col}__{comp}")
             for col in self._subset
             for comp in self.components
         ]
-
-        X = X.with_columns(all_features)
-
-        return X.drop(self._subset) if (self.drop_columns and self._subset is not None) else X
+        return _add_columns(
+            X, datetime_conversions + all_features, self._subset if self.drop_columns else ()
+        )

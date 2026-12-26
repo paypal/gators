@@ -27,6 +27,7 @@ Replace            : string pass-through for unmatched values cannot be expresse
 HighCardinalityFilter: couldn't identify a stable API across versions.
 DropLowCardinality : similar API instability.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -63,8 +64,7 @@ try:
     from onnx import TensorProto
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "The 'onnx' package is required for ONNX export. "
-        "Install it with: pip install gators[onnx]"
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     ) from exc
 
 
@@ -74,7 +74,9 @@ except ImportError as exc:  # pragma: no cover
 # Identity pass-through for every surviving column.
 
 
-def _identity_passthrough(input_names: dict[str, str], output_names: dict[str, str]) -> tuple[list[onnx.NodeProto], list]:
+def _identity_passthrough(
+    input_names: dict[str, str], output_names: dict[str, str]
+) -> tuple[list[onnx.NodeProto], list]:
     return [
         oh.make_node("Identity", inputs=[v], outputs=[output_names[k]])
         for k, v in input_names.items()
@@ -124,6 +126,7 @@ def _(transformer: CorrelationFilter, input_names, output_names, errors="coerce"
 
 # ── RenameColumns: Identity with changed output tensor names ──────────────────
 
+
 @get_input_onnx_type.register(RenameColumns)
 def _rename_input_onnx_type(transformer: RenameColumns, col: str) -> int:
     # RenameColumns is a pure Identity/rename op: always report the column's CURRENT
@@ -134,6 +137,8 @@ def _rename_input_onnx_type(transformer: RenameColumns, col: str) -> int:
     dtype = getattr(transformer, "_input_dtypes", {}).get(col)
     if dtype in (pl.String, pl.Utf8):
         return TensorProto.STRING
+    if dtype is not None and dtype.is_temporal():
+        return TensorProto.INT64
     return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
 
 
@@ -145,7 +150,9 @@ def _rename_output_onnx_type(transformer: RenameColumns, col: str) -> int:
 
 
 @to_onnx_nodes.register(RenameColumns)
-def _rename_columns_to_onnx_nodes(transformer: RenameColumns, input_names, output_names, errors="coerce"):
+def _rename_columns_to_onnx_nodes(
+    transformer: RenameColumns, input_names, output_names, errors="coerce"
+):
     """Emit Identity(old_tensor) → new_tensor_name for each renamed column."""
     nodes: list[onnx.NodeProto] = []
     for col, in_name in input_names.items():
@@ -157,8 +164,11 @@ def _rename_columns_to_onnx_nodes(transformer: RenameColumns, input_names, outpu
 
 # ── RoundDigits ───────────────────────────────────────────────────────────────
 
+
 @to_onnx_nodes.register(RoundDigits)
-def _round_digits_to_onnx_nodes(transformer: RoundDigits, input_names, output_names, errors="coerce"):
+def _round_digits_to_onnx_nodes(
+    transformer: RoundDigits, input_names, output_names, errors="coerce"
+):
     """Round(Mul(X, 10^n)) / 10^n — same column names (inplace)."""
     nodes: list[onnx.NodeProto] = []
     initializers: list[onnx.TensorProto] = []
@@ -168,8 +178,8 @@ def _round_digits_to_onnx_nodes(transformer: RoundDigits, input_names, output_na
         if col not in subset:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    factor = float(10 ** transformer.n_digits)
-    for col in (transformer._subset or []):
+    factor = float(10**transformer.n_digits)
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -180,7 +190,9 @@ def _round_digits_to_onnx_nodes(transformer: RoundDigits, input_names, output_na
         round_out = f"{p}__round"
         initializers.append(
             onnx.numpy_helper.from_array(
-                np.array([factor], dtype=_onnx_type_to_numpy(get_input_onnx_type(transformer, col))),
+                np.array(
+                    [factor], dtype=_onnx_type_to_numpy(get_input_onnx_type(transformer, col))
+                ),
                 name=factor_init,
             )
         )
@@ -209,6 +221,25 @@ _CAST_DTYPE_TO_ONNX: dict[Any, int] = {
 }
 
 
+def _nullable_integer_target(transformer: CastColumns, src_dtype: Any) -> bool:
+    """Whether a cast to an integer must stay a DOUBLE, because its source may hold nulls."""
+    return (
+        transformer.__dict__.get("_onnx_nullable", False)
+        and transformer.dtype.is_integer()  # type: ignore[attr-defined]
+        and src_dtype is not None
+        and (src_dtype == pl.String or src_dtype.is_integer())
+    )
+
+
+def _replace_nulls(value_name: str, null_name: str, null: str, out_name: str) -> list:
+    """Return the nodes giving the string ``null`` where ``null_name`` holds, else the value."""
+    constant = f"{out_name}__null"
+    return [
+        oh.make_node("Constant", inputs=[], outputs=[constant], value_string=null),
+        oh.make_node("Where", inputs=[null_name, constant, value_name], outputs=[out_name]),
+    ]
+
+
 @get_input_onnx_type.register(CastColumns)
 def _cast_input_onnx_type(transformer: CastColumns, col: str) -> int:
     # Only the CAST TARGET columns need the ORIGINAL fitted dtype (to correctly decide
@@ -219,7 +250,7 @@ def _cast_input_onnx_type(transformer: CastColumns, col: str) -> int:
     # producing an invalid/mismatched ONNX graph.
     subset = set(transformer._subset or [])
     if col in subset:
-        orig = transformer.__dict__.get('_onnx_orig_input_dtypes')
+        orig = transformer.__dict__.get("_onnx_orig_input_dtypes")
         dtype = (orig or getattr(transformer, "_input_dtypes", {})).get(col)
     else:
         dtype = getattr(transformer, "_input_dtypes", {}).get(col)
@@ -229,7 +260,7 @@ def _cast_input_onnx_type(transformer: CastColumns, col: str) -> int:
     if dtype is not None and dtype.is_temporal():
         return TensorProto.INT64
     # bool→string: INT64 with -1=null, 0=false, 1=true for null-safe encoding
-    if dtype == pl.Boolean and transformer.dtype == pl.String:
+    if dtype == pl.Boolean and transformer.dtype == pl.String and col in subset:
         return TensorProto.INT64
     return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
 
@@ -243,17 +274,32 @@ def _cast_output_onnx_type(transformer: CastColumns, col: str) -> int:
     renamed_vals = {name for names in transformer._column_mapping.values() for name in names}
     if (transformer.inplace and col in subset) or col in renamed_vals:
         if transformer.dtype == pl.String:
-            check_dtypes = (transformer.__dict__.get('_onnx_orig_input_dtypes')
-                            or getattr(transformer, "_input_dtypes", {}))
-            src_col = col if transformer.inplace else {
-                v: k for k, values in (transformer._column_mapping or {}).items() for v in values
-            }.get(col, col)
+            check_dtypes = transformer.__dict__.get("_onnx_orig_input_dtypes") or getattr(
+                transformer, "_input_dtypes", {}
+            )
+            src_col = (
+                col
+                if transformer.inplace
+                else {
+                    v: k
+                    for k, values in (transformer._column_mapping or {}).items()
+                    for v in values
+                }.get(col, col)
+            )
             src_dtype = check_dtypes.get(src_col)
             if src_dtype == pl.Boolean:
                 return TensorProto.STRING
             # Integer sources: Cast(→INT64)→Cast(→STRING) — properly supported
-            _int_types = {pl.Int8, pl.Int16, pl.Int32, pl.Int64,
-                          pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
+            _int_types = {
+                pl.Int8,
+                pl.Int16,
+                pl.Int32,
+                pl.Int64,
+                pl.UInt8,
+                pl.UInt16,
+                pl.UInt32,
+                pl.UInt64,
+            }
             if src_dtype in _int_types:
                 return TensorProto.STRING
             # Float sources: coerce to Identity — output type equals input type
@@ -265,6 +311,10 @@ def _cast_output_onnx_type(transformer: CastColumns, col: str) -> int:
         # Unsupported dtype (e.g. Categorical): coerce path also uses Identity; output type = input type.
         if transformer.dtype not in _CAST_DTYPE_TO_ONNX:
             return get_input_onnx_type(transformer, col)
+        orig = transformer.__dict__.get("_onnx_orig_input_dtypes", {})
+        renamed = {v: k for k, values in transformer._column_mapping.items() for v in values}
+        if _nullable_integer_target(transformer, orig.get(renamed.get(col, col))):
+            return TensorProto.DOUBLE
         return _CAST_DTYPE_TO_ONNX.get(transformer.dtype, TensorProto.FLOAT)
     return get_input_onnx_type(transformer, col)
 
@@ -289,9 +339,12 @@ def _cast_columns_to_onnx_nodes(
         # an actual date-string parse, which has no ONNX equivalent (no generic strptime op).
         # transformer.dtype is a polars dtype class at runtime (typed as plain `type` on the model).
         if transformer.dtype.base_type() in (pl.Datetime, pl.Date, pl.Duration, pl.Time):  # type: ignore[attr-defined]
-            check_dtypes = transformer.__dict__.get('_onnx_orig_input_dtypes') or getattr(transformer, "_input_dtypes", {})
+            check_dtypes = transformer.__dict__.get("_onnx_orig_input_dtypes") or getattr(
+                transformer, "_input_dtypes", {}
+            )
             string_sources = [
-                c for c in (transformer._subset or [])
+                c
+                for c in (transformer._subset or [])
                 if check_dtypes.get(c) in (pl.String, pl.Utf8)
             ]
             if string_sources:
@@ -306,7 +359,8 @@ def _cast_columns_to_onnx_nodes(
             source_tz = getattr(transformer, "source_time_zone", None)
             if source_tz not in (None, "UTC"):
                 naive_sources = [
-                    c for c in (transformer._subset or [])
+                    c
+                    for c in (transformer._subset or [])
                     if getattr(check_dtypes.get(c), "time_zone", None) is None
                 ]
                 if naive_sources:
@@ -320,11 +374,24 @@ def _cast_columns_to_onnx_nodes(
             # bool→string: safe via LabelEncoder ("false"/"true")
             # int→string:  Cast(→INT64)→Cast(→STRING) gives "1","2","3" format matching Polars
             # float→string: format mismatch ("1.0" vs "1") — coerce to Identity
-            check_dtypes = transformer.__dict__.get('_onnx_orig_input_dtypes') or getattr(transformer, "_input_dtypes", {})
-            _int_types = {pl.Int8, pl.Int16, pl.Int32, pl.Int64,
-                          pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64}
-            non_bool_non_int = [c for c in (transformer._subset or [])
-                                if check_dtypes.get(c) not in {pl.Boolean} | _int_types]
+            check_dtypes = transformer.__dict__.get("_onnx_orig_input_dtypes") or getattr(
+                transformer, "_input_dtypes", {}
+            )
+            _int_types = {
+                pl.Int8,
+                pl.Int16,
+                pl.Int32,
+                pl.Int64,
+                pl.UInt8,
+                pl.UInt16,
+                pl.UInt32,
+                pl.UInt64,
+            }
+            non_bool_non_int = [
+                c
+                for c in (transformer._subset or [])
+                if check_dtypes.get(c) not in {pl.Boolean} | _int_types
+            ]
             if non_bool_non_int:
                 msg = (
                     f"CastColumns with dtype=String cannot be exported to ONNX for "
@@ -338,12 +405,18 @@ def _cast_columns_to_onnx_nodes(
             subset_set = set(transformer._subset or [])
             for col, in_name in input_names.items():
                 if col not in subset_set and col in output_names:
-                    nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
+                    nodes.append(
+                        oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]])
+                    )
             if not transformer.inplace and not transformer.drop_columns:
-                for col in (transformer._subset or []):
+                for col in transformer._subset or []:
                     if col in input_names and col in output_names:
-                        nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
-            for col in (transformer._subset or []):
+                        nodes.append(
+                            oh.make_node(
+                                "Identity", inputs=[input_names[col]], outputs=[output_names[col]]
+                            )
+                        )
+            for col in transformer._subset or []:
                 if col not in input_names:  # pragma: no cover
                     continue
                 in_name = input_names[col]
@@ -355,18 +428,41 @@ def _cast_columns_to_onnx_nodes(
                 src_dtype = check_dtypes.get(col)
                 if src_dtype == pl.Boolean:
                     # Boolean: INT64 sentinel (-1=null, 0=false, 1=true) → string
-                    nodes.append(oh.make_node(
-                        "LabelEncoder", inputs=[in_name], outputs=[out_name],
-                        domain="ai.onnx.ml",
-                        keys_int64s=[-1, 0, 1],
-                        values_strings=["", "false", "true"],
-                        default_string="",
-                    ))
+                    nodes.append(
+                        oh.make_node(
+                            "LabelEncoder",
+                            inputs=[in_name],
+                            outputs=[out_name],
+                            domain="ai.onnx.ml",
+                            keys_int64s=[-1, 0, 1],
+                            values_strings=["", "false", "true"],
+                            default_string="",
+                        )
+                    )
                 else:
                     # Integer: Cast(any → INT64) → Cast(INT64 → STRING)
                     int_name = f"{in_name}__CastToInt64"
-                    nodes.append(oh.make_node("Cast", inputs=[in_name], outputs=[int_name], to=TensorProto.INT64))
-                    nodes.append(oh.make_node("Cast", inputs=[int_name], outputs=[out_name], to=TensorProto.STRING))
+                    nodes.append(
+                        oh.make_node(
+                            "Cast", inputs=[in_name], outputs=[int_name], to=TensorProto.INT64
+                        )
+                    )
+                    if transformer._input_dtypes.get(col) not in (pl.Float32, pl.Float64):
+                        nodes.append(
+                            oh.make_node(
+                                "Cast", inputs=[int_name], outputs=[out_name], to=TensorProto.STRING
+                            )
+                        )
+                        continue
+                    # Integer fed as floating point: a null is NaN, and a null string is "".
+                    text_name, null_name = f"{out_name}__text", f"{out_name}__is_null"
+                    nodes.append(
+                        oh.make_node(
+                            "Cast", inputs=[int_name], outputs=[text_name], to=TensorProto.STRING
+                        )
+                    )
+                    nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[null_name]))
+                    nodes += _replace_nulls(text_name, null_name, "", out_name)
             return nodes, []
         msg = (
             f"CastColumns with dtype={transformer.dtype!r} cannot be exported to ONNX. "
@@ -384,11 +480,13 @@ def _cast_columns_to_onnx_nodes(
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     if not transformer.inplace and not transformer.drop_columns:
-        for col in (transformer._subset or []):
+        for col in transformer._subset or []:
             if col in input_names and col in output_names:
-                nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
+                nodes.append(
+                    oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]])
+                )
 
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -397,7 +495,30 @@ def _cast_columns_to_onnx_nodes(
         else:
             new_col = transformer._column_mapping.get(col, [col])[0]
             out_name = output_names.get(new_col, new_col)
-        nodes.append(oh.make_node("Cast", inputs=[in_name], outputs=[out_name], to=target_onnx_type))
+        src_dtype = transformer.__dict__.get("_onnx_orig_input_dtypes", {}).get(col)
+        to = target_onnx_type
+        if _nullable_integer_target(transformer, src_dtype):
+            to = TensorProto.DOUBLE
+        if src_dtype == pl.String and to in (TensorProto.FLOAT, TensorProto.DOUBLE):
+            # A null string is "", which ONNX Runtime cannot parse: read it as "nan".
+            code, null_name, text_name = (f"{out_name}__{s}" for s in ("code", "is_null", "text"))
+            nodes.append(
+                oh.make_node(
+                    "LabelEncoder",
+                    inputs=[in_name],
+                    outputs=[code],
+                    domain="ai.onnx.ml",
+                    keys_strings=[""],
+                    values_int64s=[1],
+                    default_int64=0,
+                )
+            )
+            nodes.append(
+                oh.make_node("Cast", inputs=[code], outputs=[null_name], to=TensorProto.BOOL)
+            )
+            nodes += _replace_nulls(in_name, null_name, "nan", text_name)
+            in_name = text_name
+        nodes.append(oh.make_node("Cast", inputs=[in_name], outputs=[out_name], to=to))
 
     return nodes, []
 
@@ -438,11 +559,13 @@ def _rsd_to_onnx_nodes(
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     if not transformer.inplace and not transformer.drop_columns:
-        for col in (transformer._subset or []):
+        for col in transformer._subset or []:
             if col in input_names and col in output_names:
-                nodes.append(oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]]))
+                nodes.append(
+                    oh.make_node("Identity", inputs=[input_names[col]], outputs=[output_names[col]])
+                )
 
-    for col in (transformer._subset or []):
+    for col in transformer._subset or []:
         if col not in input_names:  # pragma: no cover
             continue
         in_name = input_names[col]
@@ -460,7 +583,7 @@ def _rsd_to_onnx_nodes(
         log_abs_name = f"{p}__log_abs"
         log10_name = f"{p}__log10"
         floor_name = f"{p}__floor"
-        exp_name = f"{p}__exp"    # n_digits - 1 - floor(log10(|x|))
+        exp_name = f"{p}__exp"  # n_digits - 1 - floor(log10(|x|))
         ln_exp_name = f"{p}__ln_exp"
         factor_name = f"{p}__factor"
         scaled_name = f"{p}__scaled"
@@ -486,7 +609,9 @@ def _rsd_to_onnx_nodes(
             oh.make_node("Div", inputs=[rounded_name, factor_name], outputs=[result_name]),
             # pass through zero unchanged
             oh.make_node("Equal", inputs=[cast_name, zero_name], outputs=[is_zero_name]),
-            oh.make_node("Where", inputs=[is_zero_name, zero_name, result_name], outputs=[out_name]),
+            oh.make_node(
+                "Where", inputs=[is_zero_name, zero_name, result_name], outputs=[out_name]
+            ),
         ]
 
     return nodes, initializers
@@ -535,6 +660,7 @@ def _literal_replace_nodes(
     output is padded with one empty column so it is at least one column wide,
     and pieces beyond each row's own split count are skipped.
     """
+
     def _str_init(name: str, value: str) -> onnx.TensorProto:
         return oh.make_tensor(name, TensorProto.STRING, [], [value.encode("utf-8")])
 
@@ -569,7 +695,9 @@ def _literal_replace_nodes(
             oh.make_node("Gather", [f"{p}__padded", f"{p}__k"], [f"{p}__piece"], axis=1),
             oh.make_node("Less", [f"{p}__k", f"{p}__nsplit"], [f"{p}__valid"]),
             oh.make_node("StringConcat", [f"{p}__new", f"{p}__piece"], [f"{p}__joined"]),
-            oh.make_node("Where", [f"{p}__valid", f"{p}__joined", f"{p}__empty"], [f"{p}__addition"]),
+            oh.make_node(
+                "Where", [f"{p}__valid", f"{p}__joined", f"{p}__empty"], [f"{p}__addition"]
+            ),
             oh.make_node("StringConcat", [f"{p}__acc_in", f"{p}__addition"], [f"{p}__acc_out"]),
             oh.make_node("Identity", [f"{p}__cond_in"], [f"{p}__cond_out"]),
         ],
@@ -701,10 +829,13 @@ def _sentinel_to_null_to_onnx_nodes(
             initializers.append(oh.make_tensor(fill_init, TensorProto.STRING, [1], [b""]))  # type: ignore[list-item]
             nodes += [
                 oh.make_node(
-                    "LabelEncoder", domain="ai.onnx.ml",
-                    inputs=[in_name], outputs=[mask_i64],
+                    "LabelEncoder",
+                    domain="ai.onnx.ml",
+                    inputs=[in_name],
+                    outputs=[mask_i64],
                     keys_strings=[str(s) for s in sentinels],
-                    values_int64s=[1] * len(sentinels), default_int64=0,
+                    values_int64s=[1] * len(sentinels),
+                    default_int64=0,
                 ),
                 oh.make_node("Cast", inputs=[mask_i64], outputs=[mask_bool], to=TensorProto.BOOL),
                 oh.make_node("Where", inputs=[mask_bool, fill_init, in_name], outputs=[out_name]),
@@ -712,7 +843,9 @@ def _sentinel_to_null_to_onnx_nodes(
         elif onnx_type in (TensorProto.FLOAT, TensorProto.DOUBLE):
             np_dtype = _onnx_type_to_numpy(onnx_type)
             nan_init = f"{prefix}__nan"
-            initializers.append(onnx.numpy_helper.from_array(np.array([np.nan], dtype=np_dtype), name=nan_init))
+            initializers.append(
+                onnx.numpy_helper.from_array(np.array([np.nan], dtype=np_dtype), name=nan_init)
+            )
             mask = ""
             for i, value in enumerate(sentinels):
                 value_init = f"{prefix}__value{i}"
@@ -727,7 +860,9 @@ def _sentinel_to_null_to_onnx_nodes(
                     mask = or_out
                 else:
                     mask = eq_out
-            nodes.append(oh.make_node("Where", inputs=[mask, nan_init, in_name], outputs=[out_name]))
+            nodes.append(
+                oh.make_node("Where", inputs=[mask, nan_init, in_name], outputs=[out_name])
+            )
         else:
             if errors == "raise":
                 raise OnnxNotSupportedError(

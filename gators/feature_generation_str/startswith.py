@@ -83,7 +83,10 @@ class Startswith(_BaseTransformer):
             Transformed DataFrame.
         """
         transformations = [
-            pl.col(col).str.starts_with(substring).cast(pl.Float64).alias(f"{col}__startswith_{substring}")
+            pl.col(col)
+            .str.starts_with(substring)
+            .cast(pl.Float64)
+            .alias(f"{col}__startswith_{substring}")
             for col, substrings in self.startswith_dict.items()
             for substring in substrings
         ]

@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 import polars as pl
 
-from ._base_encoder import _BaseEncoder
+from ..transformer._weights import weighted_rows
+from ._base_encoder import COUNT, _BaseEncoder, _category_counts, _count_threshold
 
 
 class CountEncoder(_BaseEncoder):
@@ -121,7 +124,9 @@ class CountEncoder(_BaseEncoder):
 
     normalize: bool = False
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "CountEncoder":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "CountEncoder":
         """Fit the transformer by computing count statistics for each category.
 
         Parameters
@@ -130,12 +135,19 @@ class CountEncoder(_BaseEncoder):
             Input DataFrame with categorical columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. A ``min_count`` above 1
+            is then compared with the total weight of a category.
 
         Returns
         -------
         CountEncoder
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
                 col
@@ -143,12 +155,14 @@ class CountEncoder(_BaseEncoder):
                 if dtype.base_type() in self._CAT_DTYPES
             ]
         self.mapping_ = {
-            col: dict(zip(d[col].to_list(), d["count"].to_list(), strict=False))
-            for col in self._subset
-            if not (d := X[col].value_counts()).is_empty()
+            col: dict(zip(d[col].to_list(), d[COUNT].to_list(), strict=False))
+            for col, d in zip(
+                self._subset, _category_counts(X, self._subset, weights=weights), strict=True
+            )
+            if not d.is_empty()
         }
-        min_threshold_count = self.min_count if self.min_count >= 1 else self.min_count * len(X)
-        n = len(X)
+        n = float(weights.sum()) if weights is not None else len(X)
+        min_threshold_count = _count_threshold(self.min_count, n)
         self.mapping_ = {
             col: {
                 k: (v / n if self.normalize else v)

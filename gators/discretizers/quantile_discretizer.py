@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 import numpy as np
 import polars as pl
 from pydantic import field_validator
 
+from ..transformer._weights import weighted_quantiles, weighted_rows
 from ._base_discretizer import _BaseDiscretizer, deduplicate_bins, generate_labels
 
 
@@ -135,7 +138,9 @@ class QuantileDiscretizer(_BaseDiscretizer):
             raise ValueError("handle_duplicates must be 'drop' or 'raise'")
         return handle_duplicates
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "QuantileDiscretizer":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "QuantileDiscretizer":
         """Fit the discretizer by computing quantile-based bin boundaries.
 
         Parameters
@@ -144,12 +149,18 @@ class QuantileDiscretizer(_BaseDiscretizer):
             Input DataFrame with numeric columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         QuantileDiscretizer
             The fitted discretizer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         # Identify numeric columns if not specified
         if not self._subset:
             self._subset = [
@@ -168,43 +179,28 @@ class QuantileDiscretizer(_BaseDiscretizer):
         # Learn bins for each column
         self._bins = {}
 
-        # Build expressions to compute all quantiles for all columns in a single pass
-        quantile_expressions = []
-        for col in self._subset:
-            for i, q in enumerate(quantiles_to_use):
-                quantile_expressions.append(pl.col(col).quantile(q).alias(f"{col}__q{i}"))
+        # One list-valued quantile per column: polars sorts each column once (in parallel)
+        # instead of once per quantile.
+        rows: Any = ()
+        if weights is not None:
+            rows = [weighted_quantiles(X[col], weights, quantiles_to_use) for col in self._subset]
+        elif self._subset:
+            rows = X.select([pl.col(col).quantile(quantiles_to_use) for col in self._subset]).row(0)
 
-        # Compute all quantiles in a single select() operation
-        if quantile_expressions:
-            quantile_dict = X.select(quantile_expressions).to_dict()
+        for col, values in zip(self._subset, rows, strict=True):
+            quantile_values = [v for v in values if v is not None and not np.isnan(v)]
 
-            # Parse results back into bins structure
-            for col in self._subset:
-                quantile_values = []
-                for i in range(len(quantiles_to_use)):
-                    alias = f"{col}__q{i}"
-                    val = quantile_dict[alias][0]  # First (and only) row
-                    if val is not None and not (isinstance(val, float) and np.isnan(val)):
-                        quantile_values.append(val)
+            # Handle duplicates
+            if len(quantile_values) != len(set(quantile_values)):
+                if self.handle_duplicates == "raise":
+                    raise ValueError(
+                        f"Column '{col}' has duplicate quantile values. "
+                        "Consider using fewer bins or set handle_duplicates='drop'."
+                    )
+                # Drop duplicates (sorted below)
+                quantile_values = list(set(quantile_values))
 
-                # Handle duplicates
-                if len(quantile_values) != len(set(quantile_values)):
-                    if self.handle_duplicates == "raise":
-                        raise ValueError(
-                            f"Column '{col}' has duplicate quantile values. "
-                            "Consider using fewer bins or set handle_duplicates='drop'."
-                        )
-                    else:
-                        # Drop duplicates while maintaining order
-                        seen = set()
-                        unique_values = []
-                        for val in quantile_values:
-                            if val not in seen:
-                                seen.add(val)
-                                unique_values.append(val)
-                        quantile_values = unique_values
-
-                self._bins[col] = sorted(quantile_values)
+            self._bins[col] = sorted(quantile_values)
 
         self._bins = deduplicate_bins(self._bins, self.rounding)
         # Generate labels

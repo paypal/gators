@@ -162,7 +162,9 @@ class CombineFeatures(_BaseTransformer):
 
         if not self.new_column_names:
             self.new_column_names = default_names
-        self._column_mapping = {d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)}
+        self._column_mapping = {
+            d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)
+        }
 
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names

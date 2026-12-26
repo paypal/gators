@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
+import math
+from typing import Any
+
 import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._weights import weighted_quantiles, weighted_rows
 
 
 class RobustScaler(_BaseTransformer):
@@ -75,7 +79,9 @@ class RobustScaler(_BaseTransformer):
             raise ValueError(f"quantile_range must satisfy 0.0 <= q_low < q_high <= 1.0, got {v}")
         return v
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "RobustScaler":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "RobustScaler":
         """Compute median and quantile-range scale for each column.
 
         Parameters
@@ -84,31 +90,44 @@ class RobustScaler(_BaseTransformer):
             Input DataFrame to fit.
         y : pl.Series, default=None
             Not used; present for sklearn compatibility.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         RobustScaler
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
-                col
-                for col, dtype in zip(X.columns, X.dtypes, strict=False)
-                if dtype.is_numeric()
+                col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype.is_numeric()
             ]
 
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__robust_quantile_scale"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         q_low, q_high = self.quantile_range
         stat_exprs = []
-        for col in self._subset:
+        for col in self._subset if weights is None else []:
             stat_exprs.append(pl.col(col).median().alias(f"{col}__median"))
             stat_exprs.append(pl.col(col).quantile(q_low).alias(f"{col}__q_low"))
             stat_exprs.append(pl.col(col).quantile(q_high).alias(f"{col}__q_high"))
 
-        stats = X.select(stat_exprs).row(0)
+        if weights is None:
+            stats = X.select(stat_exprs).row(0)
+        else:
+            stats = tuple(
+                None if math.isnan(value) else value
+                for col in self._subset
+                for value in weighted_quantiles(X[col], weights, [0.5, q_low, q_high]).tolist()
+            )
 
         self._median = {}
         self._scale = {}
@@ -166,6 +185,7 @@ class RobustScaler(_BaseTransformer):
         pl.DataFrame
             DataFrame with columns restored to their original scale.
         """
+
         def _inv_expr(scaled_col: str, orig_col: str) -> pl.Expr:
             scale = self._scale[orig_col]
             median = self._median[orig_col]

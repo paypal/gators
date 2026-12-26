@@ -1023,3 +1023,127 @@ def test_like_and_filter_target_helpers():
     assert _like(pl.DataFrame(), other) is other
     y = pl.DataFrame({"y": [1, 2]})
     assert_frame_equal(_filter_target(y, pl.Series([True, False])), pl.DataFrame({"y": [1]}))
+
+
+_SUPERVISED = [
+    ("gators.encoders", "TargetEncoder"),
+    ("gators.encoders", "CatBoostEncoder"),
+    ("gators.encoders", "LeaveOneOutEncoder"),
+    ("gators.encoders", "WOEEncoder"),
+    ("gators.feature_selection", "InformationValueSelector"),
+    ("gators.feature_selection", "MutualInformationSelector"),
+]
+
+
+@pytest.mark.parametrize("module, name", _SUPERVISED)
+@pytest.mark.parametrize("to_target", [
+    lambda y: y.to_numpy(), lambda y: y.to_list(), lambda y: tuple(y), lambda y: y.to_pandas(),
+], ids=["numpy", "list", "tuple", "pandas"])
+def test_array_like_y_matches_series_y(module, name, to_target):
+    """fit and fit_transform accept the array-like y that sklearn tools pass."""
+    import importlib
+
+    cls = getattr(importlib.import_module(module), name)
+    rng = np.random.default_rng(0)
+    X = pl.DataFrame({
+        "a": rng.normal(size=60), "b": rng.normal(size=60), "c": rng.choice(["x", "y", "z"], 60),
+    })
+    y = (X["a"] > 0).cast(pl.Int64)
+    expected = cls().fit(X, y).transform(X)
+    assert_frame_equal(cls().fit(X, to_target(y)).transform(X), expected)
+    assert_frame_equal(cls().fit(X, y=to_target(y)).transform(X), expected)
+    assert_frame_equal(cls().fit_transform(X, to_target(y)), cls().fit_transform(X, y))
+
+
+def test_grid_search_with_numpy_y_and_target_encoder():
+    from gators.encoders import TargetEncoder
+
+    rng = np.random.default_rng(0)
+    X = pl.DataFrame({"a": rng.normal(size=90), "c": rng.choice(["x", "y", "z"], 90)})
+    y = (X["a"] > 0).cast(pl.Int8).to_numpy()
+    pipe = SkPipeline([
+        ("prep", Pipeline(steps=[("enc", TargetEncoder(subset=["c"], cv=3))])),
+        ("model", LogisticRegression()),
+    ])
+    search = GridSearchCV(pipe, {"model__C": [0.1, 1.0]}, cv=3).fit(X, y)
+    assert search.best_params_["model__C"] in (0.1, 1.0)
+
+
+class TestPerFitCaches:
+    """Schema-check and feature-name caches stay correct across refits and edits."""
+
+    X = pl.DataFrame({"a": [1.0, 2.0, 3.0], "b": [4.0, 5.0, 6.0]})
+
+    def test_schema_drift_after_cached_pass_still_raises(self):
+        scaler = StandardScaler().fit(self.X)
+        scaler.transform(self.X)  # caches this schema as valid
+        with pytest.raises(SchemaError, match="different dtype"):
+            scaler.transform(self.X.with_columns(pl.col("a").cast(pl.Int64)))
+        with pytest.raises(SchemaError, match="missing"):
+            scaler.transform(self.X.drop("a"))
+        scaler.transform(self.X)
+
+    def test_lazy_schema_drift_after_cached_pass_still_raises(self):
+        scaler = StandardScaler().fit(self.X)
+        scaler.transform(self.X.lazy())
+        with pytest.raises(SchemaError):
+            scaler.transform(self.X.lazy().with_columns(pl.col("a").cast(pl.Int64)))
+
+    def test_refit_on_other_schema_resets_schema_cache(self):
+        scaler = StandardScaler().fit(self.X)
+        scaler.transform(self.X)
+        X_int = self.X.cast(pl.Int64)
+        scaler.fit(X_int)
+        scaler.transform(X_int)
+        with pytest.raises(SchemaError):
+            scaler.transform(self.X)
+
+    def test_feature_names_follow_refit_and_set_params(self):
+        poly = PolynomialFeatures(subset=["a", "b"], degree=2).fit(self.X)
+        names = poly.get_feature_names_out()
+        assert poly.get_feature_names_out() == names
+        poly.set_params(degree=3).fit(self.X)
+        assert poly.get_feature_names_out() == poly.transform(self.X).columns
+        assert len(poly.get_feature_names_out()) > len(names)
+        drop = DropColumns(subset=["a"]).fit(self.X)
+        assert drop.get_feature_names_out() == ["b"]
+        drop.fit(self.X.with_columns(c=pl.lit(1.0)))
+        assert drop.get_feature_names_out() == ["b", "c"]
+
+    def test_feature_names_cache_returns_a_copy(self):
+        drop = DropColumns(subset=["a"]).fit(self.X)
+        drop.get_feature_names_out().append("oops")
+        assert drop.get_feature_names_out() == ["b"]
+
+    def test_private_attribute_write_invalidates_cache(self):
+        scaler = StandardScaler().fit(self.X)
+        scaler.get_feature_names_out()
+        scaler.transform(self.X)
+        scaler._input_dtypes = {"a": pl.Int64, "b": pl.Float64}
+        with pytest.raises(SchemaError):
+            scaler.transform(self.X)
+
+    def test_pipeline_feature_names_follow_step_changes(self):
+        pipe = Pipeline(steps=[("drop", DropColumns(subset=["a"]))]).fit(self.X)
+        assert pipe.get_feature_names_out() == ["b"]
+        pipe.steps[0][1].fit(self.X.with_columns(c=pl.lit(1.0)))
+        pipe.steps[0][1]._subset = ["b"]
+        assert pipe.get_feature_names_out() == ["a"]
+
+    def test_unpickle_without_cache_attributes(self):
+        scaler = StandardScaler().fit(self.X)
+        state = scaler.__getstate__()
+        for name in ("_schema_cache", "_feature_names_cache"):
+            state["__pydantic_private__"].pop(name)
+        restored = StandardScaler.__new__(StandardScaler)
+        restored.__setstate__(state)
+        assert_frame_equal(restored.transform(self.X), scaler.transform(self.X))
+        assert restored.get_feature_names_out() == ["a", "b"]
+
+    def test_set_output_pandas_does_not_recurse(self):
+        pd = pytest.importorskip("pandas")
+        scaler = StandardScaler().fit(self.X).set_output(transform="pandas")
+        out = scaler.transform(self.X)
+        assert isinstance(out, pd.DataFrame)
+        assert list(out.columns) == ["a", "b"]
+        assert scaler._sklearn_output_config == {"transform": "pandas"}

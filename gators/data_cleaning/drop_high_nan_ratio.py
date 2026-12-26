@@ -84,8 +84,15 @@ class DropHighNaNRatio(_BaseTransformer):
         """
         if not self._subset:
             self._subset = list(X.columns)
-        ratios = X[self._subset].with_columns(pl.all().is_null()).mean().row(0, named=True)
-        self._to_drop = [col for col, ratio in ratios.items() if ratio >= self.max_ratio]
+        if X.height == 0:
+            # No rows, no evidence about missingness: drop nothing.
+            self._to_drop = []
+            return self
+        # null_count is stored metadata: no per-row work.
+        null_counts = X.select(pl.col(self._subset).null_count()).row(0, named=True)
+        self._to_drop = [
+            col for col, n_null in null_counts.items() if n_null / X.height >= self.max_ratio
+        ]
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:

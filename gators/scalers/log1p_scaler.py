@@ -150,7 +150,9 @@ class Log1pScaler(_BaseTransformer):
 
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__{suffix}"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:

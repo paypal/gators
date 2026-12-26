@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import NonNegativeInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import apply_lazily
 
 
 class SplitExtract(_BaseTransformer):
@@ -87,9 +88,7 @@ class SplitExtract(_BaseTransformer):
             Fitted transformer instance.
         """
         by_clean = self.by.replace(" ", "_")
-        self._column_mapping = {
-            col: [f"{col}__split_{by_clean}_{self.n}"] for col in self._subset
-        }
+        self._column_mapping = {col: [f"{col}__split_{by_clean}_{self.n}"] for col in self._subset}
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names
         }
@@ -108,21 +107,13 @@ class SplitExtract(_BaseTransformer):
         pl.DataFrame
             Transformed DataFrame.
         """
-        # Split and extract in a single expression using a subquery approach
-        new_columns = []
         by = self.by.replace(" ", "_")
-        for col in self._subset:
-            split_expr = pl.col(col).str.split(by=self.by)
-            new_columns.append(
-                pl.when(split_expr.list.len() > self.n)
-                .then(split_expr.list.get(self.n))
-                .otherwise(None)
-                .alias(f"{col}__split_{by}_{self.n}")
-            )
+        new_columns = [
+            pl.col(col)
+            .str.split(by=self.by)
+            .list.get(self.n, null_on_oob=True)
+            .alias(f"{col}__split_{by}_{self.n}")
+            for col in self._subset
+        ]
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns:
-            X = X.drop(self._subset)
-
-        return X
+        return apply_lazily(X, new_columns, self._subset if self.drop_columns else ())

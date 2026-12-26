@@ -21,11 +21,19 @@ With ONNX export support:
 
     pip install "gators[onnx]"
 
-With tree-based discretizer support (LightGBM):
+To also run exported string transformers such as ``NGram`` or ``Length`` (Python 3.13 or older):
 
 .. code-block:: bash
 
-    pip install "gators[tree]"
+    pip install "gators[onnx-extensions]"
+
+With automatic training of XGBoost and LightGBM models:
+
+.. code-block:: bash
+
+    pip install "gators[automl]"
+
+The ``tree`` extra is kept for compatibility only: ``TreeBasedDiscretizer`` no longer needs LightGBM.
 
 With all optional dependencies:
 
@@ -76,5 +84,6 @@ Gators automatically installs the following core dependencies:
 Optional Dependencies
 ---------------------
 
-* **onnx** >= 1.14 + **onnxruntime** >= 1.16 — ONNX export (``pip install "gators[onnx]"``)
-* **lightgbm** >= 4.0 — :class:`~gators.discretizers.TreeBasedDiscretizer` (``pip install "gators[tree]"``)
+* **onnx** >= 1.14 + **onnxruntime** >= 1.16 + **onnxmltools** >= 1.13 — ONNX export (``pip install "gators[onnx]"``)
+* **xgboost** >= 2.0 + **lightgbm** >= 4.0 — :class:`~gators.automl.AutoGBT` (``pip install "gators[automl]"``)
+* **onnxruntime-extensions** >= 0.13 — running the exported string transformers that need its custom ops (``pip install "gators[onnx-extensions]"``)

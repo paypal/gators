@@ -132,3 +132,25 @@ class TestPSIFilter:
         selector = PSIFilter(reference_df=reference_df, threshold=0.1)
         selector.fit(current)
         assert selector.psi_scores_["a"] == 0.0
+
+
+def test_batched_scores_match_single_column_psi():
+    from gators.feature_selection.psi_filter import _compute_psi
+
+    ref = pl.DataFrame(
+        {
+            "a": [float(i % 13) for i in range(200)],
+            "b": [float(i) if i % 5 else None for i in range(200)],
+            "c": [i % 3 for i in range(200)],
+        }
+    )
+    cur = pl.DataFrame(
+        {
+            "a": [float(i % 7) for i in range(150)],
+            "b": [float(i) * 1.5 if i % 4 else None for i in range(150)],
+            "c": [i % 4 for i in range(150)],
+        }
+    )
+    scores = PSIFilter(reference_df=ref, threshold=0.2).fit(cur).psi_scores_
+    for col in ref.columns:
+        assert scores[col] == pytest.approx(_compute_psi(ref[col], cur[col]))

@@ -11,6 +11,7 @@ PCA, TruncatedSVD : Cast → Unsqueeze → Concat to [N, p] → MatMul(W) → Ad
 (PCA folds centring and whitening into them). The computation runs in DOUBLE
 when any input column is DOUBLE, otherwise in FLOAT.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -30,8 +31,7 @@ try:
     from onnx import TensorProto
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "The 'onnx' package is required for ONNX export. "
-        "Install it with: pip install gators[onnx]"
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     ) from exc
 
 

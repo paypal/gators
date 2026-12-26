@@ -15,11 +15,11 @@ def sample_business_data():
     return pl.DataFrame(
         {
             "timestamp": [
-                datetime(2024, 1, 15, 8, 0),  # Monday (1), before business hours
-                datetime(2024, 1, 15, 10, 30),  # Monday (1), during business hours
-                datetime(2024, 1, 15, 18, 0),  # Monday (1), after business hours
-                datetime(2024, 1, 20, 10, 0),  # Saturday (6), weekend
-                datetime(2024, 1, 22, 14, 0),  # Monday (1), during hours
+                datetime(2024, 1, 15, 8, 0),  # Monday (0), before business hours
+                datetime(2024, 1, 15, 10, 30),  # Monday (0), during business hours
+                datetime(2024, 1, 15, 18, 0),  # Monday (0), after business hours
+                datetime(2024, 1, 20, 10, 0),  # Saturday (5), weekend
+                datetime(2024, 1, 22, 14, 0),  # Monday (0), during hours
             ],
             "value": [100, 200, 300, 400, 500],
         }
@@ -131,10 +131,10 @@ def test_custom_weekend_days():
     X = pl.DataFrame(
         {
             "timestamp": [
-                datetime(2024, 1, 15, 10, 0),  # Monday (1)
-                datetime(2024, 1, 19, 10, 0),  # Friday (5) (custom weekend)
-                datetime(2024, 1, 20, 10, 0),  # Saturday (6) (custom weekend)
-                datetime(2024, 1, 21, 10, 0),  # Sunday (7) (regular day)
+                datetime(2024, 1, 15, 10, 0),  # Monday (0)
+                datetime(2024, 1, 19, 10, 0),  # Friday (4) (custom weekend)
+                datetime(2024, 1, 20, 10, 0),  # Saturday (5) (custom weekend)
+                datetime(2024, 1, 21, 10, 0),  # Sunday (6) (regular day)
             ],
             "value": [1, 2, 3, 4],
         }
@@ -142,12 +142,31 @@ def test_custom_weekend_days():
 
     transformer = BusinessTimeFeatures(
         subset=["timestamp"],
-        weekend_days=[5, 6],  # Friday and Saturday (polars weekday: 1=Mon, 7=Sun)
+        weekend_days=[4, 5],  # Friday and Saturday (0=Monday, 6=Sunday)
         features=["is_business_day"],
     )
     result = transformer.fit_transform(X)
 
     assert result["timestamp__is_business_day"].to_list() == [True, False, False, True]
+
+
+def test_default_weekend_is_saturday_and_sunday():
+    """The default weekend_days=[5, 6] means Saturday and Sunday (0=Monday)."""
+    # 2024-01-15 is a Monday: one row per day of the week, Monday to Sunday
+    X = pl.DataFrame({"timestamp": [datetime(2024, 1, 15 + d, 10, 0) for d in range(7)]})
+    result = BusinessTimeFeatures(subset=["timestamp"], features=["is_business_day"]).fit_transform(
+        X
+    )
+
+    assert result["timestamp__is_business_day"].to_list() == [
+        True,
+        True,
+        True,
+        True,
+        True,
+        False,
+        False,
+    ]
 
 
 def test_drop_columns_true(sample_business_data):

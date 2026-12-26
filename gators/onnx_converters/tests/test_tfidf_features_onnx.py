@@ -181,3 +181,12 @@ def test_e7_in_pipeline_drop_columns():
     assert "text" not in out
     for col in exp.columns:
         np.testing.assert_allclose(out[col].astype(float), exp[col].to_numpy(allow_copy=True), atol=1e-5)
+
+
+def test_colliding_term_names_are_deduplicated():
+    # "error" and "error!" both sanitise to "error"; the second gets a "__2" suffix.
+    X = pl.DataFrame({"text": ["error here", "error! there", "error again", "error! now"]})
+    t = TfidfFeatures(subset=["text"], max_features=2).fit(X)
+    assert t._column_mapping["text"] == ["text__tfidf_error", "text__tfidf_error__2"]
+    out = run_onnx(to_onnx_graph(t), X)
+    _check(out, t.transform(X))

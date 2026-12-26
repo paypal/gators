@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Literal
+from typing import Any, Literal
 
 import polars as pl
 
-from ._base_encoder import _BaseEncoder
+from ..transformer._weights import WEIGHT, weighted_mean, weighted_rows
+from ._base_encoder import COUNT, _BaseEncoder, _category_counts, _count_threshold, _per_column
 
 
 class OrdinalEncoder(_BaseEncoder):
@@ -113,7 +114,9 @@ class OrdinalEncoder(_BaseEncoder):
     encoding_method: Literal["frequency", "ordered"] = "frequency"
     column_categories: dict[str, list[str]] | None = None
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "OrdinalEncoder":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "OrdinalEncoder":
         """Fit the transformer by computing the ordinal mapping of each column.
 
         Parameters
@@ -122,18 +125,27 @@ class OrdinalEncoder(_BaseEncoder):
             Input DataFrame with categorical columns.
         y : pl.Series, default=None
             Target series. Required by ``encoding_method="ordered"``, otherwise unused.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. A ``min_count`` above 1
+            is then compared with the total weight of a category.
 
         Returns
         -------
         OrdinalEncoder
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         given = self.column_categories or {}
         if not self._subset:
             self._subset = (
                 list(given)
                 if given
-                else [col for col, dtype in X.schema.items() if dtype.base_type() in self._CAT_DTYPES]
+                else [
+                    col for col, dtype in X.schema.items() if dtype.base_type() in self._CAT_DTYPES
+                ]
             )
         extra = [col for col in given if col not in self._subset]
         if extra:
@@ -143,28 +155,40 @@ class OrdinalEncoder(_BaseEncoder):
             raise ValueError(
                 "OrdinalEncoder(encoding_method='ordered') requires a target 'y' in fit()."
             )
-        n = len(X)
-        threshold = self.min_count if self.min_count >= 1 else self.min_count * n
-        self.mapping_ = {}
-        for col in self._subset:
-            if col in given:
-                categories = list(given[col])
-            elif self.encoding_method == "ordered":
-                assert y is not None
+        n = float(weights.sum()) if weights is not None else len(X)
+        threshold = _count_threshold(self.min_count, n)
+        if self.encoding_method == "ordered" and learned:
+            assert y is not None
+            X_y = X.select(learned).with_columns(pl.Series("__target__", y))
+            mean, count = pl.col("__target__").mean(), pl.len()
+            if weights is not None:
+                X_y = X_y.with_columns(weights)
+                mean, count = weighted_mean(pl.col("__target__")), pl.col(WEIGHT).sum()
+            kept = [WEIGHT] if weights is not None else []
+
+            def query(lf: pl.LazyFrame, col: str) -> pl.LazyFrame:
                 key = pl.col(col)
                 if X.schema[col].base_type() in (pl.Categorical, pl.Enum):
                     key = key.cast(pl.String)
-                stats = (
-                    X.select(key, pl.Series("__target__", y))
+                return (
+                    lf.select(key, "__target__", *kept)
                     .group_by(col)
-                    .agg(pl.col("__target__").mean().alias("mean"), pl.len().alias("count"))
-                    .filter(pl.col("count") >= threshold)
-                    .sort(["mean", col], nulls_last=True)
+                    .agg(mean.alias("__mean__"), count.alias(COUNT))
+                    .filter(pl.col(COUNT) >= threshold)
+                    .sort(["__mean__", col], nulls_last=True)
                 )
-                categories = stats[col].to_list()
-            else:
-                counts = X[col].value_counts().sort(["count", col])
-                categories = counts.filter(pl.col("count") >= threshold)[col].to_list()
+
+            stats = dict(zip(learned, _per_column(X_y, learned, query), strict=True))
+        else:
+            stats = {
+                col: d.sort([COUNT, col]).filter(pl.col(COUNT) >= threshold)
+                for col, d in zip(
+                    learned, _category_counts(X, learned, weights=weights), strict=True
+                )
+            }
+        self.mapping_ = {}
+        for col in self._subset:
+            categories = list(given[col]) if col in given else stats[col][col].to_list()
             self.mapping_[col] = {cat: float(i) for i, cat in enumerate(categories, start=1)}
         self._column_mapping = {col: [f"{col}__ordinal_enc"] for col in self._subset}
         targeted = (

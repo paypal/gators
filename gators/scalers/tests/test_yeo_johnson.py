@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
@@ -24,11 +25,11 @@ def test_transform_default():
             pl.when(pl.col("A") >= 0)
             .then(pl.col("A").log1p())
             .otherwise(-((-pl.col("A") + 1) ** 2 - 1) / 2)
-            .alias("A__yeojonhson"),
+            .alias("A__yeojohnson"),
             pl.when(pl.col("B") >= 0)
             .then(((pl.col("B") + 1) ** 2 - 1) / 2)
             .otherwise(-(-pl.col("B")).log1p())
-            .alias("B__yeojonhson"),
+            .alias("B__yeojohnson"),
         ]
     ).drop(["A", "B"])
 
@@ -53,7 +54,7 @@ def test_transform_subset_columns():
             pl.when(pl.col("A") >= 0)
             .then(pl.col("A").log1p())
             .otherwise(-((-pl.col("A") + 1) ** 2 - 1) / 2)
-            .alias("A__yeojonhson")
+            .alias("A__yeojohnson")
         ]
     ).drop(["A"])
 
@@ -78,11 +79,11 @@ def test_transform_drop_columns_false():
             pl.when(pl.col("A") >= 0)
             .then(pl.col("A").log1p())
             .otherwise(-((-pl.col("A") + 1) ** 2 - 1) / 2)
-            .alias("A__yeojonhson"),
+            .alias("A__yeojohnson"),
             pl.when(pl.col("B") >= 0)
             .then(((pl.col("B") + 1) ** 2 - 1) / 2)
             .otherwise(-(-pl.col("B")).log1p())
-            .alias("B__yeojonhson"),
+            .alias("B__yeojohnson"),
         ]
     )
 
@@ -103,7 +104,7 @@ def test_transform_lambda_zero(sample_data):
             pl.when(pl.col("A") >= 0)
             .then(pl.col("A").log1p())
             .otherwise(-((-pl.col("A") + 1) ** 2 - 1) / 2)
-            .alias("A__yeojonhson")
+            .alias("A__yeojohnson")
         ]
     )
     assert_frame_equal(transformed_X, expected_X)
@@ -118,7 +119,7 @@ def test_transform_lambda_two(sample_data):
             pl.when(pl.col("A") >= 0)
             .then(((pl.col("A") + 1) ** 2 - 1) / 2)
             .otherwise(-(-pl.col("A")).log1p())
-            .alias("A__yeojonhson")
+            .alias("A__yeojohnson")
         ]
     )
     assert_frame_equal(transformed_X, expected_X)
@@ -133,7 +134,7 @@ def test_transform_lambda_non_zero_non_two(sample_data):
             pl.when(pl.col("A") >= 0)
             .then(((pl.col("A") + 1) ** 1.5 - 1) / 1.5)
             .otherwise(-((-pl.col("A") + 1) ** 0.5 - 1) / 0.5)
-            .alias("A__yeojonhson")
+            .alias("A__yeojohnson")
         ]
     )
     assert_frame_equal(transformed_X, expected_X)
@@ -149,7 +150,7 @@ def test_yeojohnson_inplace_true_default():
     result = scaler.transform(X)
     assert "A" in result.columns
     assert "B" in result.columns
-    assert "A__yeojonhson" not in result.columns
+    assert "A__yeojohnson" not in result.columns
 
 
 def test_yeojohnson_inplace_true_lambda_zero():
@@ -157,7 +158,7 @@ def test_yeojohnson_inplace_true_lambda_zero():
     scaler = YeoJohnson(lambdas={"A": 0}).fit(X)
     result = scaler.transform(X)
     assert result.columns == ["A"]
-    assert "A__yeojonhson" not in result.columns
+    assert "A__yeojohnson" not in result.columns
 
 
 def test_yeojohnson_inplace_true_lambda_two():
@@ -253,7 +254,7 @@ def test_estimated_lambdas_clone_and_refit(skewed):
 def test_estimated_lambdas_inverse_transform(skewed):
     scaler = YeoJohnson(inplace=False).fit(skewed.select("A", "B"))
     restored = scaler.inverse_transform(scaler.transform(skewed.select("A", "B")))
-    assert_frame_equal(restored, skewed.select("A", "B"), atol=1e-8)
+    assert_frame_equal(restored, skewed.select("A", "B"), abs_tol=1e-8)
 
 
 def test_estimate_constant_column():
@@ -261,3 +262,17 @@ def test_estimate_constant_column():
     scaler = YeoJohnson().fit(X)
     assert scaler.lambdas_ == {"A": 1.0}
     assert_frame_equal(scaler.transform(X), X)
+
+
+@pytest.mark.parametrize("sign", ["mixed", "negative", "positive"])
+def test_estimated_lambdas_match_scipy_for_every_sign(sign):
+    from scipy import stats
+
+    rng = np.random.default_rng(3)
+    x = {
+        "mixed": rng.normal(size=400) * 5,
+        "negative": -rng.lognormal(size=400),
+        "positive": rng.lognormal(size=400),
+    }[sign]
+    lmb = YeoJohnson().fit(pl.DataFrame({"A": x})).lambdas_["A"]
+    assert abs(lmb - stats.yeojohnson_normmax(x)) < 1e-5

@@ -5,6 +5,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import _BaseTransformer
+from ._utils import _add_columns, _collect_like
 
 AGGREGATION_FUNCTIONS = ["mean", "std", "median", "min", "max", "sum", "count"]
 
@@ -149,7 +150,7 @@ class TimeWindowFeatures(_BaseTransformer):
     Notes
     -----
 
-    - Data should be sorted by time_column for correct window calculations
+    - Data need not be sorted by time_column; each row keeps its position
     - Current row is EXCLUDED from window calculations
     - First rows (no history) have null values
     - Windows look backward from current time
@@ -233,7 +234,9 @@ class TimeWindowFeatures(_BaseTransformer):
 
         if not self.new_column_names:
             self.new_column_names = default_names
-        self._column_mapping = {d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)}
+        self._column_mapping = {
+            d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)
+        }
         self._output_dtypes = {
             self._column_mapping[default][0]: dtype for default, dtype in default_dtypes.items()
         }
@@ -246,7 +249,7 @@ class TimeWindowFeatures(_BaseTransformer):
         Parameters
         ----------
         X : pl.DataFrame
-            Input DataFrame to transform. Should be sorted by time_column.
+            Input DataFrame to transform; need not be sorted by time_column.
 
         Returns
         -------
@@ -255,178 +258,53 @@ class TimeWindowFeatures(_BaseTransformer):
         """
         new_columns = []
         group_suffix = f"_{'_'.join(self.by)}" if self.by else ""
+        time = self.time_column
 
         for num_col in self._subset:
             for window_str, window_polars in self._converted_windows.items():
                 for fun in self.func:
                     default_name = f"{fun}_{num_col}_{window_str}{group_suffix}"
                     new_col_name = self._column_mapping[default_name][0]
+                    new_columns.append(
+                        self._window_expr(fun, num_col, window_polars).alias(new_col_name)
+                    )
 
-                    # Use rolling with group_by for time-based windows
-                    # rolling_* excludes current row by default
-                    over_cols = self.by if self.by else []
+        drop = self._subset if self.drop_columns else ()
+        if self.by or (isinstance(X, pl.DataFrame) and X[time].is_sorted()):
+            return _add_columns(X, new_columns, drop)
+        # A rolling context needs the rows sorted by time: sort, compute, restore the order.
+        index = "__gators_row_index__"
+        lf = (
+            X.lazy()
+            .with_row_index(index)
+            .sort(time)
+            .with_columns(new_columns)
+            .sort(index)
+            .drop([index, *drop])
+        )
+        return _collect_like(X, lf)
 
-                    if fun == "count":
-                        # For count, use any column (time column is guaranteed to exist)
-                        if over_cols:
-                            expr = (
-                                pl.col(self.time_column)
-                                .count()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",  # Exclude current row
-                                )
-                                .over(over_cols)
-                            )
-                        else:
-                            expr = (
-                                pl.col(self.time_column)
-                                .count()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                            )
-                    elif fun == "mean":
-                        if over_cols:
-                            expr = (
-                                pl.col(num_col)
-                                .mean()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                                .over(over_cols)
-                            )
-                        else:
-                            expr = (
-                                pl.col(num_col)
-                                .mean()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                            )
-                    elif fun == "sum":
-                        if over_cols:
-                            expr = (
-                                pl.col(num_col)
-                                .sum()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                                .over(over_cols)
-                            )
-                        else:
-                            expr = (
-                                pl.col(num_col)
-                                .sum()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                            )
-                    elif fun == "std":
-                        if over_cols:
-                            expr = (
-                                pl.col(num_col)
-                                .std()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                                .over(over_cols)
-                            )
-                        else:
-                            expr = (
-                                pl.col(num_col)
-                                .std()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                            )
-                    elif fun == "median":
-                        if over_cols:
-                            expr = (
-                                pl.col(num_col)
-                                .median()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                                .over(over_cols)
-                            )
-                        else:
-                            expr = (
-                                pl.col(num_col)
-                                .median()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                            )
-                    elif fun == "min":
-                        if over_cols:
-                            expr = (
-                                pl.col(num_col)
-                                .min()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                                .over(over_cols)
-                            )
-                        else:
-                            expr = (
-                                pl.col(num_col)
-                                .min()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                            )
-                    elif fun == "max":
-                        if over_cols:
-                            expr = (
-                                pl.col(num_col)
-                                .max()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                                .over(over_cols)
-                            )
-                        else:
-                            expr = (
-                                pl.col(num_col)
-                                .max()
-                                .rolling(
-                                    index_column=self.time_column,
-                                    period=window_polars,
-                                    closed="left",
-                                )
-                            )
-
-                    new_columns.append(expr.alias(new_col_name))
-
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns:
-            X = X.drop(self._subset)
-
-        return X
+    def _window_expr(self, fun: str, num_col: str, window: str) -> pl.Expr:
+        """Return the expression for one aggregation over one left-closed time window."""
+        time = self.time_column
+        if self.by:
+            # Per group, the dedicated rolling_*_by kernels beat a rolling context
+            # evaluated with .over(), and they need no sorting.
+            if fun == "count":
+                # Number of non-null time values before each row; 0 for an empty window
+                expr = (
+                    pl.col(time)
+                    .is_not_null()
+                    .cast(pl.UInt32)
+                    .rolling_sum_by(time, window_size=window, closed="left")
+                    .fill_null(0)
+                )
+            else:
+                expr = getattr(pl.col(num_col), f"rolling_{fun}_by")(
+                    time, window_size=window, closed="left"
+                )
+            return expr.over(self.by)
+        # Without groups, one rolling context (index_column, period) is shared by every
+        # aggregation in the lazy query, so its windows are computed only once.
+        agg = pl.col(time).count() if fun == "count" else getattr(pl.col(num_col), fun)()
+        return agg.rolling(index_column=time, period=window, closed="left")

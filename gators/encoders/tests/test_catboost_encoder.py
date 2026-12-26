@@ -308,3 +308,24 @@ class TestCatBoostEncoder:
 
         expected_mapping = {"cat1": ["cat1__catboost_enc"], "cat2": ["cat2__catboost_enc"]}
         assert encoder._column_mapping == expected_mapping
+
+    def test_mapping_is_mean_of_ordered_statistics(self):
+        """Each category maps to the mean of its rows' ordered target statistics."""
+        X = pl.DataFrame({"category": ["A", "B", "A", "C", "A", "B", "C"]})
+        y = pl.Series("target", [1, 0, 1, 0, 0, 1, 1])
+        encoder = CatBoostEncoder(subset=["category"], smoothing=1.0).fit(X, y)
+        prior = 4 / 7
+        a = (prior + (1 + prior) / 2 + (2 + prior) / 3) / 3
+        b = (prior + (0 + prior) / 2) / 2
+        mapping = encoder.mapping_["category"]
+        assert abs(mapping["A"] - a) < 1e-10
+        assert abs(mapping["B"] - b) < 1e-10
+        assert abs(mapping["C"] - b) < 1e-10
+
+    def test_large_input_is_linear(self):
+        """Fitting many rows of few categories no longer builds a quadratic join."""
+        n = 300_000
+        X = pl.DataFrame({"category": ["A", "B", "C"] * (n // 3)})
+        y = pl.Series("target", [1, 0] * (n // 2))
+        encoder = CatBoostEncoder(subset=["category"]).fit(X, y)
+        assert set(encoder.mapping_["category"]) == {"A", "B", "C"}

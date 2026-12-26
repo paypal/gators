@@ -16,7 +16,9 @@ _ROLLING_MIN_KW = (
     else "min_periods"
 )
 _EWM_MIN_KW = (
-    "min_samples" if "min_samples" in inspect.signature(pl.Expr.ewm_mean).parameters else "min_periods"
+    "min_samples"
+    if "min_samples" in inspect.signature(pl.Expr.ewm_mean).parameters
+    else "min_periods"
 )
 
 

@@ -6,6 +6,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import _collect_like
 
 _ALL_FEATURES_ORDER = [
     "is_holiday",
@@ -110,8 +111,8 @@ class HolidayFeatures(_BaseTransformer):
     features: list[str] = ["is_holiday", "days_to_holiday", "days_from_holiday"]
     lookahead_years: int = 1
     drop_columns: bool = False
-    _holidays: dict = {}
-    _years: list[int] = []
+    _holidays: dict = PrivateAttr(default_factory=dict)
+    _years: list[int] = PrivateAttr(default_factory=list)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     @field_validator("features")
@@ -125,8 +126,7 @@ class HolidayFeatures(_BaseTransformer):
         for feature in features:
             if feature not in valid_features:
                 raise ValueError(
-                    f"Feature '{feature}' is not supported. "
-                    f"Supported features: {valid_features}"
+                    f"Feature '{feature}' is not supported. Supported features: {valid_features}"
                 )
         return features
 
@@ -154,12 +154,16 @@ class HolidayFeatures(_BaseTransformer):
         if self.years:
             self._years = self.years
         else:
-            # Extract years from datetime columns
-            years_set = set()
-            for col in self._subset:
-                col_years = X.select(pl.col(col).dt.year().unique()).to_series().to_list()
-                years_set.update(col_years)
-            self._years = sorted(years_set)
+            # Only the first and last year are needed: min and max in one pass
+            bounds = (
+                X.select(
+                    pl.min_horizontal(pl.col(c).dt.year().min() for c in self._subset).alias("lo"),
+                    pl.max_horizontal(pl.col(c).dt.year().max() for c in self._subset).alias("hi"),
+                ).row(0)
+                if self._subset
+                else (None, None)
+            )
+            self._years = sorted({year for year in bounds if year is not None})
 
         # Build holiday dictionary using holidays library
         try:
@@ -200,70 +204,61 @@ class HolidayFeatures(_BaseTransformer):
         if self._subset is None:
             return X  # pragma: no cover
 
-        new_columns = []
+        # Holidays as sorted day numbers (days since 1970-01-01). Each date is placed
+        # among them with a binary search, so the cost is O(n log H) rather than one
+        # expression per holiday.
+        holiday_dates = pl.Series(sorted(self._holidays), dtype=pl.Date)
+        holiday_days = holiday_dates.to_physical()
+        null_day = pl.Series([None], dtype=holiday_days.dtype)
+        # Padded with a null so an index past either end gathers "no holiday"
+        next_days = pl.lit(pl.concat([holiday_days, null_day]))
+        prev_days = pl.lit(pl.concat([null_day, holiday_days]))
+        distance_features = {"nearest_holiday_distance", "days_to_holiday", "days_from_holiday"}
+        want_distance = bool(self._holidays) and bool(distance_features & set(self.features))
 
+        new_columns = []
+        distances = []  # computed once per column, read by every distance feature
         for col in self._subset:
-            # Convert datetime column to date for holiday lookup
             date_col = pl.col(col).dt.date()
 
             if "is_holiday" in self.features:
-                # Check if date is in holidays dictionary using native is_in
-                holiday_dates_list = list(self._holidays.keys())
+                new_columns.append(
+                    date_col.is_in(holiday_dates.implode())
+                    .cast(pl.Float64)
+                    .alias(f"{col}__is_holiday")
+                )
 
-                # Use is_in for efficient lookup
-                is_holiday_expr = date_col.is_in(holiday_dates_list)
-                new_columns.append(is_holiday_expr.cast(pl.Float64).alias(f"{col}__is_holiday"))
+            if not want_distance:
+                continue
+            day = date_col.to_physical()
+            to_name, from_name = f"__gators_{col}_days_to__", f"__gators_{col}_days_from__"
+            distances += [
+                # Days to the next holiday on or after the date, null when there is none
+                (next_days.gather(pl.lit(holiday_days).search_sorted(day, side="left")) - day)
+                .cast(pl.Float64)
+                .alias(to_name),
+                # Days since the last holiday on or before the date, null when there is none
+                (day - prev_days.gather(pl.lit(holiday_days).search_sorted(day, side="right")))
+                .cast(pl.Float64)
+                .alias(from_name),
+            ]
+            days_to, days_from = pl.col(to_name), pl.col(from_name)
 
-            # Calculate distance features (optimized for large datasets)
-            if (
-                "nearest_holiday_distance" in self.features
-                or "days_to_holiday" in self.features
-                or "days_from_holiday" in self.features
-            ):
-                if self._holidays:
-                    holiday_dates_sorted = sorted(self._holidays.keys())
+            if "nearest_holiday_distance" in self.features:
+                new_columns.append(
+                    pl.min_horizontal(days_to, days_from).alias(f"{col}__nearest_holiday_distance")
+                )
+            if "days_to_holiday" in self.features:
+                new_columns.append(days_to.fill_null(-1).alias(f"{col}__days_to_holiday"))
+            if "days_from_holiday" in self.features:
+                new_columns.append(days_from.fill_null(-1).alias(f"{col}__days_from_holiday"))
 
-                    # For each holiday, calculate the difference in days
-                    # This creates multiple columns, then we'll aggregate them
-                    if "nearest_holiday_distance" in self.features:
-                        # Calculate distance to each holiday and find minimum
-                        distance_exprs = [
-                            (date_col - pl.lit(hdate)).dt.total_days().abs().cast(pl.Float64)
-                            for hdate in holiday_dates_sorted
-                        ]
-                        if distance_exprs:
-                            nearest_expr = pl.min_horizontal(*distance_exprs)
-                            new_columns.append(
-                                nearest_expr.alias(f"{col}__nearest_holiday_distance")
-                            )
-
-                    if "days_to_holiday" in self.features:
-                        # Days to next holiday (positive values only for future dates)
-                        future_distance_exprs = [
-                            pl.when((date_col - pl.lit(hdate)).dt.total_days() <= 0)
-                            .then((pl.lit(hdate) - date_col).dt.total_days().cast(pl.Float64))
-                            .otherwise(None)
-                            for hdate in holiday_dates_sorted
-                        ]
-                        if future_distance_exprs:
-                            days_to_expr = pl.min_horizontal(*future_distance_exprs).fill_null(-1)
-                            new_columns.append(days_to_expr.alias(f"{col}__days_to_holiday"))
-
-                    if "days_from_holiday" in self.features:
-                        # Days from last holiday (positive values only for past dates)
-                        past_distance_exprs = [
-                            pl.when((date_col - pl.lit(hdate)).dt.total_days() >= 0)
-                            .then((date_col - pl.lit(hdate)).dt.total_days().cast(pl.Float64))
-                            .otherwise(None)
-                            for hdate in holiday_dates_sorted
-                        ]
-                        if past_distance_exprs:
-                            days_from_expr = pl.min_horizontal(*past_distance_exprs).fill_null(-1)
-                            new_columns.append(days_from_expr.alias(f"{col}__days_from_holiday"))
-
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and self._subset is not None:
-            X = X.drop(self._subset)
-
-        return X
+        drop = list(self._subset) if self.drop_columns else []
+        lf = X.lazy()
+        if distances:
+            lf = lf.with_columns(distances)
+            drop += [d.meta.output_name() for d in distances]
+        lf = lf.with_columns(new_columns)
+        if drop:
+            lf = lf.drop(drop)
+        return _collect_like(X, lf)

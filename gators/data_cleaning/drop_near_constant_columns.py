@@ -6,6 +6,69 @@ from pydantic import Field, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
 
+# Largest magnitude up to which every integer is exactly representable as a float64.
+_FLOAT64_EXACT_INT = 2**53
+
+
+def _majority_counts(
+    X: pl.DataFrame, columns: list[str], include_na: bool
+) -> tuple[list[int], list[int]]:
+    """Count each column's majority value without hashing, plus its non-null count.
+
+    A value holding more than half of the non-null rows of a column fills the middle of
+    the sorted non-null values, so the lower median is the only candidate worth counting
+    (NaN and null are counted separately). The count is exact for that majority value;
+    for a column without one it is a lower bound on the mode count that stays at or
+    below half, which is all a ``max_ratio > 0.5`` threshold needs. Floats and integers
+    that a float64 represents exactly use an O(n) selection (``quantile``); other dtypes
+    sort.
+
+    Returns
+    -------
+    tuple[list[int], list[int]]
+        Per column: the majority count (including null when ``include_na``) and the
+        non-null count.
+    """
+    schema = X.schema
+    wide = [c for c in columns if schema[c] in (pl.Int64, pl.UInt64)]
+    exact_wide: set[str] = set()
+    if wide:
+        bounds = X.select(
+            [pl.col(c).min().alias(f"{i}_lo") for i, c in enumerate(wide)]
+            + [pl.col(c).max().alias(f"{i}_hi") for i, c in enumerate(wide)]
+        ).row(0)
+        exact_wide = {
+            c
+            for c, lo, hi in zip(wide, bounds[: len(wide)], bounds[len(wide) :], strict=True)
+            if lo is None or (abs(lo) <= _FLOAT64_EXACT_INT and abs(hi) <= _FLOAT64_EXACT_INT)
+        }
+
+    def _count(col: str) -> pl.Expr:
+        dtype = schema[col]
+        c = pl.col(col)
+        values = c.drop_nulls()
+        candidates = []
+        if dtype.is_float():
+            values = values.drop_nans()
+            candidates.append(c.is_nan().sum())
+        if dtype.is_float() or (
+            dtype.is_integer() and (dtype not in (pl.Int64, pl.UInt64) or col in exact_wide)
+        ):
+            median = values.quantile(0.5, "lower")
+        else:
+            middle = ((values.len() - 1) // 2).clip(lower_bound=0)
+            median = values.sort().slice(middle, 1).first()
+        candidates.append((c == median).sum())
+        if include_na:
+            candidates.append(c.null_count())
+        return pl.max_horizontal(candidates).fill_null(0)
+
+    stats = X.select(
+        [_count(c).alias(f"{i}_m") for i, c in enumerate(columns)]
+        + [pl.col(c).count().alias(f"{i}_n") for i, c in enumerate(columns)]
+    ).row(0)
+    return list(stats[: len(columns)]), list(stats[len(columns) :])
+
 
 class DropNearConstantColumns(_BaseTransformer):
     """
@@ -126,10 +189,32 @@ class DropNearConstantColumns(_BaseTransformer):
             self._to_drop = []
             return self
 
+        columns_to_check = list(columns_to_check)
+        if not columns_to_check:
+            self._to_drop = []
+            return self
+
+        if self.max_ratio > 0.5:
+            mode_counts, non_null_counts = _majority_counts(X, columns_to_check, self.include_na)
+            denominators = [n_rows] * len(columns_to_check) if self.include_na else non_null_counts
+            self._to_drop = [
+                col
+                for col, count, denom in zip(
+                    columns_to_check, mode_counts, denominators, strict=True
+                )
+                # No non-null values at all -> no signal, treated as constant (dropped).
+                if denom == 0 or count / denom >= self.max_ratio
+            ]
+            return self
+
+        # unique_counts() gives the per-value counts without building the value/count
+        # struct of value_counts(), which is several times cheaper.
         if self.include_na:
-            mode_counts = X.select(
-                [pl.col(c).value_counts().struct.field("count").max().alias(c) for c in columns_to_check]
-            ).row(0)
+            mode_counts = list(
+                X.select([pl.col(c).unique_counts().max().alias(c) for c in columns_to_check]).row(
+                    0
+                )
+            )
             self._to_drop = [
                 col
                 for col, mode_count in zip(columns_to_check, mode_counts, strict=False)
@@ -139,13 +224,15 @@ class DropNearConstantColumns(_BaseTransformer):
             # Denominator is the NON-null count, so nulls are fully excluded from the
             # population being judged (matching DropConstantColumns' include_na=False
             # behaviour) instead of diluting the share by rows that carry no signal.
-            mode_counts = X.select(
+            n_cols = len(columns_to_check)
+            stats = X.select(
                 [
-                    pl.col(c).drop_nulls().value_counts().struct.field("count").max().fill_null(0).alias(c)
-                    for c in columns_to_check
+                    pl.col(c).drop_nulls().unique_counts().max().fill_null(0).alias(f"{i}_m")
+                    for i, c in enumerate(columns_to_check)
                 ]
+                + [pl.col(c).count().alias(f"{i}_n") for i, c in enumerate(columns_to_check)]
             ).row(0)
-            non_null_counts = X.select([pl.col(c).count().alias(c) for c in columns_to_check]).row(0)
+            mode_counts, non_null_counts = list(stats[:n_cols]), list(stats[n_cols:])
             self._to_drop = [
                 col
                 for col, mode_count, non_null_count in zip(

@@ -8,6 +8,7 @@ Column Operations
 * :class:`~gators.data_cleaning.drop_columns.DropColumns` - Drop specified columns
 * :class:`~gators.data_cleaning.rename_columns.RenameColumns` - Rename columns
 * :class:`~gators.data_cleaning.select_columns.SelectColumns` - Retain only specified columns
+* :class:`~gators.data_cleaning.unnest_struct.UnnestStruct` - Flatten struct columns into one column per field
 
 Quality Filters
 ---------------
@@ -26,3 +27,8 @@ Quality Filters
 * :class:`~gators.data_cleaning.round_digits.RoundDigits` - Round numeric columns to a fixed number of decimal places
 * :class:`~gators.data_cleaning.round_significant_digits.RoundSignificantDigits` - Round numeric columns to a fixed number of significant figures
 * :class:`~gators.data_cleaning.variance_filter.VarianceFilter` - Remove low variance features
+
+.. toctree::
+   :hidden:
+
+   ../gators.data_cleaning
