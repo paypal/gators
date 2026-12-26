@@ -35,3 +35,8 @@ Text Interaction
 * :class:`~gators.feature_generation_str.interaction_features.InteractionFeatures` - Exhaustive string interactions
 * :class:`~gators.feature_generation_str.combine_features.CombineFeatures` - Selected string interactions
 * :class:`~gators.feature_generation_str.string_similarity.StringSimilarity` - Fuzzy string similarity (Levenshtein / Jaro-Winkler)
+
+.. toctree::
+   :hidden:
+
+   ../gators.feature_generation_str

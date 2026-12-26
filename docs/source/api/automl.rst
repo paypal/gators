@@ -19,3 +19,8 @@ Good to know
 * **ONNX export** does not cover dates stored as text or list columns. Parse the dates, and replace the
   lists with :class:`~gators.feature_generation.ListFeatures` or
   :class:`~gators.encoders.MultiHotEncoder`, before ``fit``.
+
+.. toctree::
+   :hidden:
+
+   ../gators.automl

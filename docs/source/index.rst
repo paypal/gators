@@ -8,6 +8,7 @@
    :caption: Getting Started
    :hidden:
 
+   about
    installation
    quickstart
    upgrading

@@ -27,3 +27,8 @@ Quality Filters
 * :class:`~gators.data_cleaning.round_digits.RoundDigits` - Round numeric columns to a fixed number of decimal places
 * :class:`~gators.data_cleaning.round_significant_digits.RoundSignificantDigits` - Round numeric columns to a fixed number of significant figures
 * :class:`~gators.data_cleaning.variance_filter.VarianceFilter` - Remove low variance features
+
+.. toctree::
+   :hidden:
+
+   ../gators.data_cleaning

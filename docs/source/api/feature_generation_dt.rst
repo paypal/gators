@@ -12,3 +12,8 @@ Temporal Features
 * :class:`~gators.feature_generation_dt.holiday_features.HolidayFeatures` - Holiday indicators
 * :class:`~gators.feature_generation_dt.time_bin_features.TimeBinFeatures` - Time binning
 * :class:`~gators.feature_generation_dt.time_window_features.TimeWindowFeatures` - Time-based window aggregation features
+
+.. toctree::
+   :hidden:
+
+   ../gators.feature_generation_dt

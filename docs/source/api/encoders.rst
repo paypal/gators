@@ -21,3 +21,8 @@ Categorical Encoding
 * :class:`~gators.encoders.contrast_encoders.SumEncoder` - Sum (deviation) contrast coding
 * :class:`~gators.encoders.target_encoder.TargetEncoder` - Target encoding with smoothing, cross-fitting and multiclass targets
 * :class:`~gators.encoders.woe_encoder.WOEEncoder` - Weight of Evidence encoding
+
+.. toctree::
+   :hidden:
+
+   ../gators.encoders

@@ -42,3 +42,8 @@ List Columns
 ------------
 
 * :class:`~gators.feature_generation.list_features.ListFeatures` - Aggregate list columns (length, sum, mean, contains, ...)
+
+.. toctree::
+   :hidden:
+
+   ../gators.feature_generation
