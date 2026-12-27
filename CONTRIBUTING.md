@@ -62,10 +62,10 @@ CI runs `ruff check` and `mypy` on every pull request, and both must pass.
 
 ### Before Committing
 
-Install the tools once (they are not part of the `dev` extra):
+Ruff comes with the `dev` extra. Install the other tools once:
 
 ```bash
-pip install ruff mypy pre-commit
+pip install mypy pre-commit
 ```
 
 Then run all code quality checks:
