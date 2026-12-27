@@ -1,112 +1,62 @@
 # Gators Documentation
 
-This directory contains the Sphinx documentation for the gators package.
+This directory contains the Sphinx documentation for the gators package, published at
+https://paypal.github.io/gators/.
 
-## Documentation Structure
+## Structure
 
-The documentation is organized into three main sections:
-
-### Getting Started
-- **Installation** - How to install and verify the installation
-- **Quick Start** - Get started in minutes with examples
-
-### User Guide
-- **Data Cleaning** - Quality filters, deduplication, outlier detection
-- **Categorical Encoding** - OneHot, Target, WOE, and more
-- **Feature Generation** - Numeric, string, and datetime feature engineering
-- **Missing Value Imputation** - Handle missing data intelligently
-- **Feature Scalers** - Normalize and standardize features
-- **Pipeline** - Chain transformers together
-
-### API Reference
-- **Consolidated API Reference** - All transformers organized by category with direct links
+```
+docs/
+├── Makefile, make.bat
+├── source/
+│   ├── conf.py              # Sphinx configuration
+│   ├── index.rst            # Main page
+│   ├── installation.rst     # Installation guide
+│   ├── quickstart.rst       # Quick start guide
+│   ├── upgrading.rst        # Upgrade notes between versions
+│   ├── examples.rst         # Index of the example notebooks
+│   ├── examples/            # Example notebooks
+│   ├── benchmarking.rst     # Benchmark results
+│   ├── about.rst            # About the project
+│   ├── api_reference.rst    # API reference, by category
+│   ├── api/                 # Transformer lists, one page per category
+│   ├── gators.*.rst         # Class documentation, one page per subpackage
+│   ├── _static/             # Static files
+│   └── _templates/          # Template overrides
+└── build/                   # Generated documentation (git-ignored)
+```
 
 ## Building the Documentation
 
-### Prerequisites
-
-Make sure you have the required dependencies installed:
-
-```bash
-pip install sphinx pydata-sphinx-theme sphinx-autodoc-typehints
-```
-
-### Building HTML Documentation
-
-To build the HTML documentation:
+Install the dependencies from the repository root. The `onnx` and `notebook` extras are needed for
+the ONNX API page and the highlighting of the example notebooks:
 
 ```bash
-cd docs
-python3.14 -m sphinx -M html source build
+pip install -e ".[dev,notebook,onnx]"
 ```
 
-Or simply use:
+The example notebooks also need [pandoc](https://pandoc.org/installing.html), which is not a
+Python package.
+
+Then build the HTML pages:
 
 ```bash
 cd docs
 make html
 ```
 
-The generated HTML documentation will be in `docs/build/html/index.html`.
+Open `docs/build/html/index.html` in your browser to view them. To start fresh, run `make clean`
+first.
 
-### Viewing the Documentation
+The build should finish without warnings. Please fix any that your change introduces.
 
-Open the documentation in your browser:
+## Updating the Documentation
 
-```bash
-open build/html/index.html
-```
+- **Docstrings** are picked up at the next build.
+- **New transformers** need an entry in `source/api/<category>.rst`; the `gators.*.rst` pages pick
+  up whatever the subpackage exports. Update the transformer counts too, in the main `README.md`,
+  `CLAUDE.md`, `conf.py`, `index.rst`, `about.rst` and `api_reference.rst`.
+- **Benchmark tables** in `benchmarking.rst` are copied from the results in `benchmarks/`.
 
-### Rebuilding After Code Changes
-
-If you've updated docstrings or added new modules, regenerate the API documentation:
-
-```bash
-cd docs
-python3.14 -m sphinx.ext.apidoc -o source/ ../gators --force --separate
-python3.14 -m sphinx -M html source build
-```
-
-### Cleaning Build Files
-
-To remove generated documentation and start fresh:
-
-```bash
-cd docs
-rm -rf build/
-python3.14 -m sphinx -M html source build
-```
-
-## Documentation Structure
-
-```
-docs/
-├── source/
-│   ├── conf.py              # Sphinx configuration
-│   ├── index.rst            # Main page
-│   ├── installation.rst     # Installation guide
-│   ├── quickstart.rst       # Quick start guide
-│   ├── user_guide/          # User guides
-│   │   ├── data_cleaning.rst
-│   │   ├── encoding.rst
-│   │   ├── feature_generation.rst
-│   │   ├── imputation.rst
-│   │   ├── scaling.rst
-│   │   └── pipeline.rst
-│   ├── modules.rst          # API modules
-│   ├── gators.*.rst         # Auto-generated API docs
-│   ├── _static/             # Static files
-│   └── _templates/          # Template overrides
-└── build/                   # Generated documentation (git-ignored)
-```
-
-
-
-## Warnings
-
-The build process may show warnings about docstring formatting. These are non-critical and don't prevent documentation generation. To improve documentation quality, consider:
-
-1. Using proper reStructuredText formatting in docstrings
-2. Adding blank lines between sections
-3. Using backticks for inline code references
-4. Proper indentation in parameter descriptions
+The `gators.*.rst` pages are written by hand. Don't regenerate them with `sphinx-apidoc --force`,
+which would overwrite them.

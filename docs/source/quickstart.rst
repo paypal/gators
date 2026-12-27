@@ -105,9 +105,6 @@ Example: Encoding
 
     from gators.encoders import OneHotEncoder, OrdinalEncoder, TargetEncoder, WOEEncoder
 
-    # One-hot encode all string/categorical columns
-    X = OneHotEncoder().fit_transform(X)
-
     # Ordinal encode a subset of columns
     X = OrdinalEncoder(subset=['color', 'size']).fit_transform(X)
 
@@ -115,7 +112,10 @@ Example: Encoding
     X = TargetEncoder(subset=['category_col']).fit_transform(X, y=target)
 
     # Weight of Evidence encoding (supervised — requires binary y)
-    X = WOEEncoder(subset=['category_col']).fit_transform(X, y=binary_target)
+    X = WOEEncoder(subset=['merchant_category']).fit_transform(X, y=binary_target)
+
+    # One-hot encode all remaining string/categorical columns
+    X = OneHotEncoder().fit_transform(X)
 
 Example: Feature Generation
 ----------------------------
@@ -143,16 +143,16 @@ Example: Feature Generation
 
     # Group statistics: mean of 'amount' per 'merchant_category'
     X = GroupStatisticsFeatures(
-        group_column='merchant_category',
+        by=['merchant_category'],
         subset=['amount'],
-        func='mean',
+        func=['mean'],
     ).fit_transform(X)
 
     # Datetime: extract year, month, day of week
     X = OrdinalFeatures(subset=['transaction_ts'], components=['year', 'month', 'day_of_week']).fit_transform(X)
 
-    # Datetime: cyclical encoding for hour-of-day
-    X = CyclicFeatures(subset=['transaction_ts'], components=['hour']).fit_transform(X)
+    # Datetime: cyclical encoding for hour-of-day (0° and 90° give the sine and cosine)
+    X = CyclicFeatures(subset=['transaction_ts'], components=['hour'], angles=[0, 90]).fit_transform(X)
 
     # String: length of description field
     X = Length(subset=['description']).fit_transform(X)

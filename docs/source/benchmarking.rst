@@ -6,7 +6,7 @@ and `feature-engine <https://feature-engine.trainindata.com/>`_ equivalents. Onl
 implement the same algorithm are compared, and cases with no equivalent implementation are reported as
 ``n/a`` rather than omitted or faked.
 
-The full benchmark suite lives in the `benchmarks/ <https://github.com/paypal/gators/tree/main/benchmarks>`_
+The full benchmark suite lives in the `benchmarks/ <https://github.com/paypal/gators/tree/master/benchmarks>`_
 directory of the repository and can be reproduced on your own machine with:
 
 .. code-block:: bash

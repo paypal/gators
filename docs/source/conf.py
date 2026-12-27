@@ -292,7 +292,7 @@ html_sidebars = {
 html_context = {
     "github_user": "paypal",
     "github_repo": "gators",
-    "github_version": "main",
+    "github_version": "master",
     "doc_path": "docs/source",
 }
 

@@ -80,6 +80,8 @@ Gators automatically installs the following core dependencies:
 * **pyarrow** >= 12.0 - Efficient data serialization
 * **scikit-learn** >= 1.0 - Base estimator classes and sklearn API compatibility
 * **holidays** >= 0.30 - Public holiday detection for :class:`~gators.feature_generation_dt.HolidayFeatures`
+* **rapidfuzz** >= 3.0 - String similarity for :class:`~gators.feature_generation_str.StringSimilarity`
+* **typing-extensions** >= 4.0 - Backported typing features
 
 Optional Dependencies
 ---------------------
