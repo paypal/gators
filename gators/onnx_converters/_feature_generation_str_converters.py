@@ -159,6 +159,7 @@ def _str_normalizer_nodes(
 ) -> tuple[list, list]:
     """Emit StringNormalizer nodes for each targeted column; Identity for the rest."""
     nodes: list[onnx.NodeProto] = []
+    initializers: list[onnx.TensorProto] = []
     targeted = set(transformer._subset or [])
     source_to_out: dict[str, str] = {}
 
@@ -173,15 +174,27 @@ def _str_normalizer_nodes(
 
     for col, in_name in input_names.items():
         if col in source_to_out:
-            # Apply StringNormalizer
-            nodes.append(
+            # StringNormalizer rejects 0 rows: append an empty string, dropped afterwards.
+            # Output tensor names are unique in a graph, so names built on them are too.
+            out_name = source_to_out[col]
+            p = f"__case_{out_name}"
+            empty_c, first_c, last_c = f"{p}__empty", f"{p}__first", f"{p}__last"
+            initializers += [
+                onnx.numpy_helper.from_array(np.array([""], dtype=object), name=empty_c),
+                onnx.numpy_helper.from_array(np.array([0], dtype=np.int64), name=first_c),
+                onnx.numpy_helper.from_array(np.array([-1], dtype=np.int64), name=last_c),
+            ]
+            padded, normed = f"{p}__padded", f"{p}__normed"
+            nodes += [
+                oh.make_node("Concat", inputs=[in_name, empty_c], outputs=[padded], axis=0),
                 oh.make_node(
                     "StringNormalizer",
-                    inputs=[in_name],
-                    outputs=[source_to_out[col]],
+                    inputs=[padded],
+                    outputs=[normed],
                     case_change_action=case_change_action,
-                )
-            )
+                ),
+                oh.make_node("Slice", inputs=[normed, first_c, last_c], outputs=[out_name]),
+            ]
             # For inplace=False + drop_columns=False the source col also passes through
             if not transformer.inplace and not transformer.drop_columns and col in output_names:
                 nodes.append(
@@ -191,7 +204,7 @@ def _str_normalizer_nodes(
             # Passthrough
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    return nodes, []
+    return nodes, initializers
 
 
 # ── Lower ─────────────────────────────────────────────────────────────────────
@@ -697,10 +710,11 @@ def _tfidf_to_onnx_nodes(
     """TF-IDF via standard-domain TfIdfVectorizer (opset 9).
 
     Pipeline per source column:
-      StringNormalizer → StringSplit → mask empty / stop-word tokens
+      append an empty document → StringNormalizer → StringSplit
+      → mask empty / stop-word tokens
       → (n-grams only) compact valid tokens to the left with TopK + GatherElements
       → TfIdfVectorizer(mode=TF, weights=1) → mode: count / binary / TF / TF × IDF
-      → Gather each term → Squeeze
+      → drop the appended row → Gather each term → Squeeze
 
     Shared constants are emitted once per column using unique name prefixes.
     """
@@ -747,19 +761,24 @@ def _tfidf_to_onnx_nodes(
             onnx.numpy_helper.from_array(np.array([1.0], dtype=np.float32), name=one_f_c),
         ]
 
+        # StringNormalizer and TfIdfVectorizer reject 0 rows: append an empty document,
+        # dropped in step 7.
+        padded = f"{p}__padded"
+        nodes.append(oh.make_node("Concat", inputs=[in_name, empty_c], outputs=[padded], axis=0))
+
         # Step 1: optional lowercase (StringNormalizer, standard domain)
         normed = f"{p}__normed"
         if transformer.lowercase:
             nodes.append(
                 oh.make_node(
                     "StringNormalizer",
-                    inputs=[in_name],
+                    inputs=[padded],
                     outputs=[normed],
                     case_change_action="LOWER",
                 )
             )
         else:
-            nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[normed]))
+            nodes.append(oh.make_node("Identity", inputs=[padded], outputs=[normed]))
 
         # Step 2: StringSplit → [N, max_parts] padded with ""
         tokens = f"{p}__tokens"
@@ -880,7 +899,7 @@ def _tfidf_to_onnx_nodes(
             oh.make_node("Cast", inputs=[counts_raw], outputs=[counts_f], to=TensorProto.FLOAT),
         ]
 
-        # Step 6: values per mode → [N, V]
+        # Step 6: values per mode → [N + 1, V]
         values = f"{p}__values"
         if mode == "count":
             nodes.append(oh.make_node("Identity", inputs=[counts_f], outputs=[values]))
@@ -939,7 +958,14 @@ def _tfidf_to_onnx_nodes(
                 )
                 nodes.append(oh.make_node("Mul", inputs=[tf, idf_name], outputs=[values]))
 
-        # Step 7: Gather + Squeeze to extract each term's column [N]
+        # Step 7: drop the appended row, then Gather + Squeeze each term's column [N]
+        kept = f"{p}__kept"
+        first_c, last_c = f"{p}__first", f"{p}__last"
+        initializers += [
+            onnx.numpy_helper.from_array(np.array([0], dtype=np.int64), name=first_c),
+            onnx.numpy_helper.from_array(np.array([-1], dtype=np.int64), name=last_c),
+        ]
+        nodes.append(oh.make_node("Slice", inputs=[values, first_c, last_c], outputs=[kept]))
         for i, out_col in enumerate(transformer._column_mapping[col]):
             out_name = output_names.get(out_col, out_col)
             idx_c = f"{p}__idx{i}"
@@ -948,7 +974,7 @@ def _tfidf_to_onnx_nodes(
                 onnx.numpy_helper.from_array(np.array([i], dtype=np.int64), name=idx_c)
             )
             nodes += [
-                oh.make_node("Gather", inputs=[values, idx_c], outputs=[gathered], axis=1),
+                oh.make_node("Gather", inputs=[kept, idx_c], outputs=[gathered], axis=1),
                 oh.make_node("Squeeze", inputs=[gathered, ax1_c], outputs=[out_name]),
             ]
 

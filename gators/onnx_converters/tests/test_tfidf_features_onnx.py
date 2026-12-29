@@ -190,3 +190,17 @@ def test_colliding_term_names_are_deduplicated():
     assert t._column_mapping["text"] == ["text__tfidf_error", "text__tfidf_error__2"]
     out = run_onnx(to_onnx_graph(t), X)
     _check(out, t.transform(X))
+
+
+@pytest.mark.parametrize("lowercase", [True, False])
+@pytest.mark.parametrize("mode", ["tfidf", "tf", "count", "binary"])
+@pytest.mark.parametrize("ngram_range", [(1, 1), (1, 2), (2, 3)])
+@pytest.mark.parametrize("stop_words", [None, "english"])
+def test_no_rows(lowercase, mode, ngram_range, stop_words):
+    t = TfidfFeatures(
+        subset=["text"], lowercase=lowercase, mode=mode, ngram_range=ngram_range,
+        stop_words=stop_words,
+    ).fit(E7_DOCS)
+    out = run_onnx(to_onnx_graph(t), E7_DOCS.head(0))
+    for col in t._column_mapping["text"]:
+        assert out[col].shape == (0,)

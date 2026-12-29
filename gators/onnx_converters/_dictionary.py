@@ -43,7 +43,7 @@ class _Tensor(NamedTuple):
     ``kind`` is ``row`` (axis 0 follows the rows), ``const`` (an initializer), ``batch``
     (the same for all rows, such as a width), ``shape`` (the shape of a ``row`` tensor of
     rank ``size``) or ``dims`` (a vector of ``size`` dimensions starting with the number of
-    rows).
+    rows). With ``extra``, a constant row follows those of the batch.
     """
 
     kind: str
@@ -53,6 +53,7 @@ class _Tensor(NamedTuple):
     value: Any = None
     sources: frozenset[str] = frozenset()
     textual: bool = False  # depends on the text itself, not only on a lookup of it
+    extra: bool = False
 
 
 _ELEMENTWISE = frozenset(
@@ -109,6 +110,30 @@ def _elementwise(op: str, args: list[_Tensor]) -> int | None:
 
 def _infer(node: onnx.NodeProto, known: dict[str, _Tensor]) -> list[_Tensor] | None:
     """The outputs of ``node``, or None when it is not known to work row by row."""
+    args = [known[name] for name in node.input if name]
+    aligned = [t for t in args if t.kind in ("row", "shape", "dims")]
+    if len({t.extra for t in aligned}) > 1:
+        return None
+    if [t.kind for t in args] == ["row", "const"] and node.op_type == "Concat":
+        first, last = args
+        if node_attrs(node)["axis"] == 0 and not first.extra and first.rank == last.rank:
+            return (
+                [_Tensor("row", first.rank, first.elem, extra=True)]
+                if len(last.value) == 1
+                else None
+            )
+    if [t.kind for t in args] == ["row", "const", "const"] and node.op_type == "Slice":
+        first, begin, end = args
+        if first.extra and (_ints(begin), _ints(end)) == ([0], [-1]):
+            return [_Tensor("row", first.rank, first.elem)]
+    outs = _infer_aligned(node, known)
+    if outs is None or not any(t.extra for t in aligned):
+        return outs
+    return [t if t.kind == "batch" else t._replace(extra=True) for t in outs]
+
+
+def _infer_aligned(node: onnx.NodeProto, known: dict[str, _Tensor]) -> list[_Tensor] | None:
+    """``_infer`` for a node whose arguments and outputs all have the same rows."""
     args = [known[name] for name in node.input if name]
     op, attrs, first = node.op_type, node_attrs(node), args[0] if args else None
     if first is None:
@@ -298,7 +323,7 @@ class BlockGroup(NamedTuple):
 def _separable(tensor: _Tensor) -> bool:
     """Whether Polars can hold ``tensor`` and hand it to the rest of the graph."""
     numeric = (TensorProto.INT64, TensorProto.FLOAT, TensorProto.DOUBLE)
-    return tensor.kind == "row" and (
+    return (tensor.kind, tensor.extra) == ("row", False) and (
         tensor.rank == 1 or tensor.rank == 2 and tensor.elem in numeric
     )
 
@@ -350,7 +375,9 @@ def _analyse(
             known[name] = out._replace(sources=sources, textual=text)
     for out in graph.output:
         result = known.get(out.name)
-        if result is not None and result.textual and (result.kind, result.rank) != ("row", 1):
+        if result is None or not result.textual:
+            continue
+        if (result.kind, result.rank, result.extra) != ("row", 1, False):
             refused |= result.sources
     return known, textual, refused
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **ONNX export**: exported `TfidfFeatures`, `Lower` and `Upper` models accept a batch with no rows.
+  ONNX Runtime raised an error. Export models again to get the fix.
+
 ## [2.0.0] - 2026-12-26
 
 ### Added

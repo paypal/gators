@@ -6,8 +6,12 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import onnx
+import onnx.helper as oh
+import onnx.numpy_helper
 import polars as pl
 import pytest
+from onnx import TensorProto
 
 from gators.data_cleaning import Replace
 from gators.encoders import RareCategoryEncoder
@@ -22,6 +26,7 @@ from gators.feature_generation_str import (
     SplitExtract,
     Startswith,
     TfidfFeatures,
+    Upper,
 )
 from gators.imputers import StringImputer
 from gators.onnx_converters import _dictionary, create_session, run_session, to_onnx_graph
@@ -137,3 +142,43 @@ def test_threads_share_a_session():
     with ThreadPoolExecutor(8) as pool:
         found = list(pool.map(lambda X: run_session(session, X), frames))
     assert all(f.equals(e) for f, e in zip(found, expected, strict=True))
+
+
+@pytest.mark.parametrize("ngram_range", [(1, 1), (1, 2)])
+def test_tfidf_runs_on_distinct_values(ngram_range):
+    # The graph appends a row to the batch and drops it at the end.
+    t = TfidfFeatures(subset=["a"], max_features=8, ngram_range=ngram_range).fit(_text(400, 12))
+    model = to_onnx_graph(t)
+    groups, targets, _ = _dictionary.split_blocks(model)
+    assert [block.sources for group in groups for block in group.blocks] == [("a__in",)]
+    assert set(t._column_mapping["a"]) <= set(targets)
+
+
+@pytest.mark.parametrize("cls", [Lower, Upper])
+def test_case_change_runs_on_distinct_values(cls):
+    model = to_onnx_graph(cls(subset=["a"]).fit(_text(400, 12)))
+    groups, _, _ = _dictionary.split_blocks(model)
+    assert [block.sources for group in groups for block in group.blocks] == [("a__in",)]
+
+
+def test_appended_row_never_leaves_a_block():
+    nodes = [
+        oh.make_node("Concat", ["a__in", "blank"], ["padded"], axis=0),
+        oh.make_node("Equal", ["padded", "blank"], ["is_blank"]),
+        oh.make_node("Cast", ["is_blank"], ["number"], to=TensorProto.INT64),
+        oh.make_node("CumSum", ["number", "axis"], ["total"]),  # not row by row
+        oh.make_node("Slice", ["total", "first", "last"], ["out"]),
+    ]
+    graph = oh.make_graph(
+        nodes,
+        "padded",
+        [oh.make_tensor_value_info("a__in", TensorProto.STRING, [None])],
+        [oh.make_tensor_value_info("out", TensorProto.INT64, [None])],
+        [
+            onnx.numpy_helper.from_array(np.array([""], dtype=object), "blank"),
+            onnx.numpy_helper.from_array(np.array(0), "axis"),
+            onnx.numpy_helper.from_array(np.array([0]), "first"),
+            onnx.numpy_helper.from_array(np.array([-1]), "last"),
+        ],
+    )
+    assert _dictionary.split_blocks(oh.make_model(graph))[0] == []

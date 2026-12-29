@@ -268,3 +268,29 @@ def test_str_passthrough_float_int_bool():
     np.testing.assert_array_equal(onnx_out["float64_pass"], X["float64_pass"].to_numpy(allow_copy=True))
     np.testing.assert_array_equal(onnx_out["int_pass"].astype(np.int64),  X["int_pass"].to_numpy(allow_copy=True))
     np.testing.assert_array_equal(onnx_out["bool_pass"].astype(bool),     X["bool_pass"].to_numpy(allow_copy=True))
+
+
+@pytest.mark.parametrize("cls", [Lower, Upper])
+@pytest.mark.parametrize("options", [
+    {"inplace": True},
+    {"inplace": False, "drop_columns": True},
+    {"inplace": False, "drop_columns": False},
+])
+def test_case_change_no_rows(cls, options):
+    X = pl.DataFrame({"name": ["Ab", "cD"], "other": ["x", "y"]})
+    t = cls(subset=["name"], **options).fit(X)
+    out = run_onnx(to_onnx_graph(t), X.head(0))
+    assert sorted(out) == sorted(t.transform(X).columns)
+    assert all(values.shape == (0,) for values in out.values())
+
+
+def test_case_changes_of_one_column_in_pipeline():
+    X = pl.DataFrame({"name": ["Ab", "", "éD"]})
+    pipe = Pipeline(steps=[
+        ("lower", Lower(inplace=True, subset=["name"])),
+        ("upper", Upper(inplace=True, subset=["name"])),
+        ("lower_again", Lower(inplace=True, subset=["name"])),
+    ]).fit(X)
+    model = pipeline_to_onnx(pipe)
+    assert run_onnx(model, X)["name"].tolist() == pipe.transform(X)["name"].to_list()
+    assert run_onnx(model, X.head(0))["name"].shape == (0,)
