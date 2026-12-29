@@ -7,11 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- **ONNX export**: exported `TfidfFeatures`, `Lower` and `Upper` models accept a batch with no rows.
-  ONNX Runtime raised an error. Export models again to get the fix.
-
 ## [2.0.0] - 2026-12-26
 
 ### Added
@@ -231,6 +226,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `"aa"`), and `Startswith` and `Endswith` graphs failed on a batch with no rows or only empty
   strings. Export these models again to get the fix.
 - `run_session` no longer fails on an empty frame for `Lower`, `Upper` and `TfidfFeatures`.
+- ONNX graphs of `TfidfFeatures`, `Lower` and `Upper` accept a batch with no rows when ONNX Runtime
+  runs them directly. It raised an error. Export models again to get the fix.
 
 - `TreeBasedDiscretizer` now creates at most `num_bins` bins (it made up to 16 for
   `num_bins=8`, and 28 for a multiclass target).
