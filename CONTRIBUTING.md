@@ -28,7 +28,7 @@ Thank you for your interest in contributing to Gators! We welcome contributions 
 
 ### Prerequisites
 
-- Python 3.9 or higher (Python 3.14 recommended)
+- Python 3.10 or higher (Python 3.14 recommended)
 - pip and virtualenv
 
 ### Installation
@@ -55,55 +55,46 @@ We follow strict code quality standards to maintain consistency across the codeb
 
 ### Tools We Use
 
-- **Black** - Code formatting (line length: 100)
-- **isort** - Import sorting
-- **Ruff** - Fast linting
-- **mypy** - Type checking (optional but encouraged)
+- **Ruff** - Linting, import sorting and formatting (line length: 100)
+- **mypy** - Type checking
+
+CI runs `ruff check` and `mypy` on every pull request, and both must pass.
 
 ### Before Committing
 
-Run all code quality checks:
+Ruff comes with the `dev` extra. Install the other tools once:
 
 ```bash
-# Format code
-black gators/
-isort gators/
-
-# Check formatting (without making changes)
-black --check gators/
-isort --check-only gators/
-
-# Lint code
-ruff check gators/
-
-# Type check (optional)
-mypy gators/
+pip install mypy pre-commit
 ```
 
-Or use tox for automated checks:
+Then run all code quality checks:
 
 ```bash
-tox -e format  # Auto-format code
-tox -e lint    # Run all checks
+# Format code (add --check to only report)
+ruff format gators/
+
+# Lint code and check import order (add --fix to auto-fix)
+ruff check gators/
+
+# Type check
+mypy gators/
 ```
 
 ### Pre-commit Hooks
 
-A `.pre-commit-config.yaml` is provided to automate these checks on every commit. It uses
-**Ruff** for both linting and formatting/import-sorting (`ruff format` + the `I` rule set),
-so you don't need Black/isort installed as separate pre-commit hooks — Ruff replaces both.
+A `.pre-commit-config.yaml` is provided to run Ruff (lint and format) and mypy on every commit:
 
 ```bash
-pip install pre-commit
 pre-commit install
 ```
 
 ### Code Style Rules
 
 - **Line length**: Maximum 100 characters
-- **Import order**: Standard library → Third-party → Local (handled by isort)
-- **Type hints**: Encouraged but not required
-- **Docstrings**: Use Google-style docstrings for public APIs
+- **Import order**: Standard library → Third-party → Local (handled by Ruff)
+- **Type hints**: Annotate public parameters and method signatures (checked by mypy)
+- **Docstrings**: Use NumPy-style docstrings for public APIs; their examples run as tests
 - **Naming conventions**:
   - Classes: `PascalCase`
   - Functions/methods: `snake_case`
@@ -111,33 +102,46 @@ pre-commit install
 
 ### Example Code
 
+Transformers inherit from `_BaseTransformer`. Public parameters are typed Pydantic fields, and
+anything learned in `fit` is a `PrivateAttr`:
+
 ```python
 import polars as pl
+from pydantic import PrivateAttr
+
+from gators.transformer._base_transformer import ColumnSelection, _BaseTransformer
 
 
-from gators.data_cleaning import DropColumns
+class MeanCenterer(_BaseTransformer):
+    """Subtract the training mean from numeric columns.
 
+    Parameters
+    ----------
+    subset : list[str], polars selector or None, default=None
+        Columns to center. If None, all numeric columns are used.
 
-class MyTransformer:
-    """Brief description of the transformer.
-    
-    Args:
-        columns: List of column names to process.
-        threshold: Numeric threshold value.
-    
-    Examples:
-        >>> transformer = MyTransformer(columns=["A", "B"])
-        >>> X_transformed = transformer.fit_transform(X)
+    Examples
+    --------
+    >>> import polars as pl
+    >>> X = pl.DataFrame({"A": [1.0, 2.0, 3.0]})
+    >>> MeanCenterer(subset=["A"]).fit_transform(X)["A"].to_list()
+    [-1.0, 0.0, 1.0]
     """
-    
-    def __init__(self, columns: list[str], threshold: float = 0.5):
-        self.columns = columns
-        self.threshold = threshold
-    
-    def fit_transform(self, X: pl.DataFrame) -> pl.DataFrame:
-        """Fit and transform the dataframe."""
-        # Implementation here
-        return X
+
+    subset: ColumnSelection | None = None
+    _means: dict[str, float] = PrivateAttr(default_factory=dict)
+
+    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "MeanCenterer":
+        """Compute the column means in a single pass."""
+        # The base class resolves `subset` into `_subset`; it stays None when `subset` is None.
+        if not self._subset:
+            self._subset = [col for col, dtype in X.schema.items() if dtype.is_numeric()]
+        self._means = X.select(pl.col(self._subset).mean()).row(0, named=True)
+        return self
+
+    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Subtract the means in one `with_columns` call."""
+        return X.with_columns([pl.col(col) - mean for col, mean in self._means.items()])
 ```
 
 ## Running Tests
@@ -173,7 +177,7 @@ pytest gators/encoders/
 pytest gators/encoders/tests/test_onehot_encoder.py
 
 # Test a specific test function
-pytest gators/encoders/tests/test_onehot_encoder.py::test_basic_encoding
+pytest gators/encoders/tests/test_onehot_encoder.py::test_transform_defaults
 ```
 
 
@@ -208,8 +212,8 @@ def test_basic_encoding(sample_X):
     encoder = OneHotEncoder()
     result = encoder.fit_transform(sample_X)
     
-    assert "category_A" in result.columns
-    assert "category_B" in result.columns
+    assert "category__A" in result.columns
+    assert "category__B" in result.columns
     assert result.height == 4
 ```
 
@@ -248,7 +252,7 @@ Fixes #45
 
 ### Pull Request Process
 
-1. **Create a branch** from `main`:
+1. **Create a branch** from `master`:
    ```bash
    git checkout -b feature/my-feature
    ```
@@ -262,15 +266,15 @@ Fixes #45
 3. **Keep your branch updated**:
    ```bash
    git fetch upstream
-   git rebase upstream/main
+   git rebase upstream/master
    ```
 
 4. **Run tests and checks**:
    ```bash
    pytest gators/
-   black gators/
-   isort gators/
+   ruff format gators/
    ruff check gators/
+   mypy gators/
    ```
 
 5. **Push to your fork**:

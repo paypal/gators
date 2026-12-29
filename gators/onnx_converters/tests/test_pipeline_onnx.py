@@ -1,10 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
+import datetime as dt
+
 import numpy as np
 import polars as pl
 import pytest
 
+from sklearn.base import clone
+
+from gators.data_cleaning import CastColumns, DropColumns, RenameColumns
+from gators.feature_generation import IsNull
+from gators.feature_generation_dt import (
+    BusinessTimeFeatures,
+    CyclicFeatures,
+    DiffFeatures,
+    DurationToDatetime,
+    HolidayFeatures,
+    OrdinalFeatures,
+    TimeBinFeatures,
+)
 from gators.imputers import NumericImputer, BooleanImputer
 from gators.scalers import StandardScaler
 from gators.pipeline import Pipeline
@@ -471,3 +486,138 @@ def test_run_session_unknown_tensor_type_uses_float32_fallback(df, numeric_pipe_
         assert result is not None
     finally:
         sess.get_inputs = original_get_inputs
+
+
+@pytest.mark.parametrize("errors", ["raise", "coerce"])
+def test_pipeline_ending_in_a_model_is_rejected(df, errors):
+    """The steps before the model export; the model itself has its own exporter."""
+    from sklearn.linear_model import LinearRegression
+
+    from gators.onnx_converters import OnnxNotSupportedError
+
+    pipe = Pipeline(steps=[
+        ("imputer", NumericImputer(strategy="median")),
+        ("model", LinearRegression()),
+    ])
+    pipe.fit(df, pl.Series("y", [1.0, 2.0, 3.0, 4.0]))
+    with pytest.raises(OnnxNotSupportedError, match="'model' is a model"):
+        pipeline_to_onnx(pipe, errors=errors)
+
+    steps = pipe[:-1]
+    assert_onnx_close(run_onnx(pipeline_to_onnx(steps), df), steps.transform(df), atol=1e-4)
+
+
+def test_nullable_integers_and_booleans():
+    X = pl.DataFrame({"i": [1, None, 4], "b": [True, None, False], "c": [7, None, 8]})
+    pipe = Pipeline(steps=[
+        ("cast", CastColumns(subset=["c"], dtype=pl.String)),
+        ("scaler", StandardScaler(subset=["i"])),
+    ]).fit(X)
+    out = run_session(create_session(pipeline_to_onnx(pipe, nullable=True)), X)
+    assert out["i"].is_nan()[1]
+    assert out["b"].to_list()[::2] == [1.0, 0.0] and out["b"].is_nan()[1]
+    assert out["c"].to_list() == ["7", "", "8"]
+    # By default a null integer is fed as 0.
+    assert run_session(create_session(pipeline_to_onnx(pipe)), X)["c"].to_list() == ["7", "0", "8"]
+
+
+@pytest.mark.parametrize("nullable, dtype", [(False, pl.Float64), (True, pl.Int64)])
+def test_cast_null_string_to_number(nullable, dtype):
+    X = pl.DataFrame({"s": ["1", None, "12"]})
+    pipe = Pipeline(steps=[("cast", CastColumns(subset=["s"], dtype=dtype))]).fit(X)
+    out = run_session(create_session(pipeline_to_onnx(pipe, nullable=nullable)), X)["s"]
+    assert out.to_list()[::2] == [1.0, 12.0] and out.is_nan()[1]
+
+
+def test_run_session_time_column():
+    X = pl.DataFrame({"t": [dt.time(1), None]})
+    pipe = Pipeline(steps=[("cast", CastColumns(subset=["t"], dtype=pl.Int64))]).fit(X)
+    assert run_session(create_session(pipeline_to_onnx(pipe)), X)["t"].to_list() == [3600 * 10**9, 0]
+
+
+_NULLABLE_TIMES = pl.DataFrame({
+    "a": [dt.datetime(1972, 2, 29, 23, 30), None, dt.datetime(1970, 1, 1), dt.datetime(2024, 7, 4, 9)],
+    "b": [dt.datetime(2024, 1, 1), dt.datetime(2024, 3, 2), None, dt.datetime(2023, 12, 25)],
+    "d": [dt.date(2024, 12, 25), None, dt.date(1970, 1, 1), None],
+    "t": [dt.time(1), None, dt.time(0), dt.time(23, 59)],
+    "us": [dt.datetime(2020, 5, 17, 13, 45), None, dt.datetime(1999, 12, 31, 23), None],
+    "x": [1.0, 2.0, 3.0, 4.0],
+})
+
+
+@pytest.mark.parametrize("steps", [
+    [OrdinalFeatures(subset=["a"], components=["hour", "month", "year"])],
+    [CyclicFeatures(subset=["a"], components=["hour", "month"], angles=[0, 90])],
+    [BusinessTimeFeatures(subset=["a"])],
+    [TimeBinFeatures(subset=["a"])],
+    [HolidayFeatures(subset=["a", "d"])],
+    [OrdinalFeatures(subset=["d"], components=["day_of_week", "weekend", "month_end"])],
+    [CyclicFeatures(subset=["t"], components=["hour", "minute"], angles=[0])],
+    [DiffFeatures(column_pairs=[("a", "d"), ("d", "b"), ("d", "d")], reference_dates={"d": "2020-01-01"},
+                  units=["d", "h", "m", "s"])],
+    [DiffFeatures(column_pairs=[("a", "us"), ("us", "a")], units=["d", "s"])],
+    [DiffFeatures(column_pairs=[("a", "b")], reference_dates={"a": "2020-01-01"}, units=["d", "h"])],
+    [DurationToDatetime(subset=["x"], reference_date="a", unit="d"), OrdinalFeatures(components=["day_of_month"])],
+    [IsNull(subset=["a", "t"]), DropColumns(subset=["b"])],
+    [CastColumns(subset=["t", "d"], dtype=pl.Int64), NumericImputer(subset=["t", "d"], strategy="mean")],
+    [CastColumns(subset=["t"], dtype=pl.Int64, inplace=False)],
+    [RenameColumns(column_mapping={"a": "z"}), OrdinalFeatures(subset=["z"], components=["day_of_month"])],
+], ids=lambda steps: "-".join(type(step).__name__ for step in steps))
+@pytest.mark.parametrize("time_unit", ["ms", "us", "ns"])
+@pytest.mark.parametrize("nullable", [False, True])
+def test_dates_and_times(steps, time_unit, nullable):
+    X = _NULLABLE_TIMES.with_columns(pl.col("a", "b").dt.cast_time_unit(time_unit))
+    if not nullable:
+        X = X.with_columns(pl.all().fill_null(strategy="forward"))
+    pipe = Pipeline(steps=[(str(i), clone(step)) for i, step in enumerate(steps)]).fit(X)
+    out = run_session(create_session(pipeline_to_onnx(pipe, nullable=nullable)), X)
+    expected = pipe.transform(X)
+    assert set(out.columns) == set(expected.columns)
+    for col in expected.columns:
+        want = expected[col]
+        if want.dtype == pl.String:
+            assert out[col].to_list() == want.fill_null("").to_list(), col
+            continue
+        want = want.to_physical().cast(pl.Float64).fill_null(float("nan"))
+        np.testing.assert_allclose(out[col].cast(pl.Float64), want, rtol=1e-6, atol=1e-6, err_msg=col)
+
+
+
+@pytest.mark.parametrize("step", [
+    OrdinalFeatures(subset=["a"], components=[
+        "century", "year", "month", "week", "day_of_week", "day_of_month", "day_of_year", "month_end",
+        "leap_year", "hour", "minute", "second"]),
+    CyclicFeatures(subset=["a"], components=["hour", "minute", "second", "day_of_week", "day_of_month",
+                                             "day_of_year", "week", "month"], angles=[0, 90]),
+    BusinessTimeFeatures(subset=["a"]),
+    TimeBinFeatures(subset=["a"]),
+    HolidayFeatures(subset=["a"]),
+    DiffFeatures(column_pairs=[("a", "us"), ("us", "a"), ("a", "d")], reference_dates={"a": "1965-01-01"},
+                 units=["d", "h", "m", "s"]),
+    DurationToDatetime(subset=["x"], reference_date="a", unit="d"),
+], ids=lambda step: type(step).__name__)
+@pytest.mark.parametrize("time_unit", ["ms", "us", "ns"])
+@pytest.mark.parametrize("nullable", [False, True])
+def test_datetimes_before_1970(step, time_unit, nullable):
+    a = [dt.datetime(1960, 2, 29, 23, 30, 15, 1), dt.datetime(1969, 12, 31, 23, 59, 59, 999_999),
+         dt.datetime(1959, 12, 25, 9), dt.datetime(1960, 1, 1), dt.datetime(1901, 7, 4, 6, 0, 1),
+         dt.datetime(1970, 1, 1, 0, 0, 1)]
+    X = pl.DataFrame({
+        "a": a, "us": a[::-1], "d": [v.date() for v in a], "x": [float(i) for i in range(6)]
+    }).with_columns(pl.col("a").dt.cast_time_unit(time_unit))
+    # A nullable input is a float64, which holds present-day nanoseconds to within 128 ns only.
+    inexact = nullable and time_unit == "ns"
+    if time_unit == "ns" and not nullable:
+        X = X.with_columns(pl.col("a") - pl.duration(nanoseconds=1, time_unit="ns"))
+    pipe = Pipeline(steps=[("step", clone(step))]).fit(X)
+    out = run_session(create_session(pipeline_to_onnx(pipe, nullable=nullable)), X)
+    for col, want in pipe.transform(X).to_dict().items():
+        if want.dtype == pl.String:
+            assert out[col].to_list() == want.to_list(), col
+        elif want.dtype.is_temporal():
+            gap = (out[col].cast(pl.Int64) - want.to_physical()).abs().max()
+            assert gap <= (128 if inexact else 0), col
+        else:
+            np.testing.assert_allclose(
+                out[col].cast(pl.Float64), want.cast(pl.Float64), rtol=1e-6, atol=1e-6, err_msg=col
+            )

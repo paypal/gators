@@ -38,3 +38,16 @@ def test_contains_transform(sample_data, expected_X):
     contains.fit(sample_data)
     transformed_X = contains.transform(sample_data)
     assert_frame_equal(transformed_X, expected_X)
+
+
+def test_contains_matches_literally_by_default():
+    X = pl.DataFrame({"text": ["a.b", "axb", None]})
+    out = Contains(contains_dict={"text": ["a.b", "("]}).fit(X).transform(X)
+    assert out["text__contains_a.b"].to_list() == [1.0, 0.0, None]
+    assert out["text__contains_("].to_list() == [0.0, 0.0, None]
+
+
+def test_contains_regex():
+    X = pl.DataFrame({"text": ["a.b", "axb", "ab", None]})
+    out = Contains(contains_dict={"text": ["a.b"]}, regex=True).fit(X).transform(X)
+    assert out["text__contains_a.b"].to_list() == [1.0, 1.0, 0.0, None]

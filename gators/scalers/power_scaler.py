@@ -108,7 +108,9 @@ class PowerScaler(_BaseTransformer):
         power_str = str(self.power).replace(".", "_")
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__power_{power_str}"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -126,9 +128,7 @@ class PowerScaler(_BaseTransformer):
         """
         if self.inplace:
             assert self._subset is not None
-            transformations = [
-                (pl.col(col) ** self.power).alias(col) for col in self._subset
-            ]
+            transformations = [(pl.col(col) ** self.power).alias(col) for col in self._subset]
             return X.with_columns(transformations)
 
         transformations = [
@@ -162,9 +162,7 @@ class PowerScaler(_BaseTransformer):
             raise ValueError("Cannot invert PowerScaler with power=0.")
         if self.inplace:
             assert self._subset is not None
-            exprs = [
-                (pl.col(col) ** (1.0 / self.power)).alias(col) for col in self._subset
-            ]
+            exprs = [(pl.col(col) ** (1.0 / self.power)).alias(col) for col in self._subset]
             return X.with_columns(exprs)
         reverse_map = {v: k for k, values in self._column_mapping.items() for v in values}
         exprs = [

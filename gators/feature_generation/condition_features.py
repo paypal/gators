@@ -422,7 +422,9 @@ class ConditionFeatures(_BaseTransformer):
         new_columns = []
 
         # Process each condition
-        for cond, output_col_name in zip(self.conditions, self._generated_column_names, strict=False):
+        for cond, output_col_name in zip(
+            self.conditions, self._generated_column_names, strict=False
+        ):
             column = cond["column"]
             op = cond["op"]
 

@@ -30,25 +30,66 @@ def _compute_psi(reference: pl.Series, current: pl.Series, n_bins: int = 10) -> 
         PSI value.  Conventionally: <0.1 stable, 0.1–0.25 moderate shift,
         >0.25 significant shift.
     """
-    eps = 1e-8
+    return _batch_psi(reference.to_frame("x"), current.to_frame("x"), ["x"], n_bins)["x"]
 
-    ref_arr = reference.drop_nulls().to_numpy()
-    cur_arr = current.drop_nulls().to_numpy()
 
-    if len(ref_arr) == 0 or len(cur_arr) == 0:
-        return 0.0
+def _bin_counts(X: pl.DataFrame, edges: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """``np.histogram(X[col].drop_nulls(), bins=edges[col])[0]`` for every column, in one pass.
 
-    # Derive bin edges from quantiles of the reference distribution
+    Each bin count is a difference of ``x < edge`` counts (the last bin is closed
+    on the right); values outside the edges, nulls and NaN are not counted.
+    """
+    exprs = []
+    for k, (col, e) in enumerate(edges.items()):
+        x = pl.col(col)
+        exprs += [(x < float(b)).sum().alias(f"{k}_{j}") for j, b in enumerate(e[:-1])]
+        exprs.append((x <= float(e[-1])).sum().alias(f"{k}_last"))
+    row = X.select(exprs).row(0) if exprs else ()
+    counts, pos = {}, 0
+    for col, e in edges.items():
+        below = np.asarray(row[pos : pos + len(e)], dtype=np.int64)
+        counts[col] = np.diff(below)
+        pos += len(e)
+    return counts
+
+
+def _batch_psi(
+    reference: pl.DataFrame, current: pl.DataFrame, cols: list[str], n_bins: int
+) -> dict[str, float]:
+    """PSI of every column in ``cols``, equal to ``_compute_psi`` column by column.
+
+    Uses three parallel polars passes (reference quantiles and counts, current
+    counts) instead of per-column quantile, sort and histogram calls.
+    """
+    if not cols:
+        return {}
     quantiles = [i / n_bins for i in range(n_bins + 1)]
-    raw_breaks = [reference.quantile(q) for q in quantiles]
-    breaks = sorted({float(q) for q in raw_breaks if q is not None})
+    # One list-valued quantile per column sorts it once instead of once per quantile.
+    stats = reference.select(
+        [pl.col(c).quantile(quantiles).alias(f"q_{k}") for k, c in enumerate(cols)]
+        + [pl.col(c).count().alias(f"ref_n_{k}") for k, c in enumerate(cols)]
+    ).row(0)
+    cur_n = current.select([pl.col(c).count() for c in cols]).row(0)
+    ref_n = stats[len(cols) :]
 
-    if len(breaks) < 2:
-        return 0.0
+    edges: dict[str, np.ndarray] = {}
+    psi = {}
+    for k, col in enumerate(cols):
+        breaks = sorted({float(q) for q in stats[k] if q is not None})
+        if ref_n[k] == 0 or cur_n[k] == 0 or len(breaks) < 2:
+            psi[col] = 0.0
+        else:
+            edges[col] = np.array(breaks)
+    ref_counts = _bin_counts(reference, edges)
+    cur_counts = _bin_counts(current, edges)
+    for col in edges:
+        psi[col] = _psi_from_counts(ref_counts[col], cur_counts[col])
+    return {col: psi[col] for col in cols}
 
-    ref_counts, _ = np.histogram(ref_arr, bins=breaks)
-    cur_counts, _ = np.histogram(cur_arr, bins=breaks)
 
+def _psi_from_counts(ref_counts: np.ndarray, cur_counts: np.ndarray) -> float:
+    """PSI from the reference and current counts of the same bins."""
+    eps = 1e-8
     ref_pct = ref_counts / (ref_counts.sum() + eps)
     cur_pct = cur_counts / (cur_counts.sum() + eps)
 
@@ -152,10 +193,7 @@ class PSIFilter(_BaseSelector):
         else:
             cols_to_evaluate = self._subset
 
-        self._psi_scores = {
-            col: _compute_psi(self.reference_df[col], X[col], n_bins=self.n_bins)
-            for col in cols_to_evaluate
-        }
+        self._psi_scores = _batch_psi(self.reference_df, X, cols_to_evaluate, self.n_bins)
 
         self._columns_to_drop = [
             col for col, psi in self._psi_scores.items() if psi > self.threshold

@@ -125,17 +125,32 @@ def test_custom_business_hours():
 
 
 def test_custom_weekend():
-    # weekend_days validator allows 0–6; Polars weekday 6 = Saturday.
+    # weekend_days counts 0=Monday … 6=Sunday; [5] is Saturday alone.
     X = pl.DataFrame({"ts": [
-        "2024-01-20 10:00:00",   # Saturday (Polars weekday 6)
-        "2024-01-15 10:00:00",   # Monday   (Polars weekday 1)
+        "2024-01-20 10:00:00",   # Saturday (5)
+        "2024-01-15 10:00:00",   # Monday   (0)
+        "2024-01-21 10:00:00",   # Sunday   (6)
     ]}).with_columns(pl.col("ts").str.strptime(pl.Datetime, "%Y-%m-%d %H:%M:%S"))
-    t = BusinessTimeFeatures(subset=["ts"], features=["is_business_day"], weekend_days=[6])
+    t = BusinessTimeFeatures(subset=["ts"], features=["is_business_day"], weekend_days=[5])
     t.fit(X)
     out = run_onnx(to_onnx_graph(t), X)
     _compare_bool(out["ts__is_business_day"], t.transform(X)["ts__is_business_day"])
     assert out["ts__is_business_day"][0] == 0.0  # Saturday → weekend
     assert out["ts__is_business_day"][1] == 1.0  # Monday → business day
+    assert out["ts__is_business_day"][2] == 1.0  # Sunday → business day here
+
+
+@pytest.mark.parametrize("dtype", [pl.Datetime, pl.Date])
+def test_default_weekend_full_week(dtype):
+    # Monday 2024-01-15 to Sunday 2024-01-21: only Saturday and Sunday are weekend
+    X = pl.DataFrame(
+        {"ts": pl.datetime_range(pl.datetime(2024, 1, 15, 10), pl.datetime(2024, 1, 21, 10), "1d", eager=True)}
+    ).with_columns(pl.col("ts").cast(dtype))
+    t = BusinessTimeFeatures(subset=["ts"], features=["is_business_day"])
+    t.fit(X)
+    out = run_onnx(to_onnx_graph(t), X)
+    _compare_bool(out["ts__is_business_day"], t.transform(X)["ts__is_business_day"])
+    assert list(out["ts__is_business_day"].astype(bool)) == [True] * 5 + [False] * 2
 
 
 # ── drop_columns ──────────────────────────────────────────────────────────────

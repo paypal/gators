@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import _add_columns
 
 _ALL_FEATURES_ORDER = [
     "is_business_hour",
@@ -29,7 +30,8 @@ class BusinessTimeFeatures(_BaseTransformer):
     business_hours_end : int, default=17
         End hour for business hours (24-hour format, 0-23).
     weekend_days : list[int], default=[5, 6]
-        Days of week considered weekend (0=Monday, 6=Sunday). Default is Saturday and Sunday.
+        Days of week considered weekend, from 0=Monday to 6=Sunday. Default is Saturday
+        and Sunday.
     features : list[str], default=["is_business_hour", "is_business_day", "time_of_business_day"]
         List of features to generate. Options:
 
@@ -147,8 +149,7 @@ class BusinessTimeFeatures(_BaseTransformer):
         for feature in features:
             if feature not in valid_features:
                 raise ValueError(
-                    f"Feature '{feature}' is not supported. "
-                    f"Supported features: {valid_features}"
+                    f"Feature '{feature}' is not supported. Supported features: {valid_features}"
                 )
         return features
 
@@ -174,12 +175,12 @@ class BusinessTimeFeatures(_BaseTransformer):
 
         for col in self._subset:
             dtype = X.schema[col]
-            if hasattr(dtype, 'time_unit'):
+            if hasattr(dtype, "time_unit"):
                 self._dt_units[col] = dtype.time_unit  # 'us', 'ms', or 'ns'
             elif dtype == pl.Date:
-                self._dt_units[col] = 'date'
+                self._dt_units[col] = "date"
             else:  # pragma: no cover
-                self._dt_units[col] = 'us'
+                self._dt_units[col] = "us"
 
         # No renaming option for this transformer: default name is also the final name.
         ordered_features = [f for f in _ALL_FEATURES_ORDER if f in self.features]
@@ -214,18 +215,21 @@ class BusinessTimeFeatures(_BaseTransformer):
 
         for col in self._subset:
             hour = pl.col(col).dt.hour()
-            weekday = pl.col(col).dt.weekday()
+            # 0=Monday … 6=Sunday, the convention of weekend_days (Polars counts 1…7)
+            weekday = pl.col(col).dt.weekday() - 1
 
             if "is_business_hour" in self.features:
                 is_business_hour = (
-                    (hour >= self.business_hours_start) & (hour < self.business_hours_end)
-                ).cast(pl.Float64).alias(f"{col}__is_business_hour")
+                    ((hour >= self.business_hours_start) & (hour < self.business_hours_end))
+                    .cast(pl.Float64)
+                    .alias(f"{col}__is_business_hour")
+                )
                 new_columns.append(is_business_hour)
 
             if "is_business_day" in self.features:
-                is_business_day = (
-                    (~weekday.is_in(self.weekend_days)).cast(pl.Float64)
-                ).alias(f"{col}__is_business_day")
+                is_business_day = ((~weekday.is_in(self.weekend_days)).cast(pl.Float64)).alias(
+                    f"{col}__is_business_day"
+                )
                 new_columns.append(is_business_day)
 
             if "time_of_business_day" in self.features:
@@ -249,9 +253,4 @@ class BusinessTimeFeatures(_BaseTransformer):
                 ).alias(f"{col}__hour_of_business_day")
                 new_columns.append(hour_of_biz_day)
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and self._subset is not None:
-            X = X.drop(self._subset)
-
-        return X
+        return _add_columns(X, new_columns, self._subset if self.drop_columns else ())

@@ -2,8 +2,8 @@
 """ONNX tests for Startswith and Endswith.
 
 Algorithm:
-  Startswith: StringSplit(delimiter=prefix) → Gather first part → Equal('') → And(not_empty)
-  Endswith:   StringSplit(delimiter=suffix) → GatherND last part → Equal('') → And(not_empty)
+  Startswith: RegexFullMatch(escaped prefix followed by anything) → Cast
+  Endswith:   RegexFullMatch(anything followed by the escaped suffix) → Cast
 
 Note: null source strings arrive as '' in ORT and produce False (vs Polars null).
 Tests use non-null data to avoid this discrepancy.
@@ -149,3 +149,22 @@ def test_endswith_pipeline_string_passthrough(X):
     out = run_onnx(pipeline_to_onnx(pipe), X_extra)
     exp = pipe.transform(X_extra)
     assert out["text__endswith_abc"].tolist() == exp["text__endswith_abc"].fill_null(False).to_list()
+
+
+@pytest.mark.parametrize("values", [["", ""], [], ["aaa", "a.b", "axb", "a\nb", "é", ""]])
+@pytest.mark.parametrize(
+    "transformer",
+    [
+        Startswith(startswith_dict={"text": ["aa", "a.b", "a\n", "é", "("]}),
+        Endswith(endswith_dict={"text": ["aa", "a.b", "\nb", "é", "("]}),
+    ],
+    ids=["startswith", "endswith"],
+)
+def test_affix_edge_values(transformer, values):
+    """Batches of empty strings, overlapping affixes and special characters."""
+    X = pl.DataFrame({"text": values}, schema={"text": pl.String})
+    transformer.fit(X)
+    out = run_onnx(to_onnx_graph(transformer), X)
+    exp = transformer.transform(X)
+    for col in exp.columns:
+        assert out[col].tolist() == exp[col].to_list()

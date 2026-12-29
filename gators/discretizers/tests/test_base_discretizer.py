@@ -242,3 +242,34 @@ def test_inverse_transform_with_empty_subset_is_identity():
     X = pl.DataFrame({"A": ["x", "y"]})
     disc = CustomDiscretizer(bins={}).fit(X)
     assert_frame_equal(disc.inverse_transform(X), X)
+
+
+@pytest.mark.parametrize("n_rows", [1_000, 250_000], ids=["eager", "streaming"])
+@pytest.mark.parametrize("n_breaks", [0, 1, 4, 24, 25], ids=lambda k: f"{k}-breaks")
+@pytest.mark.parametrize("as_numerics", [True, False])
+def test_transform_gives_right_closed_bins(n_rows, n_breaks, as_numerics):
+    """Every path gives the right-closed bin; NaN and nulls stay null, integers too."""
+    import numpy as np
+
+    from gators.discretizers import CustomDiscretizer
+
+    rng = np.random.default_rng(0)
+    breaks = sorted(set(np.round(rng.normal(size=n_breaks), 1).tolist()))
+    floats = np.round(rng.normal(size=n_rows), 1)
+    floats[::17] = np.nan
+    ints = rng.integers(-3, 4, n_rows)
+    X = pl.DataFrame({"f": floats, "i": ints, "i_null": ints}).with_columns(
+        pl.when(pl.int_range(pl.len()) % 13 > 0).then(pl.col("f", "i_null"))
+    )
+    disc = CustomDiscretizer(bins=dict.fromkeys(X.columns, breaks), as_numerics=as_numerics)
+    out = disc.fit(X).transform(X)
+    for col in X.columns:
+        values = X[col].cast(pl.Float64).fill_nan(None)
+        # Right-closed bins: the number of breaks strictly below each value.
+        bins = np.searchsorted(breaks, values.fill_null(0.0).to_numpy(), side="left")
+        expected = pl.Series(bins).set(values.is_null(), None)
+        got = out[col]
+        if not as_numerics:
+            labels = disc._labels[col]
+            got = got.replace_strict(labels, list(range(len(labels))))
+        assert got.cast(pl.Float64).to_list() == expected.cast(pl.Float64).to_list()

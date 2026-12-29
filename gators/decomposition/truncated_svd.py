@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import numpy as np
+import polars as pl
 from pydantic import PositiveInt
 
-from ._base_decomposition import _BaseDecomposition, _svd_flip
+from ._base_decomposition import _BaseDecomposition, _right_singular
 
 
 class TruncatedSVD(_BaseDecomposition):
@@ -14,7 +15,8 @@ class TruncatedSVD(_BaseDecomposition):
 
     Unlike :class:`~gators.decomposition.PCA`, the data are not centred, as in
     ``sklearn.decomposition.TruncatedSVD`` (latent semantic analysis on
-    TF-IDF or count features). The decomposition is an exact NumPy SVD, so it
+    TF-IDF or count features). The decomposition is exact (CholeskyQR2 with a
+    Householder QR fallback for tall data, a full SVD for wide data), so it
     matches scikit-learn's ``algorithm='arpack'`` up to the sign of each
     component. Component ``i`` is appended as column ``'{prefix}__{i}'``:
 
@@ -64,19 +66,32 @@ class TruncatedSVD(_BaseDecomposition):
     n_components: PositiveInt = 2
     prefix: str = "svd"
 
-    def _fit_matrix(self, A: np.ndarray) -> None:
-        max_k = min(A.shape)
+    def _fit_frame(self, frame: pl.DataFrame) -> None:
+        n_samples = frame.height
+        max_k = min(frame.shape)
         if self.n_components > max_k:
             raise ValueError(
                 f"n_components={self.n_components} must be <= min(n_samples, n_features)={max_k}."
             )
         k = self.n_components
-        U, S, Vt = np.linalg.svd(A, full_matrices=False)
-        U, Vt = _svd_flip(U, Vt)
-        projected = U[:, :k] * S[:k]
-        explained_variance = projected.var(axis=0)
-        total = A.var(axis=0).sum()
-        self._components = Vt[:k]
+        floats = frame.select(pl.all().cast(pl.Float64))
+        A = floats.to_numpy(order="c")
+        S, Vt = _right_singular(A, lambda _: k)
+        components = Vt[:k]
+
+        # Variance of each score Z_i = A v_i is S_i^2 / n - (mean . v_i)^2. When the
+        # mean dominates (the subtraction cancels more than 3 digits) the scores are
+        # computed and their variance taken directly.
+        stats = floats.select(pl.all().mean().name.suffix("__mean"), pl.all().var(ddof=0))
+        values = stats.to_numpy()[0]
+        mean, total = values[: frame.width], values[frame.width :].sum()
+        second_moment = S[:k] ** 2 / n_samples
+        explained_variance = second_moment - (components @ mean) ** 2
+        cancelled = explained_variance < 1e-3 * second_moment
+        if cancelled.any():
+            explained_variance[cancelled] = (A @ components[cancelled].T).var(axis=0)
+
+        self._components = components
         self._explained_variance = explained_variance
         self._explained_variance_ratio = (
             explained_variance / total if total > 0 else np.zeros_like(explained_variance)

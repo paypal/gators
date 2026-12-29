@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
-import math
+from typing import Any
 
+import numpy as np
 import polars as pl
 from pydantic import PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection
+from ..transformer._weights import weighted_rows
 from ._base_selector import _BaseSelector
 
 _NUMERIC_DTYPES = frozenset(
@@ -88,7 +90,9 @@ class MutualInformationSelector(_BaseSelector):
         """Computed MI score for each evaluated feature."""
         return self._mi_values
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> MutualInformationSelector:
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> MutualInformationSelector:
         """Compute MI for each feature and record which columns to drop.
 
         Parameters
@@ -97,6 +101,9 @@ class MutualInformationSelector(_BaseSelector):
             Input DataFrame.
         y : pl.Series
             Target series (binary or multi-class).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
@@ -111,9 +118,11 @@ class MutualInformationSelector(_BaseSelector):
         if y is None:
             raise ValueError("y must be provided for MutualInformationSelector.fit()")
 
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         cols = self._subset if self._subset is not None else X.columns
-
-        self._mi_values = {col: self._compute_mi(X[col], y) for col in cols}
+        self._mi_values = self._compute_mi_all(X, list(cols), y, weights)
 
         below = {col for col, mi in self._mi_values.items() if mi < self.threshold}
         self._columns_to_drop = [col for col in X.columns if col in below]
@@ -124,72 +133,83 @@ class MutualInformationSelector(_BaseSelector):
     # Internal helpers
     # ------------------------------------------------------------------
 
-    def _compute_mi(self, x: pl.Series, y: pl.Series) -> float:
-        """Compute mutual information between *x* and *y*.
+    def _bin_codes(self, X: pl.DataFrame, cols: list[str]) -> np.ndarray:
+        """Return one integer code per row and column, ``-1`` for a null, in one pass.
 
-        Numeric *x* is first discretized into equal-width bins.
-        ``None``/``NaN`` rows are dropped before computation.
-
-        Parameters
-        ----------
-        x : pl.Series
-            Feature series.
-        y : pl.Series
-            Target series.
-
-        Returns
-        -------
-        float
-            Mutual information value (>= 0).
+        Numeric columns (NaN treated as null) are cut into ``n_bins`` equal-width
+        bins; a constant or all-null numeric column is a single bin, nulls
+        included. Other columns are cast to String, with null as its own category.
         """
-        x_binned = (
-            self._discretize(x)
-            if x.dtype in _NUMERIC_DTYPES
-            else x.cast(pl.String).fill_null("__null__")
+        schema = X.schema
+        numeric = [c for c in cols if schema[c] in _NUMERIC_DTYPES]
+
+        def clean(c: str) -> pl.Expr:
+            return pl.col(c).fill_nan(None) if schema[c].is_float() else pl.col(c)
+
+        bounds = (
+            X.select(
+                [clean(c).min().alias(f"min_{i}") for i, c in enumerate(numeric)]
+                + [clean(c).max().alias(f"max_{i}") for i, c in enumerate(numeric)]
+            ).row(0)
+            if numeric
+            else ()
         )
+        ranges = {c: (bounds[i], bounds[len(numeric) + i]) for i, c in enumerate(numeric)}
 
-        y_str = y.cast(pl.String)
-        df = pl.DataFrame({"x": x_binned, "y": y_str}).drop_nulls()
-        n = len(df)
-        if n == 0:
-            return 0.0
+        exprs = []
+        for c in cols:
+            if c in ranges:
+                x_min, x_max = ranges[c]
+                if x_min is None or x_min == x_max:
+                    expr = pl.lit(0, dtype=pl.Int32)
+                else:
+                    bin_width = (float(x_max) - float(x_min)) / self.n_bins
+                    expr = (
+                        ((clean(c) - float(x_min)) / bin_width)
+                        .cast(pl.Int32)
+                        .clip(0, self.n_bins - 1)
+                        .fill_null(-1)
+                    )
+            else:
+                expr = (pl.col(c).cast(pl.String).fill_null("__null__").rank("dense") - 1).cast(
+                    pl.Int32
+                )
+            exprs.append(expr.alias(c))
+        return X.select(exprs).to_numpy()
 
-        joint = df.group_by(["x", "y"]).agg(pl.len().alias("n_xy"))
-        px = df.group_by("x").agg(pl.len().alias("n_x"))
-        py = df.group_by("y").agg(pl.len().alias("n_y"))
+    def _compute_mi_all(
+        self, X: pl.DataFrame, cols: list[str], y: pl.Series, weights: pl.Series | None = None
+    ) -> dict[str, float]:
+        """Mutual information of every column in ``cols`` with ``y``.
 
-        joint = joint.join(px, on="x").join(py, on="y")
-
-        mi = 0.0
-        for row in joint.iter_rows(named=True):
-            p_xy = row["n_xy"] / n
-            p_x = row["n_x"] / n
-            p_y = row["n_y"] / n
-            if p_xy > 0 and p_x > 0 and p_y > 0:
-                mi += p_xy * math.log(p_xy / (p_x * p_y))
-
-        return max(0.0, mi)
-
-    def _discretize(self, x: pl.Series) -> pl.Series:
-        """Discretize a numeric series into ``n_bins`` equal-width bins.
-
-        Parameters
-        ----------
-        x : pl.Series
-            Numeric series.
-
-        Returns
-        -------
-        pl.Series
-            Integer series of bin indices (nulls preserved).
+        Rows where the feature (numeric null) or the target is null are dropped
+        for that feature. Joint counts come from one ``np.bincount`` per column.
         """
-        x_min = x.drop_nulls().min()
-        x_max = x.drop_nulls().max()
-        if x_min is None or x_max is None or x_min == x_max:
-            return pl.Series([0] * len(x), dtype=pl.Int32)
-        # Series.min()/.max() are typed as the broad polars `PythonLiteral | None`;
-        # this method is only ever called on numeric columns (see caller), so narrow explicitly.
-        x_min = float(x_min)  # type: ignore[arg-type]
-        x_max = float(x_max)  # type: ignore[arg-type]
-        bin_width = (x_max - x_min) / self.n_bins
-        return ((x - x_min) / bin_width).cast(pl.Int32).clip(0, self.n_bins - 1)
+        if not cols:
+            return {}
+        y_codes = (y.cast(pl.String).rank("dense") - 1).fill_null(-1).cast(pl.Int64).to_numpy()
+        n_y = int(y_codes.max()) + 1 if len(y_codes) else 0
+        codes = self._bin_codes(X, cols)
+        y_valid = y_codes >= 0
+        w = None if weights is None else weights.to_numpy()
+        mi_values: dict[str, float] = {}
+        for k, col in enumerate(cols):
+            x = codes[:, k].astype(np.int64)
+            valid = y_valid & (x >= 0)
+            if not valid.all():
+                x, yc = x[valid], y_codes[valid]
+            else:
+                yc = y_codes
+            w_valid = w[valid] if w is not None else None
+            n = len(x) if w_valid is None else float(w_valid.sum())
+            if n == 0:
+                mi_values[col] = 0.0
+                continue
+            counts = np.bincount(x * n_y + yc, w_valid, minlength=(int(x.max()) + 1) * n_y)
+            joint = counts.reshape(-1, n_y) / n
+            p_x = joint.sum(axis=1, keepdims=True)
+            p_y = joint.sum(axis=0, keepdims=True)
+            nz = joint > 0
+            mi = float(np.sum(joint[nz] * np.log(joint[nz] / (p_x * p_y)[nz])))
+            mi_values[col] = max(0.0, mi)
+        return mi_values

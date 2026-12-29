@@ -11,6 +11,7 @@ import polars as pl
 from pydantic import Field, PositiveInt, PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
+from ._utils import DOC, TERM, exploded_ngrams, unique_names
 
 _MODE_SUFFIX = {"tfidf": "tfidf", "tf": "tf", "count": "count", "binary": "binary"}
 
@@ -166,27 +167,30 @@ class TfidfFeatures(_BaseTransformer):
         safe = re.sub(r"\W+", "_", term).strip("_")
         return f"{col}__{_MODE_SUFFIX[self.mode]}_{safe}"
 
-    def _terms_expr(self, col: str) -> pl.Expr:
-        """Return an expression giving the list of terms (n-grams) of each document."""
-        source = pl.col(col).str.to_lowercase() if self.lowercase else pl.col(col)
-        keep = pl.element().str.len_chars() > 0
+    def _keep(self, token: pl.Expr) -> pl.Expr:
+        """Return the filter keeping non-empty, non-stop-word tokens."""
+        keep = token.str.len_chars() > 0
         stop_words = self._stop_word_list()
         if stop_words:
-            keep = keep & ~pl.element().is_in(stop_words)
-        tokens = source.str.split(self.separator).list.eval(pl.element().filter(keep))
-        min_n, max_n = self.ngram_range
-        if max_n == 1:
-            return tokens
-        lists = []
-        for n in range(min_n, max_n + 1):
-            if n == 1:
-                lists.append(tokens)
-                continue
-            parts = [pl.element().shift(-k) for k in range(n)]
-            lists.append(
-                tokens.list.eval(pl.concat_str(parts, separator=self.separator).drop_nulls())
-            )
-        return lists[0] if len(lists) == 1 else pl.concat_list(lists)
+            keep = keep & ~token.is_in(stop_words)
+        return keep
+
+    def _tokens(self, col: str) -> tuple[pl.Expr, pl.Expr]:
+        """Return the per-document token list and the filter keeping usable tokens."""
+        source = pl.col(col).str.to_lowercase() if self.lowercase else pl.col(col)
+        return source.str.split(self.separator), self._keep(pl.col(TERM))
+
+    def _kept_tokens(self, col: str) -> pl.Expr:
+        """Return the number of usable tokens in each document (0 for null)."""
+        tokens, _ = self._tokens(col)
+        kept = tokens.list.eval(pl.element().filter(self._keep(pl.element())))
+        return kept.list.len().fill_null(0).cast(pl.Int64)
+
+    def _terms(self, X: pl.DataFrame | pl.LazyFrame, col: str) -> pl.LazyFrame:
+        """Return one ``(DOC, TERM)`` row per n-gram occurrence in ``col``."""
+        tokens, keep = self._tokens(col)
+        sizes = range(self.ngram_range[0], self.ngram_range[1] + 1)
+        return exploded_ngrams(X, tokens, sizes, self.separator, keep)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> TfidfFeatures:
         """Learn the vocabulary and IDF weights from *X*.
@@ -204,34 +208,36 @@ class TfidfFeatures(_BaseTransformer):
             The fitted transformer instance.
         """
         if self._subset is None:
-            self._subset = [col for col, dt in zip(X.columns, X.dtypes, strict=False) if dt == pl.String]
+            self._subset = [
+                col for col, dt in zip(X.columns, X.dtypes, strict=False) if dt == pl.String
+            ]
 
-        self._vocabulary = {}
-        self._idf = {}
-        for col in self._subset:
-            terms = X.select(self._terms_expr(col).alias("terms")).drop_nulls()
-            n_docs = terms.height
-            max_doc_count = self.max_df if isinstance(self.max_df, int) else self.max_df * n_docs
-            df_freq = (
-                terms.with_row_index("__doc_id__")
-                .explode("terms", empty_as_null=True)
-                .drop_nulls("terms")
-                .unique()  # unique (doc_id, term) pairs -> document frequency
-                .group_by("terms")
-                .agg(pl.len().alias("df"))
+        n_docs = (
+            X.lazy().select(pl.col(self._subset).count()).collect().row(0) if self._subset else ()
+        )
+        queries = []
+        for col, n in zip(self._subset, n_docs, strict=True):
+            max_doc_count = self.max_df if isinstance(self.max_df, int) else self.max_df * n
+            queries.append(
+                self._terms(X, col)
+                .unique()  # unique (doc, term) pairs -> document frequency
+                .group_by(TERM)
+                .len(name="df")
                 .filter((pl.col("df") >= self.min_df) & (pl.col("df") <= max_doc_count))
-                .sort(["df", "terms"], descending=[True, False])
+                .sort(["df", TERM], descending=[True, False])
                 .head(self.max_features)
             )
-            vocabulary = df_freq["terms"].to_list()
+        self._vocabulary, self._idf = {}, {}
+        for col, n, frame in zip(self._subset, n_docs, pl.collect_all(queries), strict=True):
+            vocabulary = frame[TERM].to_list()
             self._vocabulary[col] = vocabulary
             self._idf[col] = {
-                term: math.log((1 + n_docs) / (1 + int(df_val))) + 1.0
-                for term, df_val in zip(vocabulary, df_freq["df"].to_list(), strict=False)
+                term: math.log((1 + n) / (1 + df)) + 1.0
+                for term, df in zip(vocabulary, frame["df"].to_list(), strict=True)
             }
 
         self._column_mapping = {
-            col: [self._feature_name(col, term) for term in vocab]
+            col: unique_names([self._feature_name(col, term) for term in vocab])
             for col, vocab in self._vocabulary.items()
         }
         self._output_dtypes = {
@@ -255,43 +261,48 @@ class TfidfFeatures(_BaseTransformer):
         if self._subset is None:
             return X  # pragma: no cover
 
-        # Step 1 — add one term-list column per source column
-        temp_col_names = {
-            col: f"__tokens_{col}__" for col in self._subset if col in self._vocabulary
-        }
-        result = X
-        if temp_col_names:
-            result = result.with_columns(
-                [self._terms_expr(col).alias(temp) for col, temp in temp_col_names.items()]
+        result = X.lazy().with_row_index(DOC)
+        min_n, max_n = self.ngram_range
+        exprs, temp = [], []
+        for col, vocabulary in self._vocabulary.items():
+            if not vocabulary:
+                continue
+            # The in-vocabulary terms of each document, as one list per row.
+            matched = f"__terms_{col}__"
+            temp.append(matched)
+            terms = (
+                self._terms(X, col)
+                .filter(pl.col(TERM).is_in(vocabulary))
+                .group_by(DOC)
+                .agg(pl.col(TERM).alias(matched))
             )
-
-        # Step 2 — one expression per (column, term)
-        exprs = []
-        for col, temp in temp_col_names.items():
-            total_expr = pl.col(temp).list.len().fill_null(0).cast(pl.Float64)
-            for term in self._vocabulary[col]:
-                count_expr = pl.col(temp).list.count_matches(term).fill_null(0).cast(pl.Float64)
+            result = result.join(terms, on=DOC, how="left", maintain_order="left")
+            if self.mode in ("tf", "tfidf"):
+                # |d| = number of n-grams in the document = sum_n max(T - n + 1, 0),
+                # materialised once so the per-term expressions do not recompute it.
+                n_kept = self._kept_tokens(col)
+                length = f"__length_{col}__"
+                temp.append(length)
+                result = result.with_columns(
+                    pl.sum_horizontal(
+                        (n_kept - (n - 1)).clip(lower_bound=0) for n in range(min_n, max_n + 1)
+                    )
+                    .cast(pl.Float64)
+                    .alias(length)
+                )
+                total = pl.col(length)
+            for term, name in zip(vocabulary, self._column_mapping[col], strict=True):
+                count = pl.col(matched).list.count_matches(term).fill_null(0).cast(pl.Float64)
                 if self.mode == "count":
-                    value = count_expr
+                    value = count
                 elif self.mode == "binary":
-                    value = (count_expr > 0).cast(pl.Float64)
+                    value = (count > 0).cast(pl.Float64)
                 else:
                     weight = self._idf[col][term] if self.mode == "tfidf" else 1.0
-                    value = (
-                        pl.when(total_expr > 0)
-                        .then(count_expr / total_expr * weight)
-                        .otherwise(0.0)
-                    )
-                exprs.append(value.alias(self._feature_name(col, term)))
-
-        if exprs:
-            result = result.with_columns(exprs)
-
-        # Drop temporary term-list columns
-        if temp_col_names:
-            result = result.drop(list(temp_col_names.values()))
-
+                    value = pl.when(total > 0).then(count / total * weight).otherwise(0.0)
+                exprs.append(value.alias(name))
+        drop = [DOC, *temp]
         if self.drop_columns:
-            result = result.drop([c for c in self._subset if c in _schema(result)])
-
-        return result
+            drop += [c for c in self._subset if c in _schema(X)]
+        result = result.with_columns(exprs).drop(drop)
+        return result.collect() if isinstance(X, pl.DataFrame) else result

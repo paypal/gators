@@ -13,6 +13,7 @@ a selector only drops the columns in ``columns_to_drop_``, so the converter
 changes the column schema and passes every surviving column through an
 Identity node. New selectors inherit it by subclassing ``_BaseSelector``.
 """
+
 from __future__ import annotations
 
 from ..feature_selection._base_selector import _BaseSelector
@@ -24,8 +25,7 @@ try:
     import onnx.helper as oh
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "The 'onnx' package is required for ONNX export. "
-        "Install it with: pip install gators[onnx]"
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     ) from exc
 
 

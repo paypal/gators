@@ -104,7 +104,11 @@ class DropMissingRows(_RowFilterMixin, _BaseTransformer):
             if missing_cols:
                 raise ValueError(f"Subset columns {missing_cols} not found in DataFrame")
         elif self.missing_only:
-            counts = X.select(_missing(c, X.schema[c]).sum() for c in X.columns).row(0)
+            # null_count is metadata; only float columns need a NaN scan.
+            counts = X.select(
+                (_missing(c, dtype).sum() if dtype.is_float() else pl.col(c).null_count()).alias(c)
+                for c, dtype in X.schema.items()
+            ).row(0)
             self._subset = [c for c, n in zip(X.columns, counts, strict=True) if n]
         else:
             self._subset = list(X.columns)

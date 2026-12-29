@@ -37,6 +37,9 @@ class CastColumns(_BaseTransformer):
         assumed to be UTC when ``time_zone`` is set and this is None. Zoned values
         keep their own zone. Setting it without ``time_zone`` only attaches the zone.
         Only for ``dtype=pl.Datetime``.
+    strict : bool, default=True
+        Whether a String that does not match ``format`` raises when ``dtype`` is
+        ``pl.Datetime`` or ``pl.Date``. If False, it becomes null.
 
     Examples
     --------
@@ -150,6 +153,7 @@ class CastColumns(_BaseTransformer):
     format: str | None = None
     time_zone: str | None = None
     source_time_zone: str | None = None
+    strict: bool = True
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
     @model_validator(mode="after")
@@ -193,7 +197,11 @@ class CastColumns(_BaseTransformer):
         """Return the cast expression for one column, before any alias."""
         if src_dtype == pl.String and self.dtype in (pl.Datetime, pl.Date):
             default_format = "%Y-%m-%d %H:%M:%S" if self.dtype == pl.Datetime else "%Y-%m-%d"
-            expr = pl.col(col).str.strptime(self.dtype, self.format or default_format)  # type: ignore[arg-type]
+            expr = pl.col(col).str.strptime(
+                self.dtype,  # type: ignore[arg-type]
+                self.format or default_format,
+                strict=self.strict,
+            )
         elif (self.time_zone or self.source_time_zone) and _is_tz_aware(src_dtype):
             # Keep the zone: a plain cast to pl.Datetime would drop it.
             expr = pl.col(col)
@@ -201,8 +209,10 @@ class CastColumns(_BaseTransformer):
             expr = pl.col(col).cast(self.dtype, strict=strict)  # type: ignore[call-overload]
         if self.time_zone or self.source_time_zone:
             expr = _convert_time_zone(
-                expr, _output_is_tz_aware(expr, col, src_dtype),
-                self.time_zone, self.source_time_zone,
+                expr,
+                _output_is_tz_aware(expr, col, src_dtype),
+                self.time_zone,
+                self.source_time_zone,
             )
         return expr
 

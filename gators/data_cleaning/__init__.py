@@ -16,6 +16,7 @@ from .round_digits import RoundDigits
 from .round_significant_digits import RoundSignificantDigits
 from .select_columns import SelectColumns
 from .sentinel_to_null import SentinelToNull
+from .unnest_struct import UnnestStruct
 from .variance_filter import VarianceFilter
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "DropColumns",
     "DropHighNaNRatio",
     "DropLowCardinality",
+    "UnnestStruct",
     "VarianceFilter",
     "Replace",
     "CorrelationFilter",

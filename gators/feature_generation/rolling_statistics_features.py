@@ -136,7 +136,7 @@ class RollingStatisticsFeatures(_BaseTransformer):
         invalid = set(v) - _VALID_FUNCS
         if invalid:
             raise ValueError(
-                f"Invalid function(s): {invalid}.  " f"Valid options are: {sorted(_VALID_FUNCS)}."
+                f"Invalid function(s): {invalid}.  Valid options are: {sorted(_VALID_FUNCS)}."
             )
         return v
 

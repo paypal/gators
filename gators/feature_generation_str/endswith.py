@@ -82,7 +82,10 @@ class Endswith(_BaseTransformer):
             Transformed DataFrame.
         """
         transformations = [
-            pl.col(col).str.ends_with(substring).cast(pl.Float64).alias(f"{col}__endswith_{substring}")
+            pl.col(col)
+            .str.ends_with(substring)
+            .cast(pl.Float64)
+            .alias(f"{col}__endswith_{substring}")
             for col, substrings in self.endswith_dict.items()
             for substring in substrings
         ]

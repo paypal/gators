@@ -6,6 +6,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import _BaseTransformer
+from ._utils import _add_columns
 
 _UNIT_NAMES = {"d": "days", "h": "hours", "m": "minutes", "s": "seconds"}
 
@@ -97,7 +98,7 @@ class DiffFeatures(_BaseTransformer):
     reference_dates: dict[str, str | datetime] | None = None
     units: list[Literal["d", "h", "m", "s"]] = ["d"]
     drop_columns: bool = False
-    _parsed_reference_dates: dict = {}
+    _parsed_reference_dates: dict[str, pl.Expr] = PrivateAttr(default_factory=dict)
     # Physical int64 epoch values for ONNX export
     _reference_dates_physical: dict[str, int] = PrivateAttr(default_factory=dict)
     _dt_units: dict[str, str] = PrivateAttr(default_factory=dict)
@@ -108,9 +109,7 @@ class DiffFeatures(_BaseTransformer):
         valid_units = ["d", "h", "m", "s"]
         for unit in units:
             if unit not in valid_units:
-                raise ValueError(
-                    f"Unit '{unit}' is not supported. " f"Supported units: {valid_units}"
-                )
+                raise ValueError(f"Unit '{unit}' is not supported. Supported units: {valid_units}")
         return units
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "DiffFeatures":
@@ -128,7 +127,8 @@ class DiffFeatures(_BaseTransformer):
         DiffFeatures
             Fitted transformer instance.
         """
-        # Parse reference dates once during fit
+        # Parse reference dates once during fit; a refit starts from scratch
+        self._parsed_reference_dates = {}
         if self.reference_dates:
             for col, ref_date in self.reference_dates.items():
                 if isinstance(ref_date, str):
@@ -157,7 +157,7 @@ class DiffFeatures(_BaseTransformer):
             all_dt_cols.update(self.reference_dates.keys())
         for col in all_dt_cols:
             dtype = X.schema.get(col, pl.Datetime)
-            self._dt_units[col] = dtype.time_unit if hasattr(dtype, 'time_unit') else 'date'
+            self._dt_units[col] = dtype.time_unit if hasattr(dtype, "time_unit") else "date"
 
         self._column_mapping = {}
         if self.column_pairs:
@@ -226,9 +226,4 @@ class DiffFeatures(_BaseTransformer):
                 if self.drop_columns:
                     columns_to_drop.add(col)
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and columns_to_drop:
-            X = X.drop(list(columns_to_drop))
-
-        return X
+        return _add_columns(X, new_columns, columns_to_drop if self.drop_columns else ())

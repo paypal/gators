@@ -5,6 +5,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import _add_columns
 
 
 class TimeBinFeatures(_BaseTransformer):
@@ -125,7 +126,7 @@ class TimeBinFeatures(_BaseTransformer):
         for bin_type in bin_types:
             if bin_type not in valid_types:
                 raise ValueError(
-                    f"Bin type '{bin_type}' is not supported. " f"Supported types: {valid_types}"
+                    f"Bin type '{bin_type}' is not supported. Supported types: {valid_types}"
                 )
         return bin_types
 
@@ -150,9 +151,10 @@ class TimeBinFeatures(_BaseTransformer):
             ]
         for col in self._subset:
             dtype = X.schema[col]
-            self._dt_units[col] = dtype.time_unit if hasattr(dtype, 'time_unit') else 'date'
+            self._dt_units[col] = dtype.time_unit if hasattr(dtype, "time_unit") else "date"
         ordered_bin_types = [
-            b for b in ["part_of_day", "season", "time_of_month", "time_of_year", "rush_hour", "day"]
+            b
+            for b in ["part_of_day", "season", "time_of_month", "time_of_year", "rush_hour", "day"]
             if b in self.bin_types
         ]
         self._column_mapping = {
@@ -252,17 +254,20 @@ class TimeBinFeatures(_BaseTransformer):
                 new_columns.append(rush_hour)
 
             if "day" in self.bin_types:
-                weekday_names = ["Monday", "Tuesday", "Wednesday", "Thursday",
-                                  "Friday", "Saturday", "Sunday"]
+                weekday_names = [
+                    "Monday",
+                    "Tuesday",
+                    "Wednesday",
+                    "Thursday",
+                    "Friday",
+                    "Saturday",
+                    "Sunday",
+                ]
                 day_name = (
-                    pl.col(col).dt.weekday()
+                    pl.col(col)
+                    .dt.weekday()
                     .replace_strict(dict(enumerate(weekday_names, start=1)), return_dtype=pl.String)
                 ).alias(f"{col}__day")
                 new_columns.append(day_name)
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and self._subset is not None:
-            X = X.drop(self._subset)
-
-        return X
+        return _add_columns(X, new_columns, self._subset if self.drop_columns else ())

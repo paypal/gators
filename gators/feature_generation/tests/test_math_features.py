@@ -111,3 +111,22 @@ def test_check_operators_mixed():
 
 if __name__ == "__main__":
     pytest.main()
+
+
+def test_groups_whose_joined_names_are_equal():
+    X = pl.DataFrame({"a": [1.0], "b_c": [2.0], "a_b": [3.0], "c": [5.0]})
+    math = MathFeatures(
+        groups=[["a", "b_c"], ["a_b", "c"]], func=["minus"], new_column_names=["first", "second"]
+    )
+    assert math.fit_transform(X).select("first_minus", "second_minus").row(0) == (-1.0, -2.0)
+
+
+@pytest.mark.parametrize("dtype", [pl.Int64, pl.Int32, pl.UInt8, pl.Float64])
+def test_division_keeps_decimals(dtype):
+    X = pl.DataFrame(
+        {"A": [1, 7, 1, None], "B": [5, 2, 0, 1], "C": [2, 2, 1, 1]},
+        schema=dict.fromkeys("ABC", dtype),
+    )
+    out = MathFeatures(groups=[["A", "B"], ["A", "B", "C"]], func=["div"]).fit_transform(X)
+    assert out["A_B_div"].to_list() == pytest.approx([0.2, 3.5, float("inf"), None])
+    assert out["A_B_C_div"].to_list() == pytest.approx([0.1, 1.75, float("inf"), None])

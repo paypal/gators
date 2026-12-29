@@ -191,7 +191,9 @@ class GroupLagFeatures(_BaseTransformer):
 
         if not self.new_column_names:
             self.new_column_names = default_names
-        self._column_mapping = {d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)}
+        self._column_mapping = {
+            d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)
+        }
 
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names

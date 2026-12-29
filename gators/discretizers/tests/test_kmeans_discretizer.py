@@ -315,3 +315,48 @@ class TestKMeansDiscretizer:
             label.lstrip("-").isdigit() or label == "constant"
             for label in discretizer._labels["value"]
         )
+
+
+def _brute_force_inertia(x: np.ndarray, k: int) -> float:
+    """Lowest 1-D k-means inertia over every split of the sorted values."""
+    from itertools import combinations
+
+    x = np.sort(x)
+    best = np.inf
+    for cuts in combinations(range(1, x.size), k - 1):
+        parts = np.split(x, cuts)
+        best = min(best, sum(((p - p.mean()) ** 2).sum() for p in parts))
+    return best
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_kmeans_1d_is_optimal_on_few_distinct_values(seed):
+    """With few distinct values kmeans_1d reaches the global optimum."""
+    from gators.discretizers.kmeans_discretizer import kmeans_1d
+
+    x = np.sort(np.random.default_rng(seed).integers(0, 50, size=12).astype(float))
+    centroids = np.asarray(kmeans_1d(x, 3))
+    labels = np.abs(x[:, None] - centroids[None, :]).argmin(axis=1)
+    inertia = sum(((x[labels == j] - c) ** 2).sum() for j, c in enumerate(centroids))
+    assert abs(inertia - _brute_force_inertia(x, 3)) < 1e-10
+
+
+def test_kmeans_1d_continuous_close_to_sklearn():
+    """On continuous data the inertia is no worse than scikit-learn's KMeans."""
+    from sklearn.cluster import KMeans
+
+    from gators.discretizers.kmeans_discretizer import kmeans_1d
+
+    x = np.sort(np.random.default_rng(0).lognormal(size=5000))
+    centroids = np.asarray(kmeans_1d(x, 5, random_state=0))
+    inertia = (np.abs(x[:, None] - centroids[None, :]).min(axis=1) ** 2).sum()
+    reference = KMeans(n_clusters=5, n_init=10, random_state=0).fit(x[:, None]).inertia_
+    assert inertia <= reference * (1 + 1e-6)
+
+
+def test_nulls_are_ignored_in_fit():
+    """Nulls and NaN do not pull centroids; they map to null in transform."""
+    X = pl.DataFrame({"a": [1.0, 1.0, 10.0, 10.0, None, float("nan")]})
+    discretizer = KMeansDiscretizer(subset=["a"], num_bins=2, as_numerics=True).fit(X)
+    assert discretizer._bins["a"] == [5.5]
+    assert discretizer.transform(X)["a"].to_list() == [0.0, 0.0, 1.0, 1.0, None, None]

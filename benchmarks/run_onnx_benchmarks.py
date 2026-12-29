@@ -50,9 +50,10 @@ import gators
 from gators.clippers import QuantileClipper
 from gators.discretizers import EqualSizeDiscretizer
 from gators.encoders import OneHotEncoder
-from gators.imputers import NumericImputer
+from gators.feature_generation_str import Contains, Endswith, Lower, Startswith, TfidfFeatures
+from gators.imputers import NumericImputer, StringImputer
 from gators.pipeline import Pipeline
-from gators.scalers import StandardScaler
+from gators.scalers import QuantileTransformer, StandardScaler
 
 FIT_ROWS = 50_000
 SERVE_ROWS = 100_000  # must be >= max(BATCH_SIZES)
@@ -60,6 +61,7 @@ BATCH_SIZES = [1, 10, 100, 1_000, 10_000, 100_000]
 N_NUMERIC = 8
 N_CATEGORICAL = 4
 CARDINALITY = 20
+N_TEXTS = 1_000  # distinct descriptions in the repeated-text frames
 REPEATS = 5
 WARMUP = 2
 PARITY_ATOL = 1e-4
@@ -103,6 +105,56 @@ def build_pipelines(numeric_cols: list[str], categorical_cols: list[str]) -> dic
             ("impute", NumericImputer(strategy="mean", subset=numeric_cols)),
             ("encode", OneHotEncoder(subset=categorical_cols)),
             ("scale", StandardScaler(subset=numeric_cols)),
+        ]),
+        "impute_quantile": Pipeline(steps=[
+            ("impute", NumericImputer(strategy="mean", subset=numeric_cols)),
+            ("quantile", QuantileTransformer(subset=numeric_cols)),
+        ]),
+    }
+
+
+def make_text_frame(n_rows: int, distinct: bool, seed: int) -> pl.DataFrame:
+    """Two text columns (10% nulls) shaped like transaction descriptions.
+
+    ``run_session`` computes string features once per distinct value, so how
+    often values repeat decides its speed. With ``distinct=False`` every value
+    comes from the same pool of ``N_TEXTS`` descriptions; with
+    ``distinct=True`` a reference number makes nearly every value unique.
+    """
+    words = np.array(
+        "Payment Refund Transfer Invoice Order Store Online Coffee Travel Hotel "
+        "Grocery Fuel Music Books Ticket Pharmacy Garden Fashion Sports Kitchen".split()
+    )
+    pool_rng = np.random.default_rng(42)  # same pool for the fit and serving frames
+    pool = np.array([
+        f"{' '.join(pool_rng.choice(words, size=4))} {i}" for i in range(N_TEXTS)
+    ])
+    rng = np.random.default_rng(seed)
+    data = {}
+    for name in ("text_0", "text_1"):
+        values = pool[rng.integers(0, N_TEXTS, size=n_rows)].tolist()
+        if distinct:
+            refs = rng.integers(0, 10**9, size=n_rows).tolist()
+            values = [f"{v} {ref}" for v, ref in zip(values, refs)]
+        nulls = rng.random(n_rows) < 0.1
+        data[name] = [None if null else v for v, null in zip(values, nulls)]
+    return pl.DataFrame(data)
+
+
+def build_text_pipelines() -> dict[str, Pipeline]:
+    """Text pipelines, each run on repeated and on mostly distinct strings."""
+    cols = ["text_0", "text_1"]
+    return {
+        "text_flags": Pipeline(steps=[
+            ("impute", StringImputer(strategy="constant", value="missing", subset=cols)),
+            ("lower", Lower(subset=cols)),
+            ("startswith", Startswith(startswith_dict={c: ["payment", "refund"] for c in cols})),
+            ("endswith", Endswith(endswith_dict={c: ["50", "7"] for c in cols})),
+            ("contains", Contains(contains_dict={c: ["coffee", "travel", "hotel"] for c in cols})),
+        ]),
+        "text_tfidf": Pipeline(steps=[
+            ("impute", StringImputer(strategy="constant", value="missing", subset=cols)),
+            ("tfidf", TfidfFeatures(subset=cols, max_features=20, drop_columns=True)),
         ]),
     }
 
@@ -226,7 +278,15 @@ def main() -> None:
     numeric_cols = [c for c in X_pandas_fit.columns if c.startswith("num_")]
     categorical_cols = [c for c in X_pandas_fit.columns if c.startswith("cat_")]
 
-    pipelines = build_pipelines(numeric_cols, categorical_cols)
+    cases = [
+        (name, pipeline, X_polars_fit, X_polars_serve)
+        for name, pipeline in build_pipelines(numeric_cols, categorical_cols).items()
+    ]
+    for suffix, distinct in (("", False), ("_distinct", True)):
+        X_text_fit = make_text_frame(FIT_ROWS, distinct, seed=0)
+        X_text_serve = make_text_frame(SERVE_ROWS, distinct, seed=1)
+        for name, pipeline in build_text_pipelines().items():
+            cases.append((name + suffix, pipeline, X_text_fit, X_text_serve))
 
     all_rows: list[dict] = []
     summary_parts = [
@@ -240,8 +300,8 @@ def main() -> None:
         f"atol={PARITY_ATOL:g}) passed before any timing below was recorded.\n",
     ]
 
-    for name, pipeline in pipelines.items():
-        rows = run_pipeline_benchmark(name, pipeline, X_polars_fit, X_polars_serve)
+    for name, pipeline, X_fit, X_serve in cases:
+        rows = run_pipeline_benchmark(name, pipeline, X_fit, X_serve)
         all_rows.extend(rows)
         summary_parts.append(to_markdown(rows, name))
 

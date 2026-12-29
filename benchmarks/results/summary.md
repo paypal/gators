@@ -1,28 +1,28 @@
 # Benchmark results
-Generated on macOS-26.6.2-arm64-arm-64bit-Mach-O, Python 3.14.5.
+Generated on macOS-26.7.3-arm64-arm-64bit-Mach-O, Python 3.14.7.
 
 ### 50,000 rows
 
 | Transformer | gators (s) | scikit-learn (s) | feature-engine (s) | speedup vs sklearn | speedup vs feature-engine |
 |---|---:|---:|---:|---:|---:|
-| NumericImputer (mean) | 0.001 | 0.004 | 0.002 | 3.7x | 2.0x |
-| StandardScaler | 0.001 | 0.001 | n/a | 1.6x | n/a |
-| QuantileClipper | 0.001 | n/a | 0.009 | n/a | 10.1x |
-| EqualSizeDiscretizer (5 bins) | 0.003 | 0.012 | 0.025 | 3.6x | 7.6x |
-| OneHotEncoder | 0.006 | 0.027 | 0.051 | 4.5x | 8.4x |
-| OrdinalEncoder | 0.004 | 0.026 | 0.015 | 5.9x | 3.4x |
-| TargetEncoder | 0.006 | 0.045 | 0.022 | 7.3x | 3.5x |
-| WOEEncoder | 0.005 | n/a | 0.022 | n/a | 4.2x |
+| NumericImputer (mean) | 0.001 | 0.002 | 0.001 | 4.1x | 2.5x |
+| StandardScaler | 0.001 | 0.001 | n/a | 1.9x | n/a |
+| QuantileClipper | 0.001 | n/a | 0.006 | n/a | 4.4x |
+| EqualSizeDiscretizer (5 bins) | 0.002 | 0.009 | 0.018 | 4.2x | 8.0x |
+| OneHotEncoder | 0.004 | 0.022 | 0.033 | 5.2x | 8.0x |
+| OrdinalEncoder | 0.002 | 0.021 | 0.034 | 9.4x | 15.4x |
+| TargetEncoder | 0.002 | 0.037 | 0.026 | 16.0x | 11.3x |
+| WOEEncoder | 0.003 | n/a | 0.029 | n/a | 9.8x |
 
 ### 500,000 rows
 
 | Transformer | gators (s) | scikit-learn (s) | feature-engine (s) | speedup vs sklearn | speedup vs feature-engine |
 |---|---:|---:|---:|---:|---:|
-| NumericImputer (mean) | 0.005 | 0.025 | 0.012 | 5.2x | 2.4x |
-| StandardScaler | 0.002 | 0.009 | n/a | 3.8x | n/a |
-| QuantileClipper | 0.005 | n/a | 0.056 | n/a | 12.3x |
-| EqualSizeDiscretizer (5 bins) | 0.025 | 0.112 | 0.182 | 4.5x | 7.3x |
-| OneHotEncoder | 0.045 | 0.283 | 0.320 | 6.2x | 7.0x |
-| OrdinalEncoder | 0.029 | 0.267 | 0.127 | 9.1x | 4.3x |
-| TargetEncoder | 0.029 | 0.442 | 0.163 | 15.0x | 5.5x |
-| WOEEncoder | 0.028 | n/a | 0.181 | n/a | 6.5x |
+| NumericImputer (mean) | 0.002 | 0.020 | 0.010 | 8.9x | 4.4x |
+| StandardScaler | 0.003 | 0.010 | n/a | 3.7x | n/a |
+| QuantileClipper | 0.004 | n/a | 0.045 | n/a | 11.6x |
+| EqualSizeDiscretizer (5 bins) | 0.016 | 0.086 | 0.143 | 5.5x | 9.1x |
+| OneHotEncoder | 0.020 | 0.218 | 0.227 | 10.7x | 11.1x |
+| OrdinalEncoder | 0.009 | 0.202 | 0.322 | 22.3x | 35.6x |
+| TargetEncoder | 0.010 | 0.357 | 0.245 | 36.1x | 24.8x |
+| WOEEncoder | 0.010 | n/a | 0.258 | n/a | 27.0x |

@@ -143,31 +143,37 @@ class DropDuplicateColumns(_BaseTransformer):
             self.column_groups_ = {}
             return self
 
-        # Find duplicate columns by comparing their values
-        duplicate_groups: dict[str, list[str]] = {}
-        processed = set()
+        # Fingerprint every column in one parallel pass (sum of row hashes), so only
+        # columns sharing dtype and fingerprint are compared exactly: O(n_cols) hashing
+        # instead of O(n_cols**2) pairwise comparisons. Equal columns always share a
+        # fingerprint; a rare collision is caught by the exact check below.
+        fingerprints = X.select(
+            [pl.col(c).hash(seed=0).sum().alias(str(i)) for i, c in enumerate(available_columns)]
+        ).row(0)
+        dtypes = X.dtypes
+        buckets: dict[tuple[str, int], list[int]] = {}
+        for i, fingerprint in enumerate(fingerprints):
+            buckets.setdefault((str(dtypes[i]), fingerprint), []).append(i)
 
-        for i in range(n_cols):
-            col_i = available_columns[i]
-
-            if col_i in processed:
+        # Split each bucket into classes of identical columns, in column order.
+        classes: list[list[int]] = []
+        for members in buckets.values():
+            if len(members) < 2:
                 continue
+            bucket_classes: list[list[int]] = []
+            for i in members:
+                for cls in bucket_classes:
+                    if self._columns_equal(X[available_columns[cls[0]]], X[available_columns[i]]):
+                        cls.append(i)
+                        break
+                else:
+                    bucket_classes.append([i])
+            classes.extend(cls for cls in bucket_classes if len(cls) > 1)
+        classes.sort(key=lambda cls: cls[0])
 
-            duplicates = []
-
-            for j in range(i + 1, n_cols):
-                col_j = available_columns[j]
-
-                if col_j in processed:
-                    continue
-
-                # Compare columns - check if they are identical
-                if self._columns_equal(X[col_i], X[col_j]):
-                    duplicates.append(col_j)
-                    processed.add(col_j)
-
-            if duplicates:
-                duplicate_groups[col_i] = duplicates
+        duplicate_groups: dict[str, list[str]] = {
+            available_columns[cls[0]]: [available_columns[i] for i in cls[1:]] for cls in classes
+        }
 
         # Determine which columns to drop based on keep strategy
         self.column_groups_ = {}

@@ -143,3 +143,13 @@ class TestMutualInformationSelector:
         sel = MutualInformationSelector(threshold=0.0)
         sel.fit(X, y)
         assert sel.mi_values_["a"] == pytest.approx(0.0)
+
+
+def test_nan_is_treated_as_missing():
+    y = pl.Series("y", [0, 1, 0, 1, 0, 1, 0, 1])
+    values = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    with_nan = pl.DataFrame({"x": values[:3] + [float("nan")] + values[4:]})
+    with_null = pl.DataFrame({"x": values[:3] + [None] + values[4:]})
+    mi_nan = MutualInformationSelector().fit(with_nan, y).mi_values_
+    mi_null = MutualInformationSelector().fit(with_null, y).mi_values_
+    assert mi_nan == pytest.approx(mi_null)

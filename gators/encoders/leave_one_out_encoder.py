@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import cast
+from typing import Any, cast
 
 import polars as pl
 from pydantic import Field
 
-from ._base_encoder import _BaseEncoder
+from ..transformer._weights import WEIGHT, weight_sum, weighted_mean, weighted_rows
+from ._base_encoder import COUNT, _BaseEncoder, _count_threshold, _per_column
 
 
 class LeaveOneOutEncoder(_BaseEncoder):
@@ -93,7 +94,7 @@ class LeaveOneOutEncoder(_BaseEncoder):
         """Encode unknown categories as the target mean unless ``unknown_value`` is set."""
         return self.global_mean_
 
-    def fit(self, X: pl.DataFrame, y: pl.Series) -> "LeaveOneOutEncoder":
+    def fit(self, X: pl.DataFrame, y: pl.Series, sample_weight: Any = None) -> "LeaveOneOutEncoder":
         """Fit the transformer by computing leave-one-out target statistics.
 
         Parameters
@@ -102,6 +103,11 @@ class LeaveOneOutEncoder(_BaseEncoder):
             Input DataFrame with categorical columns.
         y : pl.Series
             Target series (binary or continuous). Required for LeaveOneOutEncoder.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. The row itself is left
+            out of its own encoding whatever its weight, so a weight of 2 is not the same as
+            two copies of the row, each of which would see the other.
 
         Returns
         -------
@@ -116,6 +122,9 @@ class LeaveOneOutEncoder(_BaseEncoder):
         if y is None:
             raise ValueError("LeaveOneOutEncoder requires a target variable (y) for fitting.")
 
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
                 col
@@ -124,83 +133,58 @@ class LeaveOneOutEncoder(_BaseEncoder):
             ]
 
         # Calculate global mean
-        self.global_mean_ = cast(float, y.mean())
+        X_y = X.select(self._subset).with_columns(y.alias("__target__"))
+        if weights is None:
+            self.global_mean_ = cast(float, y.mean())
+        else:
+            X_y = X_y.with_columns(weights)
+            self.global_mean_ = X_y.select(weighted_mean(pl.col("__target__"))).item()
 
-        min_threshold_count = self.min_count if self.min_count >= 1 else self.min_count * len(X)
+        n = float(weights.sum()) if weights is not None else len(X)
+        min_threshold_count = _count_threshold(self.min_count, n)
 
-        self.mapping_ = {}
+        # The mean over a category's rows of the leave-one-out value
+        # (S - y_r + a * P) / (n - 1 + a) is (S - S / n + a * P) / (n - 1 + a), with S the
+        # target sum and n the target count of the category, so one aggregation suffices.
+        total = pl.col("__sum__")
+        count = pl.col(COUNT)
+        if self.smoothing > 0:
+            encoding = (total - total / count + self.smoothing * self.global_mean_) / (
+                count - 1 + self.smoothing
+            )
+        else:
+            encoding = (total - total / count) / pl.when(count > 1).then(count - 1).otherwise(1)
 
-        # Add target as temporary column for grouping
-        X_with_target = X.with_columns(y.alias("__target__"))
+        aggs = [pl.col("__target__").sum().alias("__sum__")]
+        aggs.append(pl.col("__target__").count().alias(COUNT))
+        if weights is not None:
+            # Average the leave-one-out values themselves: they no longer share a denominator.
+            target, w = pl.col("__target__"), pl.col(WEIGHT)
+            weight = weight_sum(target)
+            others = weight - w + self.smoothing
+            left_out = (target * w).sum() - target * w + self.smoothing * self.global_mean_
+            value = pl.when(others > 0).then(left_out / others).otherwise(0.0)
+            aggs = [
+                weight.alias(COUNT),
+                (value * w).filter(target.is_not_null()).sum().alias("__sum__"),
+            ]
+            encoding = total / count
 
-        for col in self._subset:
-            # Calculate sum and count for each category
-            category_stats = X_with_target.group_by(col).agg(
-                [
-                    pl.col("__target__").sum().alias("target_sum"),
-                    pl.col("__target__").count().alias("target_count"),
-                ]
+        def query(lf: pl.LazyFrame, col: str) -> pl.LazyFrame:
+            return (
+                lf.drop_nulls(col)
+                .group_by(col)
+                .agg(aggs)
+                .filter((count >= min_threshold_count) & (count > 0))
+                .select(pl.col(col), encoding.alias("__encoding__"))
+                .drop_nulls("__encoding__")
             )
 
-            # Filter by min_count
-            category_stats = category_stats.filter(pl.col("target_count") >= min_threshold_count)
-
-            if category_stats.is_empty():
-                continue
-
-            # Join back to get category stats for each row
-            X_with_stats = X_with_target.join(category_stats, on=col, how="left")
-
-            # Calculate leave-one-out mean:
-            # (total_sum - current_value + smoothing * global_mean) / (count - 1 + smoothing)
-            if self.smoothing > 0:
-                X_encoded = X_with_stats.with_columns(
-                    [
-                        (
-                            (
-                                pl.col("target_sum")
-                                - pl.col("__target__")
-                                + self.smoothing * self.global_mean_
-                            )
-                            / (pl.col("target_count") - 1 + self.smoothing)
-                        ).alias(f"{col}__loo_enc")
-                    ]
-                )
-            else:
-                # No smoothing case
-                X_encoded = X_with_stats.with_columns(
-                    [
-                        (
-                            (pl.col("target_sum") - pl.col("__target__"))
-                            / pl.when(pl.col("target_count") > 1)
-                            .then(pl.col("target_count") - 1)
-                            .otherwise(1)  # Avoid division by zero
-                        ).alias(f"{col}__loo_enc")
-                    ]
-                )
-
-            # Get mean encoding per category for transform
-            # Use the average of all leave-one-out values as the category encoding
-            category_means = (
-                X_encoded.group_by(col)
-                .agg(pl.col(f"{col}__loo_enc").mean())
-                .filter(pl.col(col).is_not_null())
-                .filter(pl.col(f"{col}__loo_enc").is_not_null())  # Filter out None/NaN means
-            )
-
-            # Create mapping
-            mapping_dict = {
-                cat: mean_val
-                for cat, mean_val in zip(
-                    category_means[col].to_list(),
-                    category_means[f"{col}__loo_enc"].to_list(),
-                    strict=False,
-                )
-                if mean_val is not None  # Extra safety check
-            }
-
-            if mapping_dict:
-                self.mapping_[col] = mapping_dict
+        self.mapping_ = {
+            col: dict(zip(d[col].to_list(), d["__encoding__"].to_list(), strict=True))
+            for col, d in zip(self._subset, _per_column(X_y, self._subset, query), strict=True)
+            if not d.is_empty()
+        }
 
         self._column_mapping = {col: [f"{col}__loo_enc"] for col in self.mapping_.keys()}
         targeted = (

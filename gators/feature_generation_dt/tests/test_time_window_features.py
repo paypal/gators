@@ -2,6 +2,7 @@
 """Test time_window_features module."""
 
 import polars as pl
+from polars.testing import assert_frame_equal
 import pytest
 from datetime import datetime, timedelta
 from gators.feature_generation_dt.time_window_features import TimeWindowFeatures
@@ -601,7 +602,7 @@ class TestTimeWindowFeaturesTransform:
         assert "count_amt_1h" in result.columns
 
     def test_transform_maintains_original_order(self):
-        """Test that transform requires sorted time column."""
+        """Unsorted data is handled and each row keeps its place."""
         base = datetime(2024, 1, 1, 10, 0, 0)
         # Create unsorted data
         X = pl.DataFrame(
@@ -620,9 +621,14 @@ class TestTimeWindowFeaturesTransform:
             subset=["amt"],
             time_column="dt",
             windows=["1h"],
-            func=["count"],
+            func=["count", "sum"],
         )
 
-        # Should raise error on unsorted data
-        with pytest.raises(Exception, match="not sorted"):
-            result = transformer.fit_transform(X)
+        result = transformer.fit_transform(X)
+
+        assert result["id"].to_list() == [3, 1, 2]
+        # Left-closed 1h windows: [1h, 2h) holds the 1h row, [0h, 1h) holds the 0h row
+        assert result["count_amt_1h"].to_list() == [1, 0, 1]
+        assert result["sum_amt_1h"].to_list() == [200, 0, 100]
+        expected = transformer.transform(X.sort("dt"))
+        assert_frame_equal(result.sort("dt"), expected)

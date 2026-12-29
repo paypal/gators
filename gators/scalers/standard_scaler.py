@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 import polars as pl
 from pydantic import PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._weights import weighted_mean, weighted_rows, weighted_var
 
 
 class StandardScaler(_BaseTransformer):
@@ -11,7 +14,8 @@ class StandardScaler(_BaseTransformer):
 
     Transforms features by centering them around zero and scaling by the standard
     deviation. The transformation is given by: X_scaled = (X - mean) / std.
-    This is also known as z-score normalization.
+    This is also known as z-score normalization. ``std`` is the population standard
+    deviation (``ddof=0``), as in ``sklearn.preprocessing.StandardScaler``.
 
     Parameters
     ----------
@@ -49,10 +53,10 @@ class StandardScaler(_BaseTransformer):
     │ ---       ┆ ---       │
     │ f64       ┆ f64       │
     ╞═══════════╪═══════════╡
-    │ -1.161895 ┆ -1.161895 │
-    │ -0.387298 ┆ -0.387298 │
-    │ 0.387298  ┆ 0.387298  │
-    │ 1.161895  ┆ 1.161895  │
+    │ -1.341641 ┆ -1.341641 │
+    │ -0.447214 ┆ -0.447214 │
+    │ 0.447214  ┆ 0.447214  │
+    │ 1.341641  ┆ 1.341641  │
     └───────────┴───────────┘
 
     """
@@ -64,7 +68,9 @@ class StandardScaler(_BaseTransformer):
     _scale: dict[str, float] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "StandardScaler":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "StandardScaler":
         """Fit the transformer by computing mean and standard deviation.
 
         Parameters
@@ -73,27 +79,37 @@ class StandardScaler(_BaseTransformer):
             Input DataFrame to fit.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         StandardScaler
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if not self._subset:
             self._subset = [
-                col
-                for col, dtype in zip(X.columns, X.dtypes, strict=False)
-                if dtype.is_numeric()
+                col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype.is_numeric()
             ]
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__standard_scale"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         mean_std_exprs = []
         for col in self._subset:
-            mean_std_exprs.append(pl.col(col).mean().alias(f"{col}__mean"))
-            mean_std_exprs.append(pl.col(col).std().alias(f"{col}__std"))
+            x = pl.col(col)
+            mean = x.mean() if weights is None else weighted_mean(x)
+            std = x.std(ddof=0) if weights is None else weighted_var(x).sqrt()
+            mean_std_exprs += [mean.alias(f"{col}__mean"), std.alias(f"{col}__std")]
 
+        if weights is not None:
+            X = X.with_columns(weights)
         stats = X.select(mean_std_exprs).row(0)
 
         self._offset = {}
@@ -150,6 +166,7 @@ class StandardScaler(_BaseTransformer):
         pl.DataFrame
             DataFrame with columns restored to their original scale.
         """
+
         def _inv_expr(scaled_col: str, orig_col: str) -> pl.Expr:
             scale = self._scale[orig_col]
             offset = self._offset[orig_col]

@@ -236,19 +236,6 @@ def test_pipeline_split_extract_output_type():
     assert onnx_out[f"text__split_{by_clean}_1"][0] == "world"
 
 
-# ── Length (not supported) ────────────────────────────────────────────────
-
-def test_length_raises_onnx_not_supported():
-    """_length_input_type (362) is hit during input-type scan; to_onnx_nodes raises (372)."""
-    X = pl.DataFrame({"text": ["hello", "world"], "val": [1.0, 2.0]})
-    t = Length(subset=["text"])
-    t.fit(X)
-    pipe = Pipeline(steps=[("length", t)])
-    pipe.fit(X)
-    with pytest.raises(OnnxNotSupportedError):
-        pipeline_to_onnx(pipe)
-
-
 # ── Identity pass-through: non-subset columns must be unchanged ───────────────
 
 def test_str_transformer_passthrough_column():
@@ -283,33 +270,27 @@ def test_str_passthrough_float_int_bool():
     np.testing.assert_array_equal(onnx_out["bool_pass"].astype(bool),     X["bool_pass"].to_numpy(allow_copy=True))
 
 
-# ── ExtractSubstring: no ONNX string-slice op, always coerces/raises ─────────
+@pytest.mark.parametrize("cls", [Lower, Upper])
+@pytest.mark.parametrize("options", [
+    {"inplace": True},
+    {"inplace": False, "drop_columns": True},
+    {"inplace": False, "drop_columns": False},
+])
+def test_case_change_no_rows(cls, options):
+    X = pl.DataFrame({"name": ["Ab", "cD"], "other": ["x", "y"]})
+    t = cls(subset=["name"], **options).fit(X)
+    out = run_onnx(to_onnx_graph(t), X.head(0))
+    assert sorted(out) == sorted(t.transform(X).columns)
+    assert all(values.shape == (0,) for values in out.values())
 
-def test_extract_substring_raises():
-    from gators.feature_generation_str import ExtractSubstring
-    X = pl.DataFrame({"text": ["hello", "world"]})
-    t = ExtractSubstring(subset=["text"], start=0, end=3)
-    t.fit(X)
-    with pytest.raises(OnnxNotSupportedError):
-        to_onnx_graph(t)
 
-
-def test_extract_substring_coerce_identity_passthrough():
-    from gators.feature_generation_str import ExtractSubstring
-    from gators.onnx_converters import get_output_columns, get_input_onnx_type, get_output_onnx_type
-    from onnx import TensorProto
-
-    X = pl.DataFrame({"text": ["hello", "world"], "other": ["a", "b"]})
-    t = ExtractSubstring(subset=["text"], start=0, end=3)
-    t.fit(X)
-
-    assert get_output_columns(t, list(X.columns)) == ["text", "other", "text__start0_end3"]
-    assert get_input_onnx_type(t, "text") == TensorProto.STRING
-    assert get_output_onnx_type(t, "text__start0_end3") == TensorProto.STRING
-    assert get_output_onnx_type(t, "other") == TensorProto.STRING  # passthrough, not declared
-
-    model = to_onnx_graph(t, errors="coerce")
-    onnx_out = run_onnx(model, X)
-    # Coerced to Identity: the "extracted" column is just the original string, unsliced.
-    np.testing.assert_array_equal(onnx_out["text__start0_end3"], X["text"].to_numpy(allow_copy=True))
-    np.testing.assert_array_equal(onnx_out["other"], X["other"].to_numpy(allow_copy=True))
+def test_case_changes_of_one_column_in_pipeline():
+    X = pl.DataFrame({"name": ["Ab", "", "éD"]})
+    pipe = Pipeline(steps=[
+        ("lower", Lower(inplace=True, subset=["name"])),
+        ("upper", Upper(inplace=True, subset=["name"])),
+        ("lower_again", Lower(inplace=True, subset=["name"])),
+    ]).fit(X)
+    model = pipeline_to_onnx(pipe)
+    assert run_onnx(model, X)["name"].tolist() == pipe.transform(X)["name"].to_list()
+    assert run_onnx(model, X.head(0))["name"].shape == (0,)

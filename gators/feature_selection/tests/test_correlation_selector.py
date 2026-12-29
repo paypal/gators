@@ -181,3 +181,55 @@ class TestCorrelationSelector:
         selector = CorrelationSelector(importance=importance)
         selector.set_params(max_corr=0.7)
         assert selector.max_corr == 0.7
+
+
+def test_pairwise_corr_matches_polars_with_nulls_and_nan():
+    import numpy as np
+
+    from gators.feature_selection.correlation_selector import _pairwise_corr
+
+    rng = np.random.default_rng(0)
+    n = 300
+    i = pl.int_range(n)
+    X = pl.DataFrame({f"c{k}": rng.normal(size=n) for k in range(6)}).with_columns(
+        pl.when(i % 7 == 0).then(None).otherwise(pl.col("c1")).alias("c1"),
+        # NaN on a row where c1 is null: c1/c3 stays finite.
+        pl.when(i == 7)
+        .then(float("nan"))
+        .when(i % 11 == 0)
+        .then(None)
+        .otherwise(pl.col("c3"))
+        .alias("c3"),
+        pl.when(i == 3).then(float("nan")).otherwise(pl.col("c4")).alias("c4"),
+        pl.lit(None, dtype=pl.Float64).alias("c5"),
+    )
+    expected = np.array(
+        [[X.select(pl.corr(a, b)).item() for b in X.columns] for a in X.columns], dtype=float
+    )
+    assert np.allclose(_pairwise_corr(X), expected, equal_nan=True, atol=1e-12)
+
+
+def test_correlated_column_with_nulls_is_dropped():
+    X = pl.DataFrame(
+        {
+            "a": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "b": [1.1, None, 3.1, 4.1, None, 6.1],
+            "c": [5.0, 3.0, 1.0, 4.0, 2.0, 6.0],
+        }
+    )
+    selector = CorrelationSelector(importance={"a": 0.9, "b": 0.4, "c": 0.7}).fit(X)
+    assert selector.columns_to_drop_ == ["b"]
+
+
+def test_non_numeric_columns_are_ignored():
+    X = pl.DataFrame(
+        {
+            "a": [1.0, 2.0, 3.0, 4.0],
+            "b": [1.1, 2.1, 3.1, 4.1],
+            "lst": [[1], [2], [3], [4]],
+            "obj": pl.Series([object()] * 4, dtype=pl.Object),
+        }
+    )
+    importance = {"a": 0.9, "b": 0.4, "lst": 0.5, "obj": 0.5}
+    selector = CorrelationSelector(importance=importance).fit(X)
+    assert selector.columns_to_drop_ == ["b"]

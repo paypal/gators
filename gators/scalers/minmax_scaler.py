@@ -78,9 +78,7 @@ class MinmaxScaler(_BaseTransformer):
     @classmethod
     def _check_feature_range(cls, value: tuple[float, float]) -> tuple[float, float]:
         if not value[0] < value[1]:
-            raise ValueError(
-                f"feature_range minimum must be smaller than maximum, got {value}."
-            )
+            raise ValueError(f"feature_range minimum must be smaller than maximum, got {value}.")
         return value
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "MinmaxScaler":
@@ -100,13 +98,13 @@ class MinmaxScaler(_BaseTransformer):
         """
         if not self._subset:
             self._subset = [
-                col
-                for col, dtype in zip(X.columns, X.dtypes, strict=False)
-                if dtype.is_numeric()
+                col for col, dtype in zip(X.columns, X.dtypes, strict=False) if dtype.is_numeric()
             ]
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__minmax_scale"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         # Single-pass min/max computation - build all expressions at once
         min_max_exprs = []

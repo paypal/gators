@@ -53,9 +53,9 @@ Key Features
 * 🚀 **Lightning Fast**: Built on Polars for multi-core parallel processing
 * 🔄 **Unified API**: Consistent sklearn-style ``.fit()`` and ``.transform()`` interface
 * 📦 **Production Ready**: Deploy the same Python code from notebook to production
-* 🎯 **Comprehensive**: 108 preprocessing transformers across 11 categories
+* 🎯 **Comprehensive**: 136 preprocessing transformers across 12 categories
 * 🔗 **Pipeline Support**: Chain transformers seamlessly with the Pipeline class
-* 📤 **ONNX Export**: Export any fitted pipeline to ONNX for low-latency, language-agnostic inference
+* 📤 **ONNX Export**: Export most fitted pipelines to ONNX for low-latency, language-agnostic inference
 * 🎓 **Easy to Learn**: If you know sklearn, you already know Gators
 
 Credits

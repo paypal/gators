@@ -327,3 +327,20 @@ class TestTfidfFeaturesE7:
         c = clone(t)
         assert c.get_params() == t.get_params()
         assert c.vocabulary_ == {}
+
+
+def test_colliding_term_names_are_deduplicated():
+    X = pl.DataFrame({"text": ["error here", "error! there", "error again error", "error!", None]})
+    t = TfidfFeatures(subset=["text"], max_features=2, mode="count")
+    out = t.fit_transform(X)
+    assert t.vocabulary_["text"] == ["error", "error!"]
+    assert out["text__count_error"].to_list() == [1.0, 0.0, 2.0, 0.0, 0.0]
+    assert out["text__count_error__2"].to_list() == [0.0, 1.0, 0.0, 1.0, 0.0]
+    assert list(t.get_feature_names_out())[-2:] == ["text__count_error", "text__count_error__2"]
+
+
+def test_lazyframe_input_matches_eager(text_df):
+    t = TfidfFeatures(subset=["text"], ngram_range=(1, 2)).fit(text_df)
+    lazy = t.transform(text_df.lazy())
+    assert isinstance(lazy, pl.LazyFrame)
+    assert lazy.collect().equals(t.transform(text_df))

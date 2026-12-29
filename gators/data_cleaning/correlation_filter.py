@@ -147,7 +147,8 @@ class CorrelationFilter(_BaseTransformer):
             self._subset = [col for col in X.columns if X[col].dtype.is_numeric()]
 
         # Filter out constant columns (zero variance) to avoid division by zero warning
-        non_constant_cols = [col for col in self._subset if X[col].std() != 0]
+        stds = X.select(pl.col(self._subset).std()).row(0) if self._subset else ()
+        non_constant_cols = [col for col, s in zip(self._subset, stds, strict=True) if s != 0]
 
         # If no non-constant columns or only one, nothing to filter
         if len(non_constant_cols) <= 1:

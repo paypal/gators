@@ -342,7 +342,7 @@ class TestYeoJohnsonInverse:
         X = pl.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
         scaler = YeoJohnson(lambdas={"a": 0.5, "b": 0.5}, inplace=False)
         scaler.fit(X)
-        X_partial = pl.DataFrame({"a__yeojonhson": [0.5, 1.0]})
+        X_partial = pl.DataFrame({"a__yeojohnson": [0.5, 1.0]})
         result = scaler.inverse_transform(X_partial)
         assert "a" in result.columns
         assert "b" not in result.columns

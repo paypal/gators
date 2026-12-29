@@ -151,22 +151,26 @@ class DropConstantColumns(_BaseTransformer):
             Fitted transformer instance.
         """
         # Use all columns if not specified
-        columns_to_check = self._subset if self._subset is not None else X.columns
+        columns_to_check = list(self._subset if self._subset is not None else X.columns)
+        if not columns_to_check:
+            self._to_drop = []
+            return self
 
-        self._to_drop = []
-
-        for col in columns_to_check:
+        # A column is constant when every non-null value equals its first non-null value:
+        # one O(n) comparison per column, evaluated for all columns in a single parallel
+        # pass (no hashing, unlike n_unique). NaN == NaN is True in polars, so NaN counts
+        # as one value, as it does for n_unique.
+        def _is_constant(col: str) -> pl.Expr:
+            c = pl.col(col)
+            same = (c == c.drop_nulls().first()).all()
             if self.include_na:
-                # Count all unique values including NaN
-                n_unique = X[col].n_unique()
-            else:
-                # Count unique values excluding NaN
-                n_unique = X[col].drop_nulls().n_unique()
+                # Nulls count as a value: a column mixing nulls and one value is not constant.
+                null_count = c.null_count()
+                same = same & ((null_count == 0) | (null_count == pl.len()))
+            return same.alias(col)
 
-            # If only 1 unique value (or 0 when excluding NaN), it's constant
-            if n_unique <= 1:
-                self._to_drop.append(col)
-
+        flags = X.select([_is_constant(c) for c in columns_to_check]).row(0)
+        self._to_drop = [c for c, flag in zip(columns_to_check, flags, strict=True) if flag]
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:

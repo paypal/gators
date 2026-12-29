@@ -6,13 +6,17 @@ import polars as pl
 from pydantic import PositiveFloat, PositiveInt, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
+from ..transformer._weights import WEIGHT, weighted_rows
 from ._base_encoder import (
+    COUNT,
     OUTPUT_DTYPES,
     HandleMissing,
     HandleUnknown,
     InverseTables,
     OutputDType,
+    _count_threshold,
     _inverse_encoding,
+    _per_column,
     _validate_categories,
 )
 
@@ -196,7 +200,9 @@ class OneHotEncoder(_BaseTransformer):
         dropped = self._dropped_categories.get(col)
         return [cat for cat in self._column_categories[col] if cat != dropped]
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "OneHotEncoder":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "OneHotEncoder":
         """Fit the transformer by identifying categories for one-hot encoding.
 
         Parameters
@@ -205,12 +211,19 @@ class OneHotEncoder(_BaseTransformer):
             Input DataFrame with string columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally. A ``min_count`` above 1
+            is then compared with the total weight of a category.
 
         Returns
         -------
         OneHotEncoder
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         if self.column_categories:
             self._column_categories = {
                 col: list(cats) for col, cats in self.column_categories.items()
@@ -227,23 +240,38 @@ class OneHotEncoder(_BaseTransformer):
             ]
 
         missing_as_category = self.handle_missing == "category"
-        if missing_as_category:
-            X = X.with_columns([pl.col(col).fill_null(_MISSING) for col in self._subset])
+        n = float(weights.sum()) if weights is not None else len(X)
+        count = pl.len()
+        if weights is not None:
+            X = X.with_columns(weights)
+            count = pl.col(WEIGHT).sum()
+        threshold = _count_threshold(self.min_count, n)
 
-        self._column_categories = {}
-        n = len(X)
-        threshold = self.min_count if self.min_count >= 1 else self.min_count * n
-
-        for col in self._subset:
-            counts = X[col].value_counts(sort=True)
-            valid_categories = counts.filter(pl.col("count") >= threshold)
+        def query(lf: pl.LazyFrame, col: str) -> pl.LazyFrame:
+            key = pl.col(col)
+            if missing_as_category:
+                # Categorical/Enum columns cannot hold the placeholder: fill as strings.
+                if X.schema[col].base_type() in (pl.Categorical, pl.Enum):
+                    key = key.cast(pl.String)
+                key = key.fill_null(_MISSING)
+            out = (
+                lf.group_by(key, maintain_order=True)
+                .agg(count.alias(COUNT))
+                .filter(pl.col(COUNT) >= threshold)
+            )
             if not missing_as_category:
-                valid_categories = valid_categories.filter(pl.col(col).is_not_null())
-            if self.max_categories is not None:
-                valid_categories = valid_categories.sort(
-                    ["count", col], descending=[True, False], nulls_last=True
-                ).head(self.max_categories)
-            self._column_categories[col] = valid_categories[col].to_list()
+                out = out.drop_nulls(col)
+            if self.max_categories is None:
+                # Most frequent first; ties keep their order of first appearance.
+                return out.sort(COUNT, descending=True, maintain_order=True)
+            return out.sort([COUNT, col], descending=[True, False], nulls_last=True).head(
+                self.max_categories
+            )
+
+        self._column_categories = {
+            col: d[col].to_list()
+            for col, d in zip(self._subset, _per_column(X, self._subset, query), strict=True)
+        }
 
         self._set_column_mapping()
         return self

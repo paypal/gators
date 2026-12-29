@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from typing import ClassVar
 
+import numpy as np
 import polars as pl
 
 from ._table_encoder import _digit_codes, _TableEncoder
@@ -87,7 +88,7 @@ class BinaryEncoder(_TableEncoder):
     # Nulls always get bits, whatever handle_missing (unchanged behaviour).
     _null_level_always: ClassVar[bool] = True
 
-    def _codes(self, n_levels: int) -> list[tuple[float, ...]]:
+    def _codes(self, n_levels: int) -> np.ndarray:
         return _digit_codes(n_levels, 2)
 
     def _suffix(self) -> str:

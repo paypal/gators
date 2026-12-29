@@ -47,10 +47,13 @@ GroupStatisticsFeatures : 'rank'/'pct_rank' raise OnnxNotSupportedError (order s
                           are computed live relative to a whole batch, not a frozen
                           per-group lookup, and have no meaning for single-row inference)
 """
+
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterable
 from itertools import combinations_with_replacement
+from typing import Any
 
 import polars as pl
 
@@ -84,6 +87,12 @@ from ._converters import (
 )
 from ._encoder_converters import dtype_onnx_type
 from ._exceptions import OnnxNotSupportedError
+from ._float_inputs import (
+    common_float_type,
+    comparable_inputs,
+    float_inputs,
+    register_float_output,
+)
 from ._output_columns import _cmp_col_name, get_output_columns  # noqa: F401
 
 try:
@@ -94,12 +103,12 @@ try:
     from onnx import TensorProto
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "The 'onnx' package is required for ONNX export. "
-        "Install it with: pip install gators[onnx]"
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     ) from exc
 
 
 # ── internal helpers ──────────────────────────────────────────────────────────
+
 
 def _make_init(name: str, value: float, onnx_type: int) -> onnx.TensorProto:
     """Scalar initializer that broadcasts in element-wise ops."""
@@ -121,22 +130,178 @@ def _cast_numeric(bool_tensor: str, out: str, onnx_type: int) -> onnx.NodeProto:
     return oh.make_node("Cast", inputs=[bool_tensor], outputs=[out], to=onnx_type)
 
 
+# ── missing values ────────────────────────────────────────────────────────────
+# A null reaches the graph as NaN in float tensors and as "" in string tensors. Integer and
+# boolean tensors have no missing value.
+
+
+def _fill_missing(
+    names: list[str],
+    fill: float,
+    prefix: str,
+    onnx_type: int,
+    nodes: list,
+    initializers: list,
+    sources: list[str] | None = None,
+) -> list[str]:
+    """Replace each float tensor by ``fill`` where it (or its tensor in ``sources``) is NaN."""
+    fill_init = f"{prefix}__fill"
+    initializers.append(_make_init(fill_init, fill, onnx_type))
+    filled = []
+    for i, (name, source) in enumerate(zip(names, sources or names, strict=True)):
+        isnan, out = f"{prefix}__fill_isnan{i}", f"{prefix}__filled{i}"
+        nodes.append(oh.make_node("IsNaN", inputs=[source], outputs=[isnan]))
+        nodes.append(oh.make_node("Where", inputs=[isnan, fill_init, name], outputs=[out]))
+        filled.append(out)
+    return filled
+
+
+def _nan_where(
+    condition: str, value: str, out: str, prefix: str, onnx_type: int, nodes: list, inits: list
+) -> None:
+    """Write ``value`` to ``out``, with NaN (null) where ``condition`` holds."""
+    nan_init = f"{prefix}__nan"
+    inits.append(_make_init(nan_init, math.nan, onnx_type))
+    nodes.append(oh.make_node("Where", inputs=[condition, nan_init, value], outputs=[out]))
+
+
+def _bool_chain(op: str, names: list[str], prefix: str, nodes: list) -> str:
+    """Chain And/Or nodes over ``names`` and return the name of the result."""
+    running = names[0]
+    for i, name in enumerate(names[1:]):
+        out = f"{prefix}__{op.lower()}{i}"
+        nodes.append(oh.make_node(op, inputs=[running, name], outputs=[out]))
+        running = out
+    return running
+
+
+def _missing_flag(
+    names: list[str], onnx_type: int, prefix: str, nodes: list, initializers: list
+) -> str | None:
+    """Return a boolean tensor telling where any tensor is missing (None if none can be)."""
+    if onnx_type not in (TensorProto.FLOAT, TensorProto.DOUBLE, TensorProto.STRING):
+        return None
+    empty = f"{prefix}__empty"
+    if onnx_type == TensorProto.STRING:
+        initializers.append(oh.make_tensor(empty, TensorProto.STRING, [1], [b""]))
+    flags = []
+    for i, name in enumerate(names):
+        flag = f"{prefix}__missing{i}"
+        if onnx_type == TensorProto.STRING:
+            nodes.append(oh.make_node("Equal", inputs=[name, empty], outputs=[flag]))
+        else:
+            nodes.append(oh.make_node("IsNaN", inputs=[name], outputs=[flag]))
+        flags.append(flag)
+    return _bool_chain("Or", flags, f"{prefix}__any_missing", nodes)
+
+
+def _compare(
+    transformer: Any,
+    col: str,
+    op: str,
+    input_names: dict[str, str],
+    prefix: str,
+    nodes: list,
+    initializers: list,
+    other_column: str | None = None,
+    value: float | None = None,
+) -> tuple[str, str | None]:
+    """Compare a column with another one or a value.
+
+    Returns the boolean result and a boolean tensor telling where an operand is missing.
+    """
+    bool_out = f"{prefix}__bool"
+    if other_column is not None:
+        operands, onnx_type = comparable_inputs(
+            transformer, [col, other_column], input_names, prefix, nodes
+        )
+        columns = operands
+    else:
+        assert value is not None
+        columns, onnx_type = comparable_inputs(
+            transformer, [col], input_names, prefix, nodes, value=value
+        )
+        scalar_init = f"{prefix}__scalar"
+        initializers.append(_make_init(scalar_init, value, onnx_type))
+        operands = [*columns, scalar_init]
+    if op == "!=":
+        eq_out = f"{prefix}__eq"
+        nodes.append(oh.make_node("Equal", inputs=operands, outputs=[eq_out]))
+        nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
+    else:
+        nodes.append(oh.make_node(_CMP_ONNX_OPS[op], inputs=operands, outputs=[bool_out]))
+    return bool_out, _missing_flag(columns, onnx_type, prefix, nodes, initializers)
+
+
+def _cast_with_missing(
+    bool_tensor: str,
+    missing: str | None,
+    out: str,
+    prefix: str,
+    onnx_type: int,
+    nodes: list,
+    initializers: list,
+) -> None:
+    """Cast a boolean to 0/1, with NaN (null) where ``missing`` holds."""
+    if missing is None:
+        nodes.append(_cast_numeric(bool_tensor, out, onnx_type))
+        return
+    cast_out = f"{prefix}__cast"
+    nodes.append(_cast_numeric(bool_tensor, cast_out, onnx_type))
+    _nan_where(missing, cast_out, out, prefix, onnx_type, nodes, initializers)
+
+
+def _null_check(
+    transformer: Any,
+    col: str,
+    op: str,
+    input_names: dict[str, str],
+    out: str,
+    prefix: str,
+    nodes: list,
+) -> None:
+    """Write 1 to ``out`` where ``col`` is missing (``is_null``) or present (``is_not_null``)."""
+    in_name, onnx_type = input_names[col], get_input_onnx_type(transformer, col)
+    if op == "is_null":
+        nodes += _missing_indicator_nodes(in_name, out, onnx_type, TensorProto.FLOAT)
+        return
+    missing, present = f"{prefix}__missing", f"{prefix}__present"
+    nodes += _missing_indicator_nodes(in_name, missing, onnx_type, TensorProto.BOOL)
+    nodes.append(oh.make_node("Not", inputs=[missing], outputs=[present]))
+    nodes.append(_cast_numeric(present, out, TensorProto.FLOAT))
+
+
 # ── ScalarMathFeatures ────────────────────────────────────────────────────────
 
 
-@get_output_onnx_type.register(ScalarMathFeatures)
-def _smf_output_onnx_type(transformer: ScalarMathFeatures, col: str) -> int:
-    # Not using _output_dtypes here: it declares a fixed Float64, but the Add/Sub/Mul/...
-    # node always inherits the SOURCE column's actual current onnx type (see _smf_to_onnx).
-    # Report that instead, so pipeline type-tracking stays accurate.
-    out_cols = transformer.new_column_names or transformer._generated_column_names
-    for op_dict, out_col in zip(transformer.operations, out_cols, strict=False):
-        if out_col == col:
-            return get_input_onnx_type(transformer, op_dict["column"])
-    return get_input_onnx_type(transformer, col)
+def _flatten(groups: Iterable[Iterable[str]]) -> list[str]:
+    return [col for group in groups for col in group]
+
+
+# Columns each transformer does arithmetic on: its converter reads them as floats.
+_COMPUTED_COLUMNS: dict[type, Callable[[Any], Iterable[str]]] = {
+    ScalarMathFeatures: lambda t: [op["column"] for op in t.operations],
+    WeightedSumFeatures: lambda t: _flatten(t.column_groups),
+    AsymmetryIndexFeatures: lambda t: [*t.x_columns, *t.y_columns],
+    FourierFeatures: lambda t: t._subset,
+    PolynomialFeatures: lambda t: t._subset,
+    HHIFeatures: lambda t: _flatten(t.column_groups),
+    EntropyFeatures: lambda t: _flatten(t.column_groups),
+    RowStatisticsFeatures: lambda t: _flatten(t.column_groups.values()),
+    ConcentrationIndexFeatures: lambda t: [*t.numerator_columns, *_flatten(t.denominator_columns)],
+    GeneralizedRatioFeatures: lambda t: _flatten([*t.numerator_columns, *t.denominator_columns]),
+    PlanRotationFeatures: lambda t: _flatten(t.columns),
+    DistanceFeatures: lambda t: [*t.lats, *t.longs],
+    GroupStatisticsFeatures: lambda t: t._subset,
+}
+
+for _cls, _columns in _COMPUTED_COLUMNS.items():
+    if _cls is not GroupStatisticsFeatures:  # has its own output types, for its `by` columns
+        register_float_output(_cls, _columns)
 
 
 @to_onnx_nodes.register(ScalarMathFeatures)
+@float_inputs(_COMPUTED_COLUMNS[ScalarMathFeatures])
 def _smf_to_onnx(
     transformer: ScalarMathFeatures,
     input_names: dict[str, str],
@@ -170,7 +335,14 @@ def _smf_to_onnx(
         elif op == "/":
             nodes.append(oh.make_node("Div", inputs=[in_name, s_init], outputs=[out_name]))
         elif op == "**":
-            nodes.append(oh.make_node("Pow", inputs=[in_name, s_init], outputs=[out_name]))
+            if scalar == 0:  # Pow(NaN, 0) is 1, but a null stays null
+                pow_out, missing = f"{p}__pow", f"{p}__missing"
+                nodes.append(oh.make_node("Pow", inputs=[in_name, s_init], outputs=[pow_out]))
+                nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[missing]))
+                onnx_type = get_input_onnx_type(transformer, col)
+                _nan_where(missing, pow_out, out_name, p, onnx_type, nodes, initializers)
+            else:
+                nodes.append(oh.make_node("Pow", inputs=[in_name, s_init], outputs=[out_name]))
         elif op == "//":
             # floor(x / scalar)
             div_out = f"{p}__div"
@@ -209,6 +381,39 @@ def _isnull_output_onnx_type(transformer: IsNull, col: str) -> int:
     return _isnull_input_onnx_type(transformer, col)
 
 
+def _missing_indicator_nodes(in_name: str, out_name: str, in_type: int, out_type: int) -> list:
+    """Return the nodes that write 1 where ``in_name`` is missing and 0 elsewhere."""
+    nodes = []
+    # Named after the output too: IsNull and an imputer may flag the same tensor.
+    bool_name = f"{in_name}__{out_name}__bool"
+    if in_type == TensorProto.STRING:
+        # Null strings arrive as "" after fill_null(""); map "" → 1, others → 0
+        nodes.append(
+            oh.make_node(
+                "LabelEncoder",
+                inputs=[in_name],
+                outputs=[bool_name],
+                domain="ai.onnx.ml",
+                keys_strings=[""],
+                values_int64s=[1],
+                default_int64=0,
+            )
+        )
+    elif in_type in (TensorProto.FLOAT, TensorProto.DOUBLE):
+        nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[bool_name]))
+    else:
+        # ONNX IsNaN only accepts float tensors; integer columns carry no null
+        # representation once exported, so cast first (always evaluates to False).
+        float_name = f"{in_name}__{out_name}__f32"
+        nodes.append(
+            oh.make_node("Cast", inputs=[in_name], outputs=[float_name], to=TensorProto.FLOAT)
+        )
+        nodes.append(oh.make_node("IsNaN", inputs=[float_name], outputs=[bool_name]))
+    # cast_type must never be STRING or DOUBLE
+    nodes.append(_cast_numeric(bool_name, out_name, out_type))
+    return nodes
+
+
 @to_onnx_nodes.register(IsNull)
 def _isnull_to_onnx(
     transformer: IsNull,
@@ -223,31 +428,10 @@ def _isnull_to_onnx(
             continue
         in_name = input_names[orig_col]
         out_name = output_names.get(null_col, null_col)
-        bool_name = f"{in_name}__IsNull__bool"
         onnx_type = get_input_onnx_type(transformer, orig_col)
-        if onnx_type == TensorProto.STRING:
-            # Null strings arrive as "" after fill_null(""); map "" → 1, others → 0
-            nodes.append(
-                oh.make_node(
-                    "LabelEncoder",
-                    inputs=[in_name],
-                    outputs=[bool_name],
-                    domain="ai.onnx.ml",
-                    keys_strings=[""],
-                    values_int64s=[1],
-                    default_int64=0,
-                )
-            )
-        elif onnx_type in (TensorProto.FLOAT, TensorProto.DOUBLE):
-            nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[bool_name]))
-        else:
-            # ONNX IsNaN only accepts float tensors; integer columns carry no null
-            # representation once exported, so cast first (always evaluates to False).
-            float_name = f"{in_name}__IsNull__f32"
-            nodes.append(oh.make_node("Cast", inputs=[in_name], outputs=[float_name], to=TensorProto.FLOAT))
-            nodes.append(oh.make_node("IsNaN", inputs=[float_name], outputs=[bool_name]))
-        # null indicator is always FLOAT (0/1); cast_type must never be STRING or DOUBLE
-        nodes.append(_cast_numeric(bool_name, out_name, dtype_onnx_type(transformer.dtype)))
+        nodes += _missing_indicator_nodes(
+            in_name, out_name, onnx_type, dtype_onnx_type(transformer.dtype)
+        )
     return nodes, []
 
 
@@ -257,13 +441,13 @@ def _isnull_to_onnx(
 @get_output_onnx_type.register(RatioFeatures)
 def _ratio_output_onnx_type(transformer: RatioFeatures, col: str) -> int:
     # Not using _output_dtypes here: it declares a fixed Float64, but the Div node always
-    # inherits the denominator column's actual current onnx type (see _ratio_to_onnx, which
-    # casts the numerator to match it). Report that instead, so pipeline type-tracking
-    # stays accurate.
+    # inherits the type the denominator is computed in (see _ratio_to_onnx, which casts
+    # integers to DOUBLE and the numerator to match). Report that instead, so pipeline
+    # type-tracking stays accurate.
     out_cols = [name for names in transformer._column_mapping.values() for name in names]
     for denom_col, out_col in zip(transformer.denominator_columns, out_cols, strict=False):
         if out_col == col:
-            return get_input_onnx_type(transformer, denom_col)
+            return _compute_float_type(transformer, denom_col)
     return get_input_onnx_type(transformer, col)
 
 
@@ -281,7 +465,8 @@ def _ratio_to_onnx(
     for num_col, denom_col, out_col in zip(
         transformer.numerator_columns,
         transformer.denominator_columns,
-        [name for names in transformer._column_mapping.values() for name in names], strict=False,
+        [name for names in transformer._column_mapping.values() for name in names],
+        strict=False,
     ):
         if num_col not in input_names or denom_col not in input_names:  # pragma: no cover
             continue
@@ -291,7 +476,8 @@ def _ratio_to_onnx(
         p = f"{num_name}__Ratio__{den_name}"
         one_init = f"{p}__one"
         den_p1 = f"{p}__dep1"
-        denom_type = get_input_onnx_type(transformer, denom_col)
+        # An integer denominator is cast to float: Div on integers would truncate.
+        den_name, denom_type = _to_float(transformer, denom_col, den_name, f"{p}__den", nodes)
         initializers.append(_make_init(one_init, 1.0, denom_type))
         nodes.append(oh.make_node("Add", inputs=[den_name, one_init], outputs=[den_p1]))
         # Div requires both operands to share a type; cast the numerator to the
@@ -309,6 +495,7 @@ def _ratio_to_onnx(
 
 
 @to_onnx_nodes.register(WeightedSumFeatures)
+@float_inputs(_COMPUTED_COLUMNS[WeightedSumFeatures])
 def _wsum_to_onnx(
     transformer: WeightedSumFeatures,
     input_names: dict[str, str],
@@ -324,20 +511,31 @@ def _wsum_to_onnx(
         transformer.column_groups,
         transformer.coefficients,
         transformer.biases,
-        [name for names in transformer._column_mapping.values() for name in names], strict=False,
+        [name for names in transformer._column_mapping.values() for name in names],
+        strict=False,
     ):
         out_name = output_names.get(out_col, out_col)
         p = f"WSum__{'_'.join(group)}"
 
-        # Compute each weighted term: col_i * coeff_i
+        # Compute each weighted term: col_i * coeff_i (a missing value counts as 0)
         term_names: list[str] = []
-        for col, coeff in zip(group, coeffs, strict=False):
-            if col not in input_names:  # pragma: no cover
-                continue
-            in_name = input_names[col]
+        present = [
+            (col, coeff) for col, coeff in zip(group, coeffs, strict=False) if col in input_names
+        ]
+        filled = _fill_missing(
+            [input_names[col] for col, _ in present],
+            0.0,
+            p,
+            get_input_onnx_type(transformer, group[0]),
+            nodes,
+            initializers,
+        )
+        for (col, coeff), in_name in zip(present, filled, strict=True):
             coeff_init = f"{in_name}__{p}__c"
             term_out = f"{in_name}__{p}__term"
-            initializers.append(_make_init(coeff_init, float(coeff), get_input_onnx_type(transformer, col)))
+            initializers.append(
+                _make_init(coeff_init, float(coeff), get_input_onnx_type(transformer, col))
+            )
             nodes.append(oh.make_node("Mul", inputs=[in_name, coeff_init], outputs=[term_out]))
             term_names.append(term_out)
 
@@ -353,7 +551,9 @@ def _wsum_to_onnx(
 
         # Add bias
         bias_init = f"{p}__bias"
-        initializers.append(_make_init(bias_init, float(bias), get_input_onnx_type(transformer, group[0])))
+        initializers.append(
+            _make_init(bias_init, float(bias), get_input_onnx_type(transformer, group[0]))
+        )
         nodes.append(oh.make_node("Add", inputs=[running, bias_init], outputs=[out_name]))
 
     return nodes, initializers
@@ -363,6 +563,7 @@ def _wsum_to_onnx(
 
 
 @to_onnx_nodes.register(AsymmetryIndexFeatures)
+@float_inputs(_COMPUTED_COLUMNS[AsymmetryIndexFeatures])
 def _asym_to_onnx(
     transformer: AsymmetryIndexFeatures,
     input_names: dict[str, str],
@@ -374,8 +575,10 @@ def _asym_to_onnx(
     initializers: list[onnx.TensorProto] = []
 
     for x_col, y_col, out_col in zip(
-        transformer.x_columns, transformer.y_columns,
-        [name for names in transformer._column_mapping.values() for name in names], strict=False,
+        transformer.x_columns,
+        transformer.y_columns,
+        [name for names in transformer._column_mapping.values() for name in names],
+        strict=False,
     ):
         if x_col not in input_names or y_col not in input_names:  # pragma: no cover
             continue
@@ -410,6 +613,7 @@ def _asym_to_onnx(
 
 
 @to_onnx_nodes.register(FourierFeatures)
+@float_inputs(_COMPUTED_COLUMNS[FourierFeatures])
 def _fourier_to_onnx(
     transformer: FourierFeatures,
     input_names: dict[str, str],
@@ -445,9 +649,17 @@ def _fourier_to_onnx(
                 if onnx_type == TensorProto.DOUBLE:
                     cos_f32_in = f"{p}__cos_f32_in"
                     cos_f32_out = f"{p}__cos_f32_out"
-                    nodes.append(oh.make_node("Cast", inputs=[scaled], outputs=[cos_f32_in], to=TensorProto.FLOAT))
+                    nodes.append(
+                        oh.make_node(
+                            "Cast", inputs=[scaled], outputs=[cos_f32_in], to=TensorProto.FLOAT
+                        )
+                    )
                     nodes.append(oh.make_node("Cos", inputs=[cos_f32_in], outputs=[cos_f32_out]))
-                    nodes.append(oh.make_node("Cast", inputs=[cos_f32_out], outputs=[cos_out], to=TensorProto.DOUBLE))
+                    nodes.append(
+                        oh.make_node(
+                            "Cast", inputs=[cos_f32_out], outputs=[cos_out], to=TensorProto.DOUBLE
+                        )
+                    )
                 else:
                     nodes.append(oh.make_node("Cos", inputs=[scaled], outputs=[cos_out]))
 
@@ -458,6 +670,7 @@ def _fourier_to_onnx(
 
 
 @to_onnx_nodes.register(PolynomialFeatures)
+@float_inputs(_COMPUTED_COLUMNS[PolynomialFeatures])
 def _poly_to_onnx(
     transformer: PolynomialFeatures,
     input_names: dict[str, str],
@@ -502,7 +715,9 @@ def _poly_to_onnx(
             for mul_idx, c in enumerate(combo[1:]):
                 is_last = mul_idx == len(combo) - 2
                 mul_out = out_name if is_last else f"{p}__m{mul_idx}"
-                nodes.append(oh.make_node("Mul", inputs=[product, input_names[c]], outputs=[mul_out]))
+                nodes.append(
+                    oh.make_node("Mul", inputs=[product, input_names[c]], outputs=[mul_out])
+                )
                 product = mul_out
 
     return nodes, initializers
@@ -524,7 +739,9 @@ def _cmp_output_onnx_type(transformer: ComparisonFeatures, col: str) -> int:
     # The comparison result is always Cast to FLOAT (see _cmp_to_onnx), regardless of the
     # source columns' type (e.g. STRING columns being compared). Report that so pipeline
     # type-tracking stays accurate instead of falling through to the UNDEFINED default.
-    for a, b, op in zip(transformer.subset_a, transformer.subset_b, transformer.operators, strict=False):
+    for a, b, op in zip(
+        transformer.subset_a, transformer.subset_b, transformer.operators, strict=False
+    ):
         if _cmp_col_name(a, b, op) == col:
             return TensorProto.FLOAT
     return get_input_onnx_type(transformer, col)
@@ -537,8 +754,9 @@ def _cmp_to_onnx(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """Comparison ops → bool → Cast(FLOAT).  is_null uses IsNaN."""
+    """Comparison ops → bool → Cast(FLOAT), null if an operand is."""
     nodes = _passthrough(input_names, output_names)
+    initializers: list[onnx.TensorProto] = []
 
     for col_a, col_b, op in zip(
         transformer.subset_a, transformer.subset_b, transformer.operators, strict=False
@@ -547,35 +765,21 @@ def _cmp_to_onnx(
             continue
         out_col = _cmp_col_name(col_a, col_b, op)
         out_name = output_names.get(out_col, out_col)
-        in_a = input_names[col_a]
-        p = f"{in_a}__Cmp__{op.replace('_', '')}"
-        bool_out = f"{p}__bool"
+        p = f"{input_names[col_a]}__Cmp__{out_col}"
 
-        if op == "is_null":
-            nodes.append(oh.make_node("IsNaN", inputs=[in_a], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
-        elif op == "is_not_null":
-            isnan_out = f"{p}__isnan"
-            nodes.append(oh.make_node("IsNaN", inputs=[in_a], outputs=[isnan_out]))
-            nodes.append(oh.make_node("Not", inputs=[isnan_out], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
-        elif op == "!=":
-            if col_b not in input_names:  # pragma: no cover
-                continue
-            in_b = input_names[col_b]
-            eq_out = f"{p}__eq"
-            nodes.append(oh.make_node("Equal", inputs=[in_a, in_b], outputs=[eq_out]))
-            nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
+        if op in ("is_null", "is_not_null"):
+            _null_check(transformer, col_a, op, input_names, out_name, p, nodes)
+        elif col_b not in input_names:  # pragma: no cover
+            continue
         else:
-            if col_b not in input_names:  # pragma: no cover
-                continue
-            in_b = input_names[col_b]
-            onnx_op = _CMP_ONNX_OPS[op]
-            nodes.append(oh.make_node(onnx_op, inputs=[in_a, in_b], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
+            compared, missing = _compare(
+                transformer, col_a, op, input_names, p, nodes, initializers, other_column=col_b
+            )
+            _cast_with_missing(
+                compared, missing, out_name, p, TensorProto.FLOAT, nodes, initializers
+            )
 
-    return nodes, []
+    return nodes, initializers
 
 
 # ── ConditionFeatures ─────────────────────────────────────────────────────────
@@ -607,48 +811,36 @@ def _cond_to_onnx(
     nodes = _passthrough(input_names, output_names)
     initializers: list[onnx.TensorProto] = []
 
-    for cond, out_col in zip(transformer.conditions, transformer._generated_column_names, strict=False):
+    for cond, out_col in zip(
+        transformer.conditions, transformer._generated_column_names, strict=False
+    ):
         col = cond["column"]
         op = cond["op"]
         if col not in input_names:  # pragma: no cover
             continue
-        in_name = input_names[col]
         out_name = output_names.get(out_col, out_col)
-        onnx_type = get_input_onnx_type(transformer, col)
-        p = f"{in_name}__Cond__{out_col}"
-        bool_out = f"{p}__bool"
+        p = f"{input_names[col]}__Cond__{out_col}"
 
-        if op == "is_null":
-            nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
-        elif op == "is_not_null":
-            isnan_out = f"{p}__isnan"
-            nodes.append(oh.make_node("IsNaN", inputs=[in_name], outputs=[isnan_out]))
-            nodes.append(oh.make_node("Not", inputs=[isnan_out], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
-        elif "other_column" in cond:
-            other_col = cond["other_column"]
-            if other_col not in input_names:  # pragma: no cover
-                continue
-            in_b = input_names[other_col]
-            if op == "!=":
-                eq_out = f"{p}__eq"
-                nodes.append(oh.make_node("Equal", inputs=[in_name, in_b], outputs=[eq_out]))
-                nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
-            else:
-                nodes.append(oh.make_node(_CMP_ONNX_OPS[op], inputs=[in_name, in_b], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
+        if op in ("is_null", "is_not_null"):
+            _null_check(transformer, col, op, input_names, out_name, p, nodes)
         else:
-            value = float(cond["value"])
-            scalar_init = f"{p}__scalar"
-            initializers.append(_make_init(scalar_init, value, onnx_type))
-            if op == "!=":
-                eq_out = f"{p}__eq"
-                nodes.append(oh.make_node("Equal", inputs=[in_name, scalar_init], outputs=[eq_out]))
-                nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
-            else:
-                nodes.append(oh.make_node(_CMP_ONNX_OPS[op], inputs=[in_name, scalar_init], outputs=[bool_out]))
-            nodes.append(_cast_numeric(bool_out, out_name, TensorProto.FLOAT))
+            other_col = cond.get("other_column")
+            if other_col is not None and other_col not in input_names:  # pragma: no cover
+                continue
+            compared, missing = _compare(
+                transformer,
+                col,
+                op,
+                input_names,
+                p,
+                nodes,
+                initializers,
+                other_column=other_col,
+                value=None if other_col is not None else float(cond["value"]),
+            )
+            _cast_with_missing(
+                compared, missing, out_name, p, TensorProto.FLOAT, nodes, initializers
+            )
 
     return nodes, initializers
 
@@ -657,6 +849,7 @@ def _cond_to_onnx(
 
 
 @to_onnx_nodes.register(HHIFeatures)
+@float_inputs(_COMPUTED_COLUMNS[HHIFeatures])
 def _hhi_to_onnx_nodes(
     transformer: HHIFeatures,
     input_names: dict[str, str],
@@ -679,20 +872,26 @@ def _hhi_to_onnx_nodes(
         elif col in source_cols and not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for group, hhi_col in zip(transformer.column_groups, transformer.new_column_names or [], strict=False):
+    for group, hhi_col in zip(
+        transformer.column_groups, transformer.new_column_names or [], strict=False
+    ):
         if not all(c in input_names for c in group):  # pragma: no cover
             continue
         out_name = output_names.get(hhi_col, hhi_col)
         p = f"HHI__{out_name}"  # unique per output — groups may share identical column sets
         eps_init = f"{p}__eps"
-        initializers.append(_make_init(eps_init, float(transformer.epsilon), get_input_onnx_type(transformer, group[0])))
+        initializers.append(
+            _make_init(
+                eps_init, float(transformer.epsilon), get_input_onnx_type(transformer, group[0])
+            )
+        )
 
-        # Sum all group columns
-        running = input_names[group[0]]
-        for i, col in enumerate(group[1:]):
-            add_out = f"{p}__gsum{i}"
-            nodes.append(oh.make_node("Add", inputs=[running, input_names[col]], outputs=[add_out]))
-            running = add_out
+        # Sum all group columns (a missing value counts as 0)
+        group_type = get_input_onnx_type(transformer, group[0])
+        sources = [input_names[col] for col in group]
+        filled = _fill_missing(sources, 0.0, p, group_type, nodes, initializers)
+        running = f"{p}__gsum"
+        _add_chain(filled, p, "gsum", running, nodes)
 
         # Add epsilon → total
         total_out = f"{p}__total"
@@ -703,9 +902,16 @@ def _hhi_to_onnx_nodes(
         for i, col in enumerate(group):
             share_out = f"{p}__share{i}"
             sq_out = f"{p}__sq{i}"
-            nodes.append(oh.make_node("Div", inputs=[input_names[col], total_out], outputs=[share_out]))
+            nodes.append(
+                oh.make_node("Div", inputs=[input_names[col], total_out], outputs=[share_out])
+            )
             nodes.append(oh.make_node("Mul", inputs=[share_out, share_out], outputs=[sq_out]))
             sq_terms.append(sq_out)
+
+        # A missing column has no share
+        sq_terms = _fill_missing(
+            sq_terms, 0.0, f"{p}__sq", group_type, nodes, initializers, sources=sources
+        )
 
         # Sum the squared shares → HHI output
         if len(sq_terms) == 1:  # pragma: no cover  (column_groups requires ≥2 cols)
@@ -725,6 +931,7 @@ def _hhi_to_onnx_nodes(
 
 
 @to_onnx_nodes.register(EntropyFeatures)
+@float_inputs(_COMPUTED_COLUMNS[EntropyFeatures])
 def _entropy_to_onnx_nodes(
     transformer: EntropyFeatures,
     input_names: dict[str, str],
@@ -747,20 +954,26 @@ def _entropy_to_onnx_nodes(
         elif col in source_cols and not transformer.drop_columns and col in output_names:
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
-    for group, entropy_col in zip(transformer.column_groups, transformer.new_column_names or [], strict=False):
+    for group, entropy_col in zip(
+        transformer.column_groups, transformer.new_column_names or [], strict=False
+    ):
         if not all(c in input_names for c in group):  # pragma: no cover
             continue
         out_name = output_names.get(entropy_col, entropy_col)
         p = f"Entropy__{out_name}"  # unique per output — groups may share identical column sets
         eps_init = f"{p}__eps"
-        initializers.append(_make_init(eps_init, float(transformer.epsilon), get_input_onnx_type(transformer, group[0])))
+        initializers.append(
+            _make_init(
+                eps_init, float(transformer.epsilon), get_input_onnx_type(transformer, group[0])
+            )
+        )
 
-        # Sum all group columns
-        running = input_names[group[0]]
-        for i, col in enumerate(group[1:]):
-            add_out = f"{p}__gsum{i}"
-            nodes.append(oh.make_node("Add", inputs=[running, input_names[col]], outputs=[add_out]))
-            running = add_out
+        # Sum all group columns (a missing value counts as 0)
+        group_type = get_input_onnx_type(transformer, group[0])
+        sources = [input_names[col] for col in group]
+        filled = _fill_missing(sources, 0.0, p, group_type, nodes, initializers)
+        running = f"{p}__gsum"
+        _add_chain(filled, p, "gsum", running, nodes)
 
         # Add epsilon → total
         total_out = f"{p}__total"
@@ -777,11 +990,15 @@ def _entropy_to_onnx_nodes(
             term_out = f"{p}__term{i}"
             pos_out = f"{p}__pos{i}"
             guarded_out = f"{p}__guarded{i}"
-            nodes.append(oh.make_node("Div", inputs=[input_names[col], total_out], outputs=[share_out]))
+            nodes.append(
+                oh.make_node("Div", inputs=[input_names[col], total_out], outputs=[share_out])
+            )
             nodes.append(oh.make_node("Log", inputs=[share_out], outputs=[log_out]))
             nodes.append(oh.make_node("Mul", inputs=[share_out, log_out], outputs=[term_out]))
             nodes.append(oh.make_node("Greater", inputs=[share_out, zero_init], outputs=[pos_out]))
-            nodes.append(oh.make_node("Where", inputs=[pos_out, term_out, zero_init], outputs=[guarded_out]))
+            nodes.append(
+                oh.make_node("Where", inputs=[pos_out, term_out, zero_init], outputs=[guarded_out])
+            )
             terms.append(guarded_out)
 
         # Sum the terms then negate → entropy output
@@ -801,6 +1018,7 @@ def _entropy_to_onnx_nodes(
 
 
 # ── shared helpers for row-wise aggregation ops ───────────────────────────────
+
 
 def _add_chain(names: list[str], prefix: str, suffix: str, final_out: str, nodes: list) -> None:
     """Chain Add nodes over *names*; last node writes to *final_out*."""
@@ -860,39 +1078,47 @@ def _emit_row_agg(
     n = len(group)
     ins = [input_names[c] for c in group]
 
+    def filled(value: float) -> list[str]:
+        return _fill_missing(ins, value, prefix, onnx_type, nodes, initializers)
+
+    def count_present(out: str) -> None:
+        casts: list[str] = []
+        for i, nm in enumerate(ins):
+            isnan, not_, cast = (f"{prefix}__cnt_{part}{i}" for part in ("isnan", "not", "cast"))
+            nodes.append(oh.make_node("IsNaN", inputs=[nm], outputs=[isnan]))
+            nodes.append(oh.make_node("Not", inputs=[isnan], outputs=[not_]))
+            nodes.append(oh.make_node("Cast", inputs=[not_], outputs=[cast], to=onnx_type))
+            casts.append(cast)
+        _add_chain(casts, prefix, "cnt_add", out, nodes)
+
+    # As in Polars, missing values are skipped, and a row with nothing else gives null (NaN)
+    # except for a sum or a count.
     if op == "sum":
-        _add_chain(ins, prefix, "s", out_name, nodes)
+        _add_chain(filled(0.0), prefix, "s", out_name, nodes)
 
     elif op == "mean":
-        if n == 1:
-            nodes.append(oh.make_node("Identity", inputs=[ins[0]], outputs=[out_name]))
-        else:
-            sum_out = f"{prefix}__msum"
-            _add_chain(ins, prefix, "ms", sum_out, nodes)
-            n_init = f"{prefix}__mn"
-            initializers.append(_make_init(n_init, float(n), onnx_type))
-            nodes.append(oh.make_node("Div", inputs=[sum_out, n_init], outputs=[out_name]))
+        sum_out, count_out = f"{prefix}__msum", f"{prefix}__mcount"
+        _add_chain(filled(0.0), prefix, "ms", sum_out, nodes)
+        count_present(count_out)
+        nodes.append(oh.make_node("Div", inputs=[sum_out, count_out], outputs=[out_name]))
 
-    elif op == "min":
-        if n == 1:
-            nodes.append(oh.make_node("Identity", inputs=[ins[0]], outputs=[out_name]))
-        else:
-            nodes.append(oh.make_node("Min", inputs=ins, outputs=[out_name]))
-
-    elif op == "max":
-        if n == 1:
-            nodes.append(oh.make_node("Identity", inputs=[ins[0]], outputs=[out_name]))
-        else:
-            nodes.append(oh.make_node("Max", inputs=ins, outputs=[out_name]))
-
-    elif op == "range":
-        if n == 1:
-            nodes.append(oh.make_node("Mul", inputs=[ins[0], _mk_zero(prefix + "__rng", onnx_type, initializers)], outputs=[out_name]))
-        else:
-            max_out, min_out = f"{prefix}__rng_max", f"{prefix}__rng_min"
-            nodes.append(oh.make_node("Max", inputs=ins, outputs=[max_out]))
-            nodes.append(oh.make_node("Min", inputs=ins, outputs=[min_out]))
-            nodes.append(oh.make_node("Sub", inputs=[max_out, min_out], outputs=[out_name]))
+    elif op in ("min", "max", "range"):
+        bounds: list[str] = []
+        for onnx_op, fill in (("Max", -math.inf), ("Min", math.inf)):
+            if op in (onnx_op.lower(), "range"):
+                bound, bound_prefix = f"{prefix}__{onnx_op}", f"{prefix}__{onnx_op}_in"
+                values = _fill_missing(ins, fill, bound_prefix, onnx_type, nodes, initializers)
+                nodes.append(oh.make_node(onnx_op, inputs=values, outputs=[bound]))
+                bounds.append(bound)
+        result = bounds[0]
+        if op == "range":
+            result = f"{prefix}__rng"
+            nodes.append(oh.make_node("Sub", inputs=bounds, outputs=[result]))
+        flags = [f"{prefix}__isnan{i}" for i in range(n)]
+        for nm, flag in zip(ins, flags, strict=True):
+            nodes.append(oh.make_node("IsNaN", inputs=[nm], outputs=[flag]))
+        all_missing = _bool_chain("And", flags, f"{prefix}__all_missing", nodes)
+        _nan_where(all_missing, result, out_name, prefix, onnx_type, nodes, initializers)
 
     elif op == "minus":
         if n == 1:
@@ -941,32 +1167,35 @@ def _emit_row_agg(
                 running = curr
 
     elif op in ("std", "var"):
-        if n == 1:
-            nodes.append(oh.make_node("Mul", inputs=[ins[0], _mk_zero(prefix + "__sv", onnx_type, initializers)], outputs=[out_name]))
+        mean_sum, count_out = f"{prefix}__sv_msum", f"{prefix}__sv_n"
+        mean_out = f"{prefix}__sv_mean"
+        _add_chain(filled(0.0), prefix, "sv_ms", mean_sum, nodes)
+        count_present(count_out)
+        nodes.append(oh.make_node("Div", inputs=[mean_sum, count_out], outputs=[mean_out]))
+        sq_outs: list[str] = []
+        for i, nm in enumerate(ins):
+            diff = f"{prefix}__sv_diff{i}"
+            sq = f"{prefix}__sv_sq{i}"
+            nodes.append(oh.make_node("Sub", inputs=[nm, mean_out], outputs=[diff]))
+            nodes.append(oh.make_node("Mul", inputs=[diff, diff], outputs=[sq]))
+            sq_outs.append(sq)
+        sq_outs = _fill_missing(
+            sq_outs, 0.0, f"{prefix}__sv_sq", onnx_type, nodes, initializers, sources=ins
+        )
+        sq_sum = f"{prefix}__sv_sqsum"
+        _add_chain(sq_outs, prefix, "sv_sqadd", sq_sum, nodes)
+        # Fewer than two values: 0 / 0 gives NaN
+        one_init, n_minus_1 = f"{prefix}__sv_one", f"{prefix}__sv_n1"
+        dof_out, var_out = f"{prefix}__sv_dof", f"{prefix}__sv_var"
+        initializers.append(_make_init(one_init, 1.0, onnx_type))
+        zero_init = _mk_zero(f"{prefix}__sv", onnx_type, initializers)
+        nodes.append(oh.make_node("Sub", inputs=[count_out, one_init], outputs=[n_minus_1]))
+        nodes.append(oh.make_node("Max", inputs=[n_minus_1, zero_init], outputs=[dof_out]))
+        nodes.append(oh.make_node("Div", inputs=[sq_sum, dof_out], outputs=[var_out]))
+        if op == "var":
+            nodes.append(oh.make_node("Identity", inputs=[var_out], outputs=[out_name]))
         else:
-            mean_sum = f"{prefix}__sv_msum"
-            _add_chain(ins, prefix, "sv_ms", mean_sum, nodes)
-            n_init = f"{prefix}__sv_n"
-            mean_out = f"{prefix}__sv_mean"
-            initializers.append(_make_init(n_init, float(n), onnx_type))
-            nodes.append(oh.make_node("Div", inputs=[mean_sum, n_init], outputs=[mean_out]))
-            sq_outs: list[str] = []
-            for i, nm in enumerate(ins):
-                diff = f"{prefix}__sv_diff{i}"
-                sq = f"{prefix}__sv_sq{i}"
-                nodes.append(oh.make_node("Sub", inputs=[nm, mean_out], outputs=[diff]))
-                nodes.append(oh.make_node("Mul", inputs=[diff, diff], outputs=[sq]))
-                sq_outs.append(sq)
-            sq_sum = f"{prefix}__sv_sqsum"
-            _add_chain(sq_outs, prefix, "sv_sqadd", sq_sum, nodes)
-            n1_init = f"{prefix}__sv_n1"
-            var_out = f"{prefix}__sv_var"
-            initializers.append(_make_init(n1_init, float(n - 1), onnx_type))
-            nodes.append(oh.make_node("Div", inputs=[sq_sum, n1_init], outputs=[var_out]))
-            if op == "var":
-                nodes.append(oh.make_node("Identity", inputs=[var_out], outputs=[out_name]))
-            else:
-                nodes.append(oh.make_node("Sqrt", inputs=[var_out], outputs=[out_name]))
+            nodes.append(oh.make_node("Sqrt", inputs=[var_out], outputs=[out_name]))
 
     elif op == "count_null":
         null_casts: list[str] = []
@@ -992,7 +1221,7 @@ def _emit_row_agg(
     elif op == "count_nonzero":
         zero_init = _mk_zero(prefix + "__cnz", onnx_type, initializers)
         nz_casts: list[str] = []
-        for i, nm in enumerate(ins):
+        for i, nm in enumerate(filled(0.0)):
             eq = f"{prefix}__cnz_eq{i}"
             not_ = f"{prefix}__cnz_not{i}"
             cast = f"{prefix}__cnz_cast{i}"
@@ -1004,16 +1233,7 @@ def _emit_row_agg(
 
     elif op == "count":
         # count non-null values per row (RowStatisticsFeatures)
-        nn_casts: list[str] = []
-        for i, nm in enumerate(ins):
-            isnan = f"{prefix}__cnt_isnan{i}"
-            not_ = f"{prefix}__cnt_not{i}"
-            cast = f"{prefix}__cnt_cast{i}"
-            nodes.append(oh.make_node("IsNaN", inputs=[nm], outputs=[isnan]))
-            nodes.append(oh.make_node("Not", inputs=[isnan], outputs=[not_]))
-            nodes.append(oh.make_node("Cast", inputs=[not_], outputs=[cast], to=onnx_type))
-            nn_casts.append(cast)
-        _add_chain(nn_casts, prefix, "cnt_add", out_name, nodes)
+        count_present(out_name)
 
     elif op == "median":
         raise OnnxNotSupportedError("op='median' is not supported in ONNX (no standard median op).")
@@ -1059,13 +1279,19 @@ def _math_to_onnx(
         for col in group:
             if get_input_onnx_type(transformer, col) != onnx_type:
                 cast_out = f"Math__cast__{col}__{group_key}"
-                nodes.append(oh.make_node("Cast", inputs=[input_names[col]], outputs=[cast_out], to=onnx_type))
+                nodes.append(
+                    oh.make_node(
+                        "Cast", inputs=[input_names[col]], outputs=[cast_out], to=onnx_type
+                    )
+                )
                 group_input_names[col] = cast_out
         for op in transformer.func:
             out_col = f"{mapped}_{op}"
             out_name = output_names.get(out_col, out_col)
             prefix = f"Math__{'_'.join(group)}__{op}"
-            _emit_row_agg(op, group, group_input_names, out_name, prefix, onnx_type, nodes, initializers)
+            _emit_row_agg(
+                op, group, group_input_names, out_name, prefix, onnx_type, nodes, initializers
+            )
 
     return nodes, initializers
 
@@ -1074,6 +1300,7 @@ def _math_to_onnx(
 
 
 @to_onnx_nodes.register(RowStatisticsFeatures)
+@float_inputs(_COMPUTED_COLUMNS[RowStatisticsFeatures])
 def _rowstats_to_onnx(
     transformer: RowStatisticsFeatures,
     input_names: dict[str, str],
@@ -1103,6 +1330,7 @@ def _rowstats_to_onnx(
 
 
 @to_onnx_nodes.register(ConcentrationIndexFeatures)
+@float_inputs(_COMPUTED_COLUMNS[ConcentrationIndexFeatures])
 def _conc_to_onnx(
     transformer: ConcentrationIndexFeatures,
     input_names: dict[str, str],
@@ -1116,9 +1344,12 @@ def _conc_to_onnx(
     for num_col, denom_cols, out_col in zip(
         transformer.numerator_columns,
         transformer.denominator_columns,
-        transformer.new_column_names or [], strict=False,
+        transformer.new_column_names or [],
+        strict=False,
     ):
-        if num_col not in input_names or not all(d in input_names for d in denom_cols):  # pragma: no cover
+        if num_col not in input_names or not all(
+            d in input_names for d in denom_cols
+        ):  # pragma: no cover
             continue
         num_in = input_names[num_col]
         out_name = output_names.get(out_col, out_col)
@@ -1126,7 +1357,10 @@ def _conc_to_onnx(
         onnx_type = get_input_onnx_type(transformer, num_col)
 
         denom_sum = f"{p}__dsum"
-        _add_chain([input_names[d] for d in denom_cols], p, "ds", denom_sum, nodes)
+        denoms = _fill_missing(
+            [input_names[d] for d in denom_cols], 0.0, p, onnx_type, nodes, initializers
+        )
+        _add_chain(denoms, p, "ds", denom_sum, nodes)
 
         if transformer.smoothing:
             one_init = f"{p}__one"
@@ -1145,6 +1379,7 @@ def _conc_to_onnx(
 
 
 @to_onnx_nodes.register(GeneralizedRatioFeatures)
+@float_inputs(_COMPUTED_COLUMNS[GeneralizedRatioFeatures])
 def _gratio_to_onnx(
     transformer: GeneralizedRatioFeatures,
     input_names: dict[str, str],
@@ -1166,7 +1401,8 @@ def _gratio_to_onnx(
         transformer.numerator_coefficients,
         transformer.denominator_coefficients,
         transformer.numerator_biases,
-        transformer.new_column_names or [], strict=False,
+        transformer.new_column_names or [],
+        strict=False,
     ):
         if not all(c in input_names for c in denom_cols):  # pragma: no cover
             continue
@@ -1174,19 +1410,27 @@ def _gratio_to_onnx(
         onnx_type = get_input_onnx_type(transformer, denom_cols[0])
         p = f"GRatio__{out_col}"
 
+        # A missing value counts as 0 in both sums.
+        denom_ins = _fill_missing(
+            [input_names[c] for c in denom_cols], 0.0, f"{p}__d", onnx_type, nodes, initializers
+        )
+
         # ── numerator ──
         if num_cols:
             if not all(c in input_names for c in num_cols):  # pragma: no cover
                 continue
+            num_ins = _fill_missing(
+                [input_names[c] for c in num_cols], 0.0, f"{p}__n", onnx_type, nodes, initializers
+            )
             num_terms: list[str] = []
-            for i, (col, coeff) in enumerate(zip(num_cols, num_coeffs, strict=False)):
+            for i, (in_name, coeff) in enumerate(zip(num_ins, num_coeffs, strict=False)):
                 if coeff == 1.0:
-                    num_terms.append(input_names[col])
+                    num_terms.append(in_name)
                 else:
                     c_init = f"{p}__nc{i}"
                     term = f"{p}__nt{i}"
                     initializers.append(_make_init(c_init, float(coeff), onnx_type))
-                    nodes.append(oh.make_node("Mul", inputs=[input_names[col], c_init], outputs=[term]))
+                    nodes.append(oh.make_node("Mul", inputs=[in_name, c_init], outputs=[term]))
                     num_terms.append(term)
             num_sum = f"{p}__nsum"
             _add_chain(num_terms, p, "ns", num_sum, nodes)
@@ -1205,19 +1449,19 @@ def _gratio_to_onnx(
             num_total = f"{p}__ntot"
             initializers.append(_make_init(zero_init, 0.0, onnx_type))
             initializers.append(_make_init(bias_init, float(bias), onnx_type))
-            nodes.append(oh.make_node("Mul", inputs=[input_names[denom_cols[0]], zero_init], outputs=[zero_mul]))
+            nodes.append(oh.make_node("Mul", inputs=[denom_ins[0], zero_init], outputs=[zero_mul]))
             nodes.append(oh.make_node("Add", inputs=[zero_mul, bias_init], outputs=[num_total]))
 
         # ── denominator ──
         denom_terms: list[str] = []
-        for i, (col, coeff) in enumerate(zip(denom_cols, denom_coeffs, strict=False)):
+        for i, (in_name, coeff) in enumerate(zip(denom_ins, denom_coeffs, strict=False)):
             if coeff == 1.0:
-                denom_terms.append(input_names[col])
+                denom_terms.append(in_name)
             else:
                 c_init = f"{p}__dc{i}"
                 term = f"{p}__dt{i}"
                 initializers.append(_make_init(c_init, float(coeff), onnx_type))
-                nodes.append(oh.make_node("Mul", inputs=[input_names[col], c_init], outputs=[term]))
+                nodes.append(oh.make_node("Mul", inputs=[in_name, c_init], outputs=[term]))
                 denom_terms.append(term)
         denom_sum = f"{p}__dsum"
         _add_chain(denom_terms, p, "ds", denom_sum, nodes)
@@ -1235,6 +1479,7 @@ def _gratio_to_onnx(
 
 
 @to_onnx_nodes.register(PlanRotationFeatures)
+@float_inputs(_COMPUTED_COLUMNS[PlanRotationFeatures])
 def _planrot_to_onnx(
     transformer: PlanRotationFeatures,
     input_names: dict[str, str],
@@ -1289,6 +1534,7 @@ def _planrot_to_onnx(
 
 
 @to_onnx_nodes.register(DistanceFeatures)
+@float_inputs(_COMPUTED_COLUMNS[DistanceFeatures])
 def _dist_to_onnx(
     transformer: DistanceFeatures,
     input_names: dict[str, str],
@@ -1303,10 +1549,14 @@ def _dist_to_onnx(
         lat1_col, lat2_col = transformer.lats[i], transformer.lats[i + 1]
         long1_col, long2_col = transformer.longs[i], transformer.longs[i + 1]
 
-        if not all(c in input_names for c in (lat1_col, lat2_col, long1_col, long2_col)):  # pragma: no cover
+        if not all(
+            c in input_names for c in (lat1_col, lat2_col, long1_col, long2_col)
+        ):  # pragma: no cover
             continue
 
-        default_name = f"distance__{lat1_col}_to_{lat2_col}__{transformer.method}_{transformer.unit}"
+        default_name = (
+            f"distance__{lat1_col}_to_{lat2_col}__{transformer.method}_{transformer.unit}"
+        )
         out_col = (transformer._column_mapping or {}).get(default_name, [default_name])[0]
         out_name = output_names.get(out_col, out_col)
         p = f"Dist__{lat1_col}_{lat2_col}"
@@ -1342,7 +1592,9 @@ def _dist_to_onnx(
             initializers.append(_make_init(d2r, deg2rad, onnx_type))
             initializers.append(_make_init(half, 0.5, onnx_type))
             initializers.append(_make_init(two, 2.0, onnx_type))
-            initializers.append(_make_init(r_init, float(EARTH_RADIUS[transformer.unit]), onnx_type))
+            initializers.append(
+                _make_init(r_init, float(EARTH_RADIUS[transformer.unit]), onnx_type)
+            )
 
             lat1_rad, lat2_rad = f"{p}__lat1r", f"{p}__lat2r"
             long1_rad, long2_rad = f"{p}__long1r", f"{p}__long2r"
@@ -1385,6 +1637,15 @@ def _dist_to_onnx(
 # ── RuleFeatures ──────────────────────────────────────────────────────────────
 
 
+@get_output_onnx_type.register(RuleFeatures)
+def _rule_output_onnx_type(transformer: RuleFeatures, col: str) -> int:
+    """A rule is reported in the float type of the first column it reads."""
+    for rule, out_col in zip(transformer.rules, transformer.new_column_names, strict=False):
+        if out_col == col:
+            return common_float_type([get_input_onnx_type(transformer, rule[0]["column"])])
+    return get_input_onnx_type(transformer, col)
+
+
 @to_onnx_nodes.register(RuleFeatures)
 def _rule_to_onnx(
     transformer: RuleFeatures,
@@ -1392,21 +1653,27 @@ def _rule_to_onnx(
     output_names: dict[str, str],
     errors: str = "raise",
 ) -> tuple[list, list]:
-    """AND/OR of per-condition boolean comparisons → Cast(FLOAT) per rule."""
+    """AND/OR of per-condition boolean comparisons → Cast(FLOAT) per rule.
+
+    As in Polars, a missing operand makes the rule null unless another condition decides it:
+    a false one for AND, a true one for OR.
+    """
     nodes = _passthrough(input_names, output_names)
     initializers: list[onnx.TensorProto] = []
 
     logic_op = "And" if transformer.rule_logic == "and" else "Or"
 
-    for rule_idx, (rule, out_col) in enumerate(zip(transformer.rules, transformer.new_column_names, strict=False)):
+    for rule_idx, (rule, out_col) in enumerate(
+        zip(transformer.rules, transformer.new_column_names, strict=False)
+    ):
         first_col = rule[0]["column"]
         if first_col not in input_names:  # pragma: no cover
             continue
-        onnx_type = get_input_onnx_type(transformer, first_col)
         out_name = output_names.get(out_col, out_col)
         p = f"Rule{rule_idx}__{out_col}"
 
         cond_bools: list[str] = []
+        missing_flags: list[str] = []
         skip_rule = False
 
         for cond_idx, cond in enumerate(rule):
@@ -1415,52 +1682,50 @@ def _rule_to_onnx(
             if col not in input_names:  # pragma: no cover
                 skip_rule = True
                 break
-            in_name = input_names[col]
             cp = f"{p}__c{cond_idx}"
-            bool_out = f"{cp}__bool"
-
-            if "other_column" in cond:
-                other_col = cond["other_column"]
-                if other_col not in input_names:  # pragma: no cover
-                    skip_rule = True
-                    break
-                in_b = input_names[other_col]
-                if op == "!=":
-                    eq_out = f"{cp}__eq"
-                    nodes.append(oh.make_node("Equal", inputs=[in_name, in_b], outputs=[eq_out]))
-                    nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
+            other_col = cond.get("other_column")
+            if other_col is not None and other_col not in input_names:  # pragma: no cover
+                skip_rule = True
+                break
+            # bool values: True→1.0, False→0.0 for float comparison
+            compared, missing = _compare(
+                transformer,
+                col,
+                op,
+                input_names,
+                cp,
+                nodes,
+                initializers,
+                other_column=other_col,
+                value=None if other_col is not None else float(cond["value"]),
+            )
+            if missing is not None:
+                # A missing condition is neutral here: true for AND, false for OR
+                missing_flags.append(missing)
+                known = f"{cp}__known"
+                if logic_op == "And":
+                    nodes.append(oh.make_node("Or", inputs=[compared, missing], outputs=[known]))
                 else:
-                    nodes.append(oh.make_node(_CMP_ONNX_OPS[op], inputs=[in_name, in_b], outputs=[bool_out]))
-            else:
-                val = cond["value"]
-                scalar_init = f"{cp}__scalar"
-                # bool values: map True→1.0, False→0.0 for float comparison
-                initializers.append(_make_init(scalar_init, 1.0 if val is True else 0.0 if val is False else float(val), onnx_type))
-                if op == "!=":
-                    eq_out = f"{cp}__eq"
-                    nodes.append(oh.make_node("Equal", inputs=[in_name, scalar_init], outputs=[eq_out]))
-                    nodes.append(oh.make_node("Not", inputs=[eq_out], outputs=[bool_out]))
-                else:
-                    nodes.append(oh.make_node(_CMP_ONNX_OPS[op], inputs=[in_name, scalar_init], outputs=[bool_out]))
-
-            cond_bools.append(bool_out)
+                    present = f"{cp}__present"
+                    nodes.append(oh.make_node("Not", inputs=[missing], outputs=[present]))
+                    nodes.append(oh.make_node("And", inputs=[compared, present], outputs=[known]))
+                compared = known
+            cond_bools.append(compared)
 
         if skip_rule:  # pragma: no cover
             continue
 
-        # Combine booleans with AND or OR (binary op → chain for N > 2)
-        if len(cond_bools) == 1:
-            combined_bool = cond_bools[0]
-        else:
-            combined_bool = f"{p}__combined"
-            running = cond_bools[0]
-            for i, b in enumerate(cond_bools[1:]):
-                is_last = i == len(cond_bools) - 2
-                curr = combined_bool if is_last else f"{p}__logic{i}"
-                nodes.append(oh.make_node(logic_op, inputs=[running, b], outputs=[curr]))
-                running = curr
-
-        nodes.append(_cast_numeric(combined_bool, out_name, onnx_type))
+        combined = _bool_chain(logic_op, cond_bools, f"{p}__logic", nodes)
+        undecided = None
+        if missing_flags:
+            any_missing = _bool_chain("Or", missing_flags, f"{p}__missing", nodes)
+            undecided, open_ = f"{p}__undecided", combined
+            if logic_op == "Or":
+                open_ = f"{p}__none_true"
+                nodes.append(oh.make_node("Not", inputs=[combined], outputs=[open_]))
+            nodes.append(oh.make_node("And", inputs=[open_, any_missing], outputs=[undecided]))
+        onnx_type = _rule_output_onnx_type(transformer, out_col)
+        _cast_with_missing(combined, undecided, out_name, p, onnx_type, nodes, initializers)
 
     return nodes, initializers
 
@@ -1484,17 +1749,15 @@ def _gsf_output_onnx_type(transformer: GroupStatisticsFeatures, col: str) -> int
     # ONNX node casts the float64 Gather-table lookup to match the subset column's input
     # precision instead.
     if col in {name for names in transformer._column_mapping.values() for name in names}:
-        # The converter casts the DOUBLE Gather output to the numeric input type when
-        # onnx_type != DOUBLE, so stat columns match the input precision.
-        for num_col in (transformer._subset or []):
-            t = _gsf_input_onnx_type(transformer, num_col)
-            if t != TensorProto.STRING:
-                return t
-        return TensorProto.FLOAT
+        # The converter casts the DOUBLE Gather output to the type the subset is computed in.
+        return common_float_type(
+            _gsf_input_onnx_type(transformer, num_col) for num_col in transformer._subset or []
+        )
     return _gsf_input_onnx_type(transformer, col)
 
 
 @to_onnx_nodes.register(GroupStatisticsFeatures)
+@float_inputs(_COMPUTED_COLUMNS[GroupStatisticsFeatures])
 def _gsf_to_onnx_nodes(
     transformer: GroupStatisticsFeatures,
     input_names: dict[str, str],
@@ -1520,15 +1783,24 @@ def _gsf_to_onnx_nodes(
 
     # Passthrough: columns not in subset, not in by, and not a generated feature column
     for col, in_name in input_names.items():
-        if col not in subset_set and col not in by_set and col in output_names and col not in generated:
+        if (
+            col not in subset_set
+            and col not in by_set
+            and col in output_names
+            and col not in generated
+        ):
             nodes.append(oh.make_node("Identity", inputs=[in_name], outputs=[output_names[col]]))
 
     # Passthrough for groupby (by) columns — emit once, outside the subset loop
     for groupby_col in transformer.by:
         if groupby_col in input_names and groupby_col in output_names:
-            nodes.append(oh.make_node(
-                "Identity", inputs=[input_names[groupby_col]], outputs=[output_names[groupby_col]]
-            ))
+            nodes.append(
+                oh.make_node(
+                    "Identity",
+                    inputs=[input_names[groupby_col]],
+                    outputs=[output_names[groupby_col]],
+                )
+            )
 
     for num_col in transformer._subset:
         if num_col not in input_names:  # pragma: no cover
@@ -1552,42 +1824,65 @@ def _gsf_to_onnx_nodes(
                 out_name = output_names.get(out_col, out_col)
                 p = f"{num_in}__GSF__{groupby_col}__{fun}"
 
-                def _lookup(stat_name: str, suffix: str = "", stats=stats, p=p, grp_in=grp_in, onnx_type=onnx_type) -> str:
+                def _lookup(
+                    stat_name: str,
+                    suffix: str = "",
+                    stats=stats,
+                    p=p,
+                    grp_in=grp_in,
+                    onnx_type=onnx_type,
+                ) -> str:
                     stat_map = stats.get(stat_name, {})
                     keys = list(stat_map.keys())
                     values = [float(v) for v in stat_map.values()]
                     idx_name = f"{p}__{stat_name}{suffix}_idx"
                     # LabelEncoder maps group string -> int64 row index; unseen groups map to
                     # a sentinel index one past the table (default_int64=len(keys)).
-                    nodes.append(oh.make_node(
-                        "LabelEncoder", domain="ai.onnx.ml",
-                        inputs=[grp_in], outputs=[idx_name],
-                        keys_strings=keys,
-                        values_int64s=list(range(len(keys))),
-                        default_int64=len(keys),
-                    ))
+                    nodes.append(
+                        oh.make_node(
+                            "LabelEncoder",
+                            domain="ai.onnx.ml",
+                            inputs=[grp_in],
+                            outputs=[idx_name],
+                            keys_strings=keys,
+                            values_int64s=list(range(len(keys))),
+                            default_int64=len(keys),
+                        )
+                    )
                     table_name = f"{p}__{stat_name}{suffix}_table"
                     # NaN padding row for unseen groups — matches the native transform()'s
                     # left-join null fallback for absolute stats. Relative stats (ratio/
                     # zscore/minmax) already guard on IsNaN(denom) below, so this correctly
                     # routes unseen groups to fill_value there too.
-                    initializers.append(onnx.numpy_helper.from_array(
-                        np.array(values + [np.nan], dtype=np.float64), name=table_name
-                    ))
+                    initializers.append(
+                        onnx.numpy_helper.from_array(
+                            np.array(values + [np.nan], dtype=np.float64), name=table_name
+                        )
+                    )
                     f64 = f"{p}__{stat_name}{suffix}_f64"
-                    nodes.append(oh.make_node("Gather", inputs=[table_name, idx_name], outputs=[f64], axis=0))
+                    nodes.append(
+                        oh.make_node("Gather", inputs=[table_name, idx_name], outputs=[f64], axis=0)
+                    )
                     if onnx_type != TensorProto.DOUBLE:
                         casted = f"{p}__{stat_name}{suffix}"
-                        nodes.append(oh.make_node("Cast", inputs=[f64], outputs=[casted], to=onnx_type))
+                        nodes.append(
+                            oh.make_node("Cast", inputs=[f64], outputs=[casted], to=onnx_type)
+                        )
                         return casted
                     return f64
 
                 def _zero_init(name: str, np_dtype=np_dtype) -> str:
-                    initializers.append(onnx.numpy_helper.from_array(np.array([0.0], dtype=np_dtype), name=name))
+                    initializers.append(
+                        onnx.numpy_helper.from_array(np.array([0.0], dtype=np_dtype), name=name)
+                    )
                     return name
 
                 def _fill_init(name: str, np_dtype=np_dtype) -> str:
-                    initializers.append(onnx.numpy_helper.from_array(np.array([transformer.fill_value], dtype=np_dtype), name=name))
+                    initializers.append(
+                        onnx.numpy_helper.from_array(
+                            np.array([transformer.fill_value], dtype=np_dtype), name=name
+                        )
+                    )
                     return name
 
                 def _guard(denom: str, p=p) -> str:
@@ -1607,7 +1902,9 @@ def _gsf_to_onnx_nodes(
                     )
 
                 if fun in {"mean", "std", "median", "min", "max", "sum", "count", "count_null"}:
-                    nodes.append(oh.make_node("Identity", inputs=[_lookup(fun)], outputs=[out_name]))
+                    nodes.append(
+                        oh.make_node("Identity", inputs=[_lookup(fun)], outputs=[out_name])
+                    )
 
                 elif fun == "range":
                     mn, mx = _lookup("min", "_mn"), _lookup("max", "_mx")
@@ -1619,7 +1916,11 @@ def _gsf_to_onnx_nodes(
                     fill = _fill_init(f"{p}__fill")
                     ratio = f"{p}__ratio"
                     nodes.append(oh.make_node("Div", inputs=[num_in, denom], outputs=[ratio]))
-                    nodes.append(oh.make_node("Where", inputs=[_guard(denom), fill, ratio], outputs=[out_name]))
+                    nodes.append(
+                        oh.make_node(
+                            "Where", inputs=[_guard(denom), fill, ratio], outputs=[out_name]
+                        )
+                    )
 
                 elif fun == "zscore":
                     mean_v = _lookup("mean", "_m")
@@ -1628,7 +1929,11 @@ def _gsf_to_onnx_nodes(
                     sub_out, z_out = f"{p}__sub", f"{p}__z"
                     nodes.append(oh.make_node("Sub", inputs=[num_in, mean_v], outputs=[sub_out]))
                     nodes.append(oh.make_node("Div", inputs=[sub_out, std_v], outputs=[z_out]))
-                    nodes.append(oh.make_node("Where", inputs=[_guard(std_v), fill, z_out], outputs=[out_name]))
+                    nodes.append(
+                        oh.make_node(
+                            "Where", inputs=[_guard(std_v), fill, z_out], outputs=[out_name]
+                        )
+                    )
 
                 elif fun == "minmax":
                     mn = _lookup("min", "_mn")
@@ -1643,12 +1948,15 @@ def _gsf_to_onnx_nodes(
                     nodes.append(oh.make_node("Or", inputs=[eq_mm, nan_mm], outputs=[or_mm]))
                     nodes.append(oh.make_node("Sub", inputs=[num_in, mn], outputs=[sub_t]))
                     nodes.append(oh.make_node("Div", inputs=[sub_t, range_t], outputs=[mm_t]))
-                    nodes.append(oh.make_node("Where", inputs=[or_mm, fill, mm_t], outputs=[out_name]))
+                    nodes.append(
+                        oh.make_node("Where", inputs=[or_mm, fill, mm_t], outputs=[out_name])
+                    )
 
     return nodes, initializers
 
 
 # ── FunctionTransformer ───────────────────────────────────────────────────────
+
 
 def _compute_float_type(transformer, col: str) -> int:
     """Float type a row-wise numeric feature of ``col`` is computed in.
@@ -1700,8 +2008,14 @@ def _emit_named_function(
 ) -> None:
     """Emit the nodes computing ``out = func(x)`` for a FunctionTransformer named function."""
     unary = {
-        "abs": "Abs", "exp": "Exp", "log": "Log", "sqrt": "Sqrt", "reciprocal": "Reciprocal",
-        "sign": "Sign", "sin": "Sin", "tanh": "Tanh",
+        "abs": "Abs",
+        "exp": "Exp",
+        "log": "Log",
+        "sqrt": "Sqrt",
+        "reciprocal": "Reciprocal",
+        "sign": "Sign",
+        "sin": "Sin",
+        "tanh": "Tanh",
     }
     if func in unary:
         nodes.append(oh.make_node(unary[func], inputs=[x], outputs=[out]))
@@ -1711,7 +2025,9 @@ def _emit_named_function(
             f32_in, f32_out = f"{prefix}__cos_f32_in", f"{prefix}__cos_f32_out"
             nodes.append(oh.make_node("Cast", inputs=[x], outputs=[f32_in], to=TensorProto.FLOAT))
             nodes.append(oh.make_node("Cos", inputs=[f32_in], outputs=[f32_out]))
-            nodes.append(oh.make_node("Cast", inputs=[f32_out], outputs=[out], to=TensorProto.DOUBLE))
+            nodes.append(
+                oh.make_node("Cast", inputs=[f32_out], outputs=[out], to=TensorProto.DOUBLE)
+            )
         else:
             nodes.append(oh.make_node("Cos", inputs=[x], outputs=[out]))
     elif func == "square":
@@ -1723,13 +2039,18 @@ def _emit_named_function(
         nodes.append(oh.make_node("Log", inputs=[shifted], outputs=[out]))
     elif func in ("log2", "log10"):
         ln_base, ln_x = f"{prefix}__ln_base", f"{prefix}__ln"
-        initializers.append(_make_init(ln_base, math.log(2.0 if func == "log2" else 10.0), float_type))
+        initializers.append(
+            _make_init(ln_base, math.log(2.0 if func == "log2" else 10.0), float_type)
+        )
         nodes.append(oh.make_node("Log", inputs=[x], outputs=[ln_x]))
         nodes.append(oh.make_node("Div", inputs=[ln_x, ln_base], outputs=[out]))
     elif func == "cbrt":
         # sign(x) * |x| ** (1/3): Pow of a negative base to a fractional exponent is NaN.
         third, abs_x, pow_x, sign_x = (
-            f"{prefix}__third", f"{prefix}__abs", f"{prefix}__pow", f"{prefix}__sign",
+            f"{prefix}__third",
+            f"{prefix}__abs",
+            f"{prefix}__pow",
+            f"{prefix}__sign",
         )
         initializers.append(_make_init(third, 1.0 / 3.0, float_type))
         nodes.append(oh.make_node("Abs", inputs=[x], outputs=[abs_x]))
@@ -1770,6 +2091,7 @@ def _ft_to_onnx(
 
 
 # ── SplineFeatures ────────────────────────────────────────────────────────────
+
 
 @get_output_onnx_type.register(SplineFeatures)
 def _spline_output_onnx_type(transformer: SplineFeatures, col: str) -> int:
@@ -1834,7 +2156,9 @@ def _spline_to_onnx(
                 top = const(f"{q}__c{j}_top", c[-1] if len(c) > 1 else 0.0)
                 acc = node("Mul", [local[j], top], f"{q}__h{j}_top")
                 for power in range(len(c) - 2, -1, -1):
-                    acc = node("Add", [acc, const(f"{q}__c{j}_{power}", c[power])], f"{q}__h{j}_a{power}")
+                    acc = node(
+                        "Add", [acc, const(f"{q}__c{j}_{power}", c[power])], f"{q}__h{j}_a{power}"
+                    )
                     if power:
                         acc = node("Mul", [acc, local[j]], f"{q}__h{j}_m{power}")
                 if len(c) == 1:

@@ -151,7 +151,9 @@ class EWMFeatures(_BaseTransformer):
         if self._subset is None:
             self._subset = numeric_columns(X, exclude=self.by)
         self._column_mapping = {c: [self._name(c, fn) for fn in self.func] for c in self._subset}
-        self._output_dtypes = {n: pl.Float64 for names in self._column_mapping.values() for n in names}
+        self._output_dtypes = {
+            n: pl.Float64 for names in self._column_mapping.values() for n in names
+        }
         return self
 
     def _stat(self, col: str, fn: str) -> pl.Expr:

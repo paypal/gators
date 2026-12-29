@@ -26,7 +26,9 @@ class ExtractSubstring(_BaseTransformer):
         ExtractSubstring
             Fitted transformer instance.
         """
-        suffix = f"start{self.start}_endNone" if self.end is None else f"start{self.start}_end{self.end}"
+        suffix = (
+            f"start{self.start}_endNone" if self.end is None else f"start{self.start}_end{self.end}"
+        )
         self._column_mapping = {col: [f"{col}__{suffix}"] for col in self._subset}
         self._output_dtypes = {
             new: pl.String for names in self._column_mapping.values() for new in names

@@ -120,24 +120,23 @@ class MADClipper(_BaseClipper):
 
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__clip_mad"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         if not self._subset:  # no numeric column to clip
             self._clip_bounds = {}
             return self
 
-        # Compute all medians in a single operation
-        median_exprs = [pl.col(col).median().alias(f"{col}_median") for col in self._subset]
-        medians = X.select(median_exprs).to_dicts()[0]
-
-        # Compute all MADs in a single operation
-        mad_exprs = []
+        # Medians and MADs in one query; dropping nulls first makes the
+        # selection kernels several times faster on columns with missing values.
+        exprs = []
         for col in self._subset:
-            median = medians[f"{col}_median"]
+            values = pl.col(col).drop_nulls()
+            exprs.append(values.median().alias(f"{col}_median"))
             # MAD = median(|X - median(X)|)
-            mad_exprs.append(((pl.col(col) - median).abs().median()).alias(f"{col}_mad"))
-
-        mads = X.select(mad_exprs).to_dicts()[0]
+            exprs.append((values - values.median()).abs().median().alias(f"{col}_mad"))
+        medians = mads = X.select(exprs).to_dicts()[0]
 
         # Calculate clipping bounds for each column
         for col in self._subset:

@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 from math import isnan
+from typing import Any
 
 import numpy as np
 import polars as pl
 
+from ..transformer._weights import weighted_quantiles, weighted_rows
 from ._base_discretizer import _BaseDiscretizer, deduplicate_bins, generate_labels
 
 
 def compute_equal_size_bins(
-    X: pl.DataFrame, num_bins: int, subset: list[str] | None = None
+    X: pl.DataFrame,
+    num_bins: int,
+    subset: list[str] | None = None,
+    weights: pl.Series | None = None,
 ) -> dict[str, list[float]]:
     """
     Discretizes numerical variables using an equal size bins.
@@ -40,29 +45,23 @@ def compute_equal_size_bins(
     {'A': [0.2, 0.3], 'B': [20.0, 30.0]}
     """
     cols_to_process = subset if subset is not None else X.columns
-    percentiles = np.linspace(0, 1, num_bins + 1)[1:-1]
+    percentiles = np.linspace(0, 1, num_bins + 1)[1:-1].tolist()
+    if not percentiles or not cols_to_process:
+        return {col: [] for col in cols_to_process}
 
-    # Build all quantile expressions in a single pass - optimize order for better cache locality
-    expressions = []
-    for col_name in cols_to_process:
-        for p in percentiles:
-            expressions.append(pl.col(col_name).quantile(p).alias(f"{col_name}_{p}"))
+    # One list-valued quantile per column: polars sorts each column once (in parallel)
+    # instead of once per percentile.
+    row: Any
+    if weights is None:
+        row = X.select([pl.col(c).quantile(percentiles) for c in cols_to_process]).row(0)
+    else:
+        row = [weighted_quantiles(X[c], weights, percentiles).tolist() for c in cols_to_process]
 
-    # Single select operation to compute all quantiles
-    bins = X.select(expressions).to_dict(as_series=False)
-
-    # Process results - handle duplicates and nulls efficiently
-    selected_bins = {}
-    for col in cols_to_process:
-        # Extract all quantile values for this column
-        col_bins = [bins[f"{col}_{p}"][0] for p in percentiles]
-        # Filter out NaN/None values and get unique sorted values in one pass
-        col_bins = sorted(
-            {b for b in col_bins if b is not None and not (isinstance(b, float) and isnan(b))}
-        )
-        selected_bins[col] = col_bins
-
-    return selected_bins
+    # Drop NaN/None values and keep the unique edges in ascending order
+    return {
+        col: sorted({b for b in values if b is not None and not isnan(b)})
+        for col, values in zip(cols_to_process, row, strict=True)
+    }
 
 
 class EqualSizeDiscretizer(_BaseDiscretizer):
@@ -153,7 +152,9 @@ class EqualSizeDiscretizer(_BaseDiscretizer):
     └─────┴─────┴────────────────────┘
     """
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "EqualSizeDiscretizer":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "EqualSizeDiscretizer":
         """Fit the discretizer by computing equal-size (quantile-based) bin boundaries.
 
         Parameters
@@ -162,12 +163,18 @@ class EqualSizeDiscretizer(_BaseDiscretizer):
             Input DataFrame with numeric columns.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         EqualSizeDiscretizer
             The fitted discretizer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         # Auto-detect numeric columns if not specified
         if not self._subset:
             self._subset = [
@@ -177,7 +184,7 @@ class EqualSizeDiscretizer(_BaseDiscretizer):
             ]
 
         # Compute bins - pass subset to avoid creating intermediate DataFrame
-        self._bins = compute_equal_size_bins(X, self.num_bins, subset=self._subset)
+        self._bins = compute_equal_size_bins(X, self.num_bins, self._subset, weights)
         self._bins = deduplicate_bins(self._bins, self.rounding)
 
         # Generate labels with proper rounding

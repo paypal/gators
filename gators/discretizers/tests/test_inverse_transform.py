@@ -19,9 +19,7 @@ from gators.exceptions import NotFittedError
 
 @pytest.fixture
 def X():
-    return pl.DataFrame(
-        {"A": [1.0, 2.0, 3.0, 4.0, 10.0], "B": [5, 5, 5, 5, 5], "C": ["x"] * 5}
-    )
+    return pl.DataFrame({"A": [1.0, 2.0, 3.0, 4.0, 10.0], "B": [5, 5, 5, 5, 5], "C": ["x"] * 5})
 
 
 def test_bin_values_midpoints_clipped_to_range():

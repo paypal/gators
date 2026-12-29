@@ -50,7 +50,8 @@ def generate_labels(bins: dict[str, list[float]], rounding=3) -> dict[str, list[
             arr = arr + [float("inf")]
 
         labels[col] = [
-            f"({round(a, rounding)},{round(b, rounding)}]" for a, b in zip(arr[:-1], arr[1:], strict=False)
+            f"({round(a, rounding)},{round(b, rounding)}]"
+            for a, b in zip(arr[:-1], arr[1:], strict=False)
         ]
         if labels[col][-1].endswith("inf]"):
             labels[col][-1] = labels[col][-1].replace("]", ")")
@@ -85,9 +86,7 @@ def deduplicate_bins(bins: dict[str, list[float]], rounding: int) -> dict[str, l
     return result
 
 
-def _bin_values(
-    breaks: list[float], low: float | None, high: float | None
-) -> list[float | None]:
+def _bin_values(breaks: list[float], low: float | None, high: float | None) -> list[float | None]:
     """Return the representative value of each bin defined by ``breaks``.
 
     Parameters
@@ -121,6 +120,69 @@ def _bin_values(
         else:
             values.append((lo + hi) / 2)
     return values
+
+
+# Up to this many breaks, a tree of comparisons beats a binary search.
+_MAX_BREAKS_FOR_COMPARISONS = 24
+# From this many rows, ``transform`` runs on the streaming engine, which processes each
+# column in cache-sized chunks on all cores; below it, its start-up cost dominates.
+_STREAMING_MIN_ROWS = 200_000
+
+
+def _comparison_tree(x: pl.Expr, breaks: list[float], lo: int, hi: int) -> pl.Expr:
+    """Return the UInt8 index, among bins ``lo`` to ``hi``, of the bin holding ``x``.
+
+    Each level halves the candidate bins with one comparison, so a value meets about
+    ``log2(len(breaks) + 1)`` comparisons and every leaf is a literal.
+    """
+    if lo == hi:
+        return pl.lit(lo, dtype=pl.UInt8)
+    mid = (lo + hi) // 2
+    return (
+        pl.when(x > breaks[mid])
+        .then(_comparison_tree(x, breaks, mid + 1, hi))
+        .otherwise(_comparison_tree(x, breaks, lo, mid))
+    )
+
+
+def _bin_index_expr(
+    expr: pl.Expr, breaks: list[float], nans: bool = True, nulls: bool = True
+) -> pl.Expr:
+    """Return the index of the right-closed bin ``(b[i-1], b[i]]`` holding each value.
+
+    Matches ``polars.Expr.cut(breaks)``: bin 0 is ``(-inf, b[0]]`` and the last bin is
+    ``(b[-1], inf)``. Nulls and NaNs map to null. The index is UInt8 up to
+    ``_MAX_BREAKS_FOR_COMPARISONS`` breaks, found by a tree of comparisons, and UInt32
+    above, found by a binary search. Both are several times faster than ``cut``
+    followed by a categorical cast, and they do not build a categorical.
+
+    Parameters
+    ----------
+    expr : pl.Expr
+        Numeric expression to discretize.
+    breaks : list[float]
+        Sorted inner bin edges.
+    nans : bool, default=True
+        Whether ``expr`` can hold NaN.
+    nulls : bool, default=True
+        Whether ``expr`` can hold nulls. Without NaN or nulls, no check is needed.
+
+    Returns
+    -------
+    pl.Expr
+        Bin index expression.
+    """
+    x = expr.cast(pl.Float64)
+    if len(breaks) <= _MAX_BREAKS_FOR_COMPARISONS:
+        idx = _comparison_tree(x, breaks, 0, len(breaks))
+    else:
+        idx = pl.lit(pl.Series(breaks, dtype=pl.Float64)).search_sorted(x, side="left")
+    if not nans:
+        # A null fails every comparison, so it would reach leaf 0: keep it null.
+        # Without breaks the index is a literal: the check gives it one value per row.
+        return pl.when(expr.is_not_null()).then(idx) if nulls or not breaks else idx
+    # is_not_nan is null for nulls and false for NaNs: both fall through to null.
+    return pl.when(x.is_not_nan()).then(idx)
 
 
 class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
@@ -158,21 +220,22 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
     # Value each bin maps back to in inverse_transform, per column, in bin order.
     _bin_values: dict[str, list[float | None]] = PrivateAttr(default_factory=dict)
 
-    def _finalize_fit(self, X: pl.DataFrame) -> None:
+    def _finalize_fit(self, X: pl.DataFrame, ranges: tuple | None = None) -> None:
         """Finish ``fit``: record each bin's representative value and the output dtypes.
 
         A bin's representative value is the midpoint of its edges after clipping them to
         the column's fitted range, so the open-ended outer bins map to the midpoint
         between their finite edge and the fitted minimum or maximum. ``inverse_transform``
-        returns it for that bin.
+        returns it for that bin. ``ranges`` holds the Float64 minimum of each subset
+        column then its maximum, when ``fit`` has computed them already.
         """
         subset = list(self._subset or [])
-        ranges: tuple = ()
-        if subset:
+        if ranges is None and subset:
             ranges = X.select(
                 [pl.col(c).cast(pl.Float64).min().alias(f"{i}_min") for i, c in enumerate(subset)]
                 + [pl.col(c).cast(pl.Float64).max().alias(f"{i}_max") for i, c in enumerate(subset)]
             ).row(0)
+        ranges = ranges or ()
         n = len(subset)
         self._bin_values = {
             col: _bin_values(self._bins.get(col, []), ranges[i], ranges[n + i])
@@ -272,27 +335,37 @@ class _BaseDiscretizer(_BaseTransformer, metaclass=ABCMeta):
             return X  # pragma: no cover
 
         if self.inplace:
-            # subset is guaranteed to be set during fit
-            transformations = [
-                pl.col(col).cut(breaks=self._bins[col], labels=self._labels[col])
-                for col in self._subset
-            ]
-            if self.as_numerics:
-                # to_physical() gives the bin index directly, independent of label text.
-                transformations = [t.to_physical().cast(pl.Float64) for t in transformations]
-            else:
-                transformations = [t.cast(pl.String) for t in transformations]
-            return X.with_columns(transformations)
-
-        transformations = [
-            pl.col(col).cut(breaks=self._bins[col], labels=self._labels[col]).alias(new)
-            for col, [new] in self._column_mapping.items()
-        ]
-        if self.as_numerics:
-            transformations = [t.to_physical().cast(pl.Float64) for t in transformations]
+            names = dict(zip(self._subset, self._subset, strict=True))
         else:
-            transformations = [t.cast(pl.String) for t in transformations]
-        X = X.with_columns(transformations)
-        if self.drop_columns and self._subset is not None:
+            names = {col: new for col, [new] in self._column_mapping.items()}
+        # A DataFrame column knows its null count; a LazyFrame column may hold nulls.
+        frame = isinstance(X, pl.DataFrame)
+        binned: list[pl.Expr] | list[pl.Series] = [
+            self._bin_expr(col, not frame or X[col].null_count() > 0).alias(new)
+            for col, new in names.items()
+        ]
+        if (
+            frame
+            and X.height >= _STREAMING_MIN_ROWS
+            and all(len(self._bins[col]) <= _MAX_BREAKS_FOR_COMPARISONS for col in names)
+        ):
+            # Only the binned columns go through the streaming engine, so the other
+            # columns of X are not copied. A binary search is slow there: skip it.
+            binned = X.lazy().select(binned).collect(engine="streaming").get_columns()
+        X = X.with_columns(binned)
+        if not self.inplace and self.drop_columns:
             return X.drop(self._subset)
         return X
+
+    def _bin_expr(self, col: str, nulls: bool = True) -> pl.Expr:
+        """Expression mapping ``col`` to its bin: the Float64 index or the String label.
+
+        ``nulls`` says whether ``col`` can hold nulls.
+        """
+        # Only a float column can hold NaN: transform checks the fitted dtypes.
+        dtype = self._input_dtypes.get(col)
+        nans = dtype is None or dtype.is_float()
+        idx = _bin_index_expr(pl.col(col), self._bins[col], nans, nulls)
+        if self.as_numerics:
+            return idx.cast(pl.Float64)
+        return pl.lit(pl.Series(self._labels[col], dtype=pl.String)).gather(idx)

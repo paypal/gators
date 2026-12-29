@@ -10,3 +10,8 @@ Missing Value Imputation
 * :class:`~gators.imputers.knn_imputer.KNNImputer` - K-nearest neighbours imputation
 * :class:`~gators.imputers.numeric_imputer.NumericImputer` - Impute numeric columns
 * :class:`~gators.imputers.string_imputer.StringImputer` - Impute string columns
+
+.. toctree::
+   :hidden:
+
+   ../gators.imputers

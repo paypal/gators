@@ -20,13 +20,11 @@ try:
     import onnx
     import onnx.helper as oh
     from onnx import TensorProto
+
     _ONNX_AVAILABLE = True
 except ImportError as exc:  # pragma: no cover
-    _ONNX_IMPORT_ERROR = (
-        ImportError(
-            "The 'onnx' package is required for ONNX export. "
-            "Install it with: pip install gators[onnx]"
-        )
+    _ONNX_IMPORT_ERROR = ImportError(
+        "The 'onnx' package is required for ONNX export. Install it with: pip install gators[onnx]"
     )
     # Set the cause for better error messages
     _ONNX_IMPORT_ERROR.__cause__ = exc
@@ -39,7 +37,14 @@ except ImportError as exc:  # pragma: no cover
 # Float64 → DOUBLE; Float32 → FLOAT; Boolean → BOOL; integer/temporal dtypes → INT64
 # (their physical/ordinal representation); all other numeric types fall back to DOUBLE.
 _INTEGER_PL_DTYPES: tuple = (
-    pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64,
+    pl.Int8,
+    pl.Int16,
+    pl.Int32,
+    pl.Int64,
+    pl.UInt8,
+    pl.UInt16,
+    pl.UInt32,
+    pl.UInt64,
 )
 _TEMPORAL_PL_DTYPES: tuple = (pl.Datetime, pl.Date, pl.Duration, pl.Time)
 
@@ -85,6 +90,19 @@ def col_out_name(transformer: _BaseTransformer, col: str, output_names: dict[str
     return output_names.get(renamed, renamed)
 
 
+def is_passed_through(transformer: _BaseTransformer, col: str, targeted: set[str]) -> bool:
+    """Return True if input ``col`` is also an output, unchanged.
+
+    That holds for columns that are not ``targeted``, and for targeted ones when the results
+    go to new columns (``inplace=False``) and the originals are kept (``drop_columns=False``).
+    """
+    if col not in targeted:
+        return True
+    return not getattr(transformer, "inplace", True) and not getattr(
+        transformer, "drop_columns", True
+    )
+
+
 def _onnx_type_to_numpy(onnx_type: int) -> type:
     """Return the numpy dtype for building an ONNX scalar initializer of this type."""
     if onnx_type == TensorProto.DOUBLE:
@@ -92,6 +110,11 @@ def _onnx_type_to_numpy(onnx_type: int) -> type:
     if onnx_type == TensorProto.INT64:
         return np.int64
     return np.float32
+
+
+def is_string_like(dtype) -> bool:
+    """Return True for a String, Categorical or Enum Polars dtype (fed to ONNX as strings)."""
+    return dtype is not None and dtype.base_type() in (pl.String, pl.Categorical, pl.Enum)
 
 
 @singledispatch
@@ -103,7 +126,7 @@ def get_input_onnx_type(transformer, col: str) -> int:
     """
     dtypes = getattr(transformer, "_input_dtypes", {})
     dtype = dtypes.get(col)
-    if dtype in (pl.String, pl.Utf8):  # string columns must never fall through to DOUBLE
+    if is_string_like(dtype):  # string columns must never fall through to DOUBLE
         return TensorProto.STRING
     return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
 
@@ -124,7 +147,7 @@ def resolve_declared_output_dtype(transformer, col: str) -> int | None:
     if col not in output_dtypes:
         return None
     dtype = output_dtypes[col]
-    if dtype in (pl.String, pl.Utf8):
+    if is_string_like(dtype):
         return TensorProto.STRING
     if dtype in (pl.Float32, pl.Float64):
         return TensorProto.UNDEFINED
@@ -159,7 +182,7 @@ def get_output_onnx_type(transformer, col: str) -> int:
     orig = reverse.get(col)
     if orig is not None:
         dtype = dtypes.get(orig)
-        if dtype in (pl.String, pl.Utf8):
+        if is_string_like(dtype):
             return TensorProto.STRING  # pragma: no cover
         return _POLARS_TO_ONNX.get(dtype, TensorProto.FLOAT)
     return TensorProto.UNDEFINED
@@ -234,5 +257,3 @@ def check_pipeline_onnx_compatibility(pipeline: Pipeline) -> dict[str, bool]:
     {'imputer': True, 'scaler': True}
     """
     return {name: _has_onnx_converter(transformer) for name, transformer in pipeline.steps}
-
-

@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import apply_lazily
 
 
 def _safe_substring_name(substring: str) -> str:
@@ -190,7 +191,9 @@ class Occurrences(_BaseTransformer):
                         count_exprs.append(col_expr.str.count_matches(substring, literal=True))
                     # Sum all the counts
                     if len(count_exprs) == 1:
-                        count_expr = count_exprs[0].cast(pl.Float64).alias(f"{col}__{safe_substring}")
+                        count_expr = (
+                            count_exprs[0].cast(pl.Float64).alias(f"{col}__{safe_substring}")
+                        )
                     else:
                         # Use fold to sum multiple expressions
                         total = count_exprs[0]
@@ -208,7 +211,9 @@ class Occurrences(_BaseTransformer):
                         count_exprs.append(col_expr.str.count_matches(pattern))
                     # Sum all the counts
                     if len(count_exprs) == 1:
-                        count_expr = count_exprs[0].cast(pl.Float64).alias(f"{col}__{safe_substring}")
+                        count_expr = (
+                            count_exprs[0].cast(pl.Float64).alias(f"{col}__{safe_substring}")
+                        )
                     else:
                         # Use fold to sum multiple expressions
                         total = count_exprs[0]
@@ -218,9 +223,4 @@ class Occurrences(_BaseTransformer):
 
                 new_columns.append(count_expr)
 
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and self._subset is not None:
-            X = X.drop(self._subset)
-
-        return X
+        return apply_lazily(X, new_columns, self._subset if self.drop_columns else ())

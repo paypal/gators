@@ -5,6 +5,7 @@ import polars as pl
 from pydantic import Field, PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
+from ._base_encoder import _per_column
 
 
 class HashEncoder(_BaseTransformer):
@@ -98,10 +99,18 @@ class HashEncoder(_BaseTransformer):
 
         # Pre-compute bucket for each unique training value using Polars (exact parity at inference).
         # Unknown values at ONNX inference time fall back to bucket 0.
-        for col in self._subset:
-            unique = X[col].cast(pl.String).drop_nulls().unique()
-            buckets = (unique.hash(seed=0) % self.n_features).cast(pl.Float64)
-            self._hash_mapping_[col] = dict(zip(unique.to_list(), buckets.to_list(), strict=False))
+        uniques = _per_column(
+            X,
+            self._subset,
+            lambda lf, col: lf.select(pl.col(col).cast(pl.String).drop_nulls().unique()).select(
+                pl.col(col),
+                (pl.col(col).hash(seed=0) % self.n_features).cast(pl.Float64).alias("__bucket__"),
+            ),
+        )
+        for col, d in zip(self._subset, uniques, strict=True):
+            self._hash_mapping_[col] = dict(
+                zip(d[col].to_list(), d["__bucket__"].to_list(), strict=False)
+            )
 
         return self
 
@@ -133,7 +142,9 @@ class HashEncoder(_BaseTransformer):
         if self.inplace:
             return X.with_columns([_hash_expr(col) for col in self._subset])
 
-        new_col_exprs = [_hash_expr(col).alias(self._column_mapping[col][0]) for col in self._subset]
+        new_col_exprs = [
+            _hash_expr(col).alias(self._column_mapping[col][0]) for col in self._subset
+        ]
         X = X.with_columns(new_col_exprs)
 
         if self.drop_columns and self._subset:

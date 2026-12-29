@@ -7,6 +7,7 @@ import polars as pl
 from pydantic import PrivateAttr, ValidationInfo, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer, _schema
+from ._utils import _add_columns, _days_in_month
 
 COMPONENT_FUNCTIONS: dict[str, Callable[[Any], Any]] = {
     "semester": lambda x: pl.when(x.dt.quarter() <= 2).then(1).otherwise(2),
@@ -132,10 +133,12 @@ class CyclicFeatures(_BaseTransformer):
 
         for col in self._subset:
             dtype = X.schema[col]
-            self._dt_units[col] = dtype.time_unit if hasattr(dtype, 'time_unit') else 'date'
+            self._dt_units[col] = dtype.time_unit if hasattr(dtype, "time_unit") else "date"
 
         cyclic_comps = [comp for comp in self.components if comp in CYCLIC_FACTORS]
-        output_comps = cyclic_comps + (["day_of_month"] if "day_of_month" in self.components else [])
+        output_comps = cyclic_comps + (
+            ["day_of_month"] if "day_of_month" in self.components else []
+        )
         angle_ints = [
             int(angle) if angle == int(angle) else round(angle, 2) for angle in self.angles
         ]
@@ -165,84 +168,34 @@ class CyclicFeatures(_BaseTransformer):
         if self._subset is None:
             return X  # pragma: no cover
 
-        # Parse string columns only; Date and Datetime columns are used as they are
-        datetime_conversions = []
+        # Parse string columns only; Date and Datetime columns are used as they are.
+        # Everything runs in one lazy query so shared sub-expressions (the parsed
+        # column, each component) are computed once and no temporary columns are needed.
         schema = _schema(X)
+        sources: dict[str, pl.Expr] = {}
+        exprs: list[pl.Expr] = []
         for col in self._subset:
             if schema[col] == pl.String:
-                datetime_conversions.append(pl.col(col).str.to_datetime().alias(col))
+                sources[col] = pl.col(col).str.to_datetime()
+                exprs.append(sources[col].alias(col))
+            else:
+                sources[col] = pl.col(col)
 
-        if datetime_conversions:
-            X = X.with_columns(datetime_conversions)
-
-        # Extract base components (ordinal values)
-        all_features = [
-            COMPONENT_FUNCTIONS[comp](pl.col(col)).alias(f"{col}__{comp}")
-            for col in self._subset
-            for comp in self.components
-        ]
-
-        # Add days_in_month for day_of_month cyclic features
-        if "day_of_month" in self.components:
-            all_features.extend(
-                [
-                    pl.col(col).dt.month_end().dt.day().alias(f"{col}__days_in_month")
-                    for col in self._subset
-                ]
-            )
-
-        X = X.with_columns(all_features)
-
-        # Pre-filter cyclic components to avoid repeated checks
+        angles = [(int(a) if a == int(a) else round(a, 2), a * pi / 180) for a in self.angles]
         cyclic_comps = [comp for comp in self.components if comp in CYCLIC_FACTORS]
-
-        # Convert angles to radians
-        angles_rad = [angle * pi / 180 for angle in self.angles]
-
-        # Build complete cyclic features list in one go
-        cyclic_features = []
-
-        # Sin features for standard cyclic components with phase shifts
         for col in self._subset:
             for comp in cyclic_comps:
-                for angle_deg, angle_rad in zip(self.angles, angles_rad, strict=False):
-                    angle_int = (
-                        int(angle_deg) if angle_deg == int(angle_deg) else round(angle_deg, 2)
-                    )
-                    cyclic_features.append(
-                        (CYCLIC_FACTORS[comp] * pl.col(f"{col}__{comp}") + angle_rad)
-                        .sin()
-                        .alias(f"{col}__{comp}__sin{angle_int}")
-                    )
-
-        # Special handling for day_of_month
+                value = CYCLIC_FACTORS[comp] * COMPONENT_FUNCTIONS[comp](sources[col])
+                exprs.extend(
+                    (value + angle_rad).sin().alias(f"{col}__{comp}__sin{angle_int}")
+                    for angle_int, angle_rad in angles
+                )
         if "day_of_month" in self.components:
-            comp = "day_of_month"
-            factor = 2 * pi
-
             for col in self._subset:
-                for angle_deg, angle_rad in zip(self.angles, angles_rad, strict=False):
-                    angle_int = (
-                        int(angle_deg) if angle_deg == int(angle_deg) else round(angle_deg, 2)
-                    )
-                    cyclic_features.append(
-                        (
-                            factor * pl.col(f"{col}__{comp}") / pl.col(f"{col}__days_in_month")
-                            + angle_rad
-                        )
-                        .sin()
-                        .alias(f"{col}__{comp}__sin{angle_int}")
-                    )
+                value = TWO_PI * sources[col].dt.day() / _days_in_month(sources[col])
+                exprs.extend(
+                    (value + angle_rad).sin().alias(f"{col}__day_of_month__sin{angle_int}")
+                    for angle_int, angle_rad in angles
+                )
 
-        X = X.with_columns(cyclic_features)
-
-        # Drop base ordinal columns
-        columns_to_drop = [f"{col}__{comp}" for col in self._subset for comp in self.components]
-
-        # Drop temporary days_in_month columns
-        if "day_of_month" in self.components:
-            columns_to_drop.extend([f"{col}__days_in_month" for col in self._subset])
-
-        X = X.drop(columns_to_drop)
-
-        return X.drop(self._subset) if (self.drop_columns and self._subset is not None) else X
+        return _add_columns(X, exprs, self._subset if self.drop_columns else ())

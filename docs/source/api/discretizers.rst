@@ -11,3 +11,8 @@ Binning Methods
 * :class:`~gators.discretizers.kmeans_discretizer.KMeansDiscretizer` - K-means clustering bins
 * :class:`~gators.discretizers.quantile_discretizer.QuantileDiscretizer` - Quantile-based binning
 * :class:`~gators.discretizers.tree_based_discretizer.TreeBasedDiscretizer` - Decision tree bins
+
+.. toctree::
+   :hidden:
+
+   ../gators.discretizers

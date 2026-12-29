@@ -109,7 +109,8 @@ class SentinelToNull(_BaseTransformer):
             elif dtype.is_integer():
                 matched = whole
             elif isinstance(dtype, pl.Enum):
-                matched = [v for v in strings if v in set(dtype.categories.to_list())]
+                categories = set(dtype.categories.to_list())
+                matched = [v for v in strings if v in categories]
                 self._string_columns.append(col)
             elif _is_string_like(dtype):
                 matched = list(strings)

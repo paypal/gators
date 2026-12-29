@@ -9,6 +9,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import apply_lazily
 
 
 class RegexExtractFeatures(_BaseTransformer):
@@ -122,14 +123,9 @@ class RegexExtractFeatures(_BaseTransformer):
         pl.DataFrame
             DataFrame with one new column per named group per source column.
         """
-        result = X
-        for col in self._subset:
-            tmp = f"__regex_tmp_{col}__"
-            result = result.with_columns(pl.col(col).str.extract_groups(self.pattern).alias(tmp))
-            result = result.unnest(tmp)
-            rename_map = {group: f"{col}__{group}" for group in self._group_names}
-            result = result.rename(rename_map)
-
-        if self.drop_columns:
-            result = result.drop(self._subset)
-        return result
+        new_columns = [
+            pl.col(col).str.extract_groups(self.pattern).struct.field(group).alias(name)
+            for col, names in self._column_mapping.items()
+            for group, name in zip(self._group_names, names, strict=True)
+        ]
+        return apply_lazily(X, new_columns, self._subset if self.drop_columns else ())

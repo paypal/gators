@@ -127,7 +127,9 @@ class RoundSignificantDigits(_BaseTransformer):
         if self._subset is None:
             self._subset = [col for col in X.columns if X[col].dtype.is_numeric()]
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__round_{self.n_digits}sig"] for col in self._subset}
+            self._column_mapping = {
+                col: [f"{col}__round_{self.n_digits}sig"] for col in self._subset
+            }
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
@@ -146,6 +148,8 @@ class RoundSignificantDigits(_BaseTransformer):
         columns: list[str] = self._subset or []
 
         def _sigfig_expr(col: str, alias: str) -> pl.Expr:
+            # Not Expr.round_sig_figs: it is ~2.5x faster but rounds ties half away from
+            # zero (2.5 -> 3), while this rounds half to even (2.5 -> 2).
             float_col = pl.col(col).cast(pl.Float64)
             magnitude = float_col.abs().log(base=10).floor()
             factor = pl.lit(10.0).pow(pl.lit(float(self.n_digits - 1)) - magnitude)

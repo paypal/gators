@@ -62,3 +62,8 @@ def test_drop_high_nan_ratio_transform2(
     drop_high_nan_ratio_instance2.fit(sample_data)
     transformed_X = drop_high_nan_ratio_instance2.transform(sample_data)
     assert_frame_equal(transformed_X, expected_data2)
+
+
+def test_empty_frame_drops_nothing():
+    X = pl.DataFrame({"a": pl.Series([], dtype=pl.Float64), "b": pl.Series([], dtype=pl.String)})
+    assert_frame_equal(DropHighNaNRatio(max_ratio=0.5).fit_transform(X), X)

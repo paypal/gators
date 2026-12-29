@@ -4,21 +4,23 @@
 from abc import abstractmethod
 from typing import Any, ClassVar
 
+import numpy as np
 import polars as pl
 from pydantic import PrivateAttr
 
-from ._base_encoder import InverseTables, _BaseEncoder
+from ._base_encoder import COUNT, OUTPUT_DTYPES, InverseTables, _BaseEncoder, _category_counts
 
 
-def _digit_codes(n: int, base: int) -> list[tuple[float, ...]]:
+def _digit_codes(n: int, base: int) -> np.ndarray:
     """Return the base-``base`` digits (least significant first) of ``0 .. n-1``.
 
-    The number of digits is the smallest ``d >= 1`` with ``base ** d >= n``.
+    The number of digits is the smallest ``d >= 1`` with ``base ** d >= n``; the result
+    is an ``n x d`` float array.
     """
     width = 1
     while base**width < n:
         width += 1
-    return [tuple(float(i // base**d % base) for d in range(width)) for i in range(n)]
+    return (np.arange(n)[:, None] // base ** np.arange(width) % base).astype(np.float64)
 
 
 class _TableEncoder(_BaseEncoder):
@@ -37,8 +39,8 @@ class _TableEncoder(_BaseEncoder):
     _null_level_always: ClassVar[bool] = False
 
     @abstractmethod
-    def _codes(self, n_levels: int) -> list[tuple[float, ...]]:
-        """Return the code row of each of ``n_levels`` levels."""
+    def _codes(self, n_levels: int) -> np.ndarray:
+        """Return the ``n_levels x width`` float array of the code row of every level."""
 
     @abstractmethod
     def _suffix(self) -> str:
@@ -48,13 +50,17 @@ class _TableEncoder(_BaseEncoder):
         """Return user-given levels of ``col``, or None to learn them in ``fit``."""
         return None
 
-    def _learn_levels(self, X: pl.DataFrame, col: str, threshold: float) -> list[Any]:
-        """Return the categories of ``col`` meeting ``threshold``, in order of first appearance."""
-        counts = X.group_by(col, maintain_order=True).len()
-        levels = counts.filter(pl.col("len") >= threshold)[col].to_list()
-        if not (self._null_level_always or self.handle_missing == "category"):
-            levels = [level for level in levels if level is not None]
-        return levels
+    def _learn_levels(self, X: pl.DataFrame, cols: list[str], threshold: float) -> list[list[Any]]:
+        """Return the categories of each column meeting ``threshold``, in order of first appearance."""
+        keep_null = self._null_level_always or self.handle_missing == "category"
+        return [
+            [
+                level
+                for level in d.filter(pl.col(COUNT) >= threshold)[col].to_list()
+                if level is not None or keep_null
+            ]
+            for col, d in zip(cols, _category_counts(X, cols, maintain_order=True), strict=True)
+        ]
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "_TableEncoder":
         """Fit the transformer by computing the code of every category.
@@ -79,20 +85,20 @@ class _TableEncoder(_BaseEncoder):
         self._levels = {}
         self.mapping_ = {}
         self._column_mapping = {}
+        given = {col: self._given_levels(col) for col in self._subset}
+        to_learn = [col for col in self._subset if given[col] is None]
+        learned = dict(zip(to_learn, self._learn_levels(X, to_learn, threshold), strict=True))
         for col in self._subset:
-            given = self._given_levels(col)
-            levels = list(given) if given is not None else self._learn_levels(X, col, threshold)
+            given_levels = given[col]
+            levels = list(given_levels) if given_levels is not None else learned[col]
             if not levels:
                 continue
             codes = self._codes(len(levels))
-            width = len(codes[0])
-            names = [f"{col}__{self._suffix()}_{i}" for i in range(width)]
+            names = [f"{col}__{self._suffix()}_{i}" for i in range(codes.shape[1])]
             self._levels[col] = levels
             self._column_mapping[col] = names
             for i, name in enumerate(names):
-                self.mapping_[name] = {
-                    level: code[i] for level, code in zip(levels, codes, strict=True)
-                }
+                self.mapping_[name] = dict(zip(levels, codes[:, i].tolist(), strict=True))
         self._declare_output_dtypes(
             [new for names in self._column_mapping.values() for new in names]
         )
@@ -120,16 +126,46 @@ class _TableEncoder(_BaseEncoder):
         if self._subset is None:
             return X  # pragma: no cover
         self._validate(X, self._levels)
-        X = X.with_columns(
-            [
-                self._encode_expr(col, self.mapping_[name]).alias(name)
-                for col in self._subset
-                for name in self._column_mapping.get(col, [])
-            ]
-        )
-        if self.drop_columns and self._subset:
-            X = X.drop(self._subset)
-        return X
+        dtype = OUTPUT_DTYPES[self.dtype]
+        unknown = pl.lit(self._unknown_fill(), dtype=pl.Float64)
+        null_is_missing = self.handle_missing in ("value", "null")
+        missing = pl.lit(self._missing_fill(), dtype=pl.Float64)
+        index_exprs, exprs, index_names = [], [], []
+        for col in self._subset:
+            names = self._column_mapping.get(col, [])
+            if not names:
+                continue
+            levels = self._levels[col]
+            # One lookup per column gives each row's level position (a temporary column);
+            # every output column then gathers its code from a small per-level Series.
+            index_name = f"__{col}__level__"
+            index_names.append(index_name)
+            index_exprs.append(
+                pl.col(col)
+                .replace_strict(
+                    pl.Series(levels, strict=False),
+                    pl.Series(range(len(levels)), dtype=pl.UInt32),
+                    default=None,
+                    return_dtype=pl.UInt32,
+                )
+                .alias(index_name)
+            )
+            for name in names:
+                mapping = self.mapping_[name]
+                # fit() writes each mapping in level order; look keys up only if that changed.
+                values = (
+                    mapping.values()
+                    if list(mapping) == levels
+                    else [mapping.get(level) for level in levels]
+                )
+                codes = pl.Series(list(values), dtype=pl.Float64, strict=False)
+                value = pl.lit(codes).gather(pl.col(index_name)).fill_null(unknown)
+                if null_is_missing:
+                    value = pl.when(pl.col(col).is_null()).then(missing).otherwise(value)
+                exprs.append(value.cast(dtype).alias(name))
+        dropped = index_names + (list(self._subset) if self.drop_columns else [])
+        out = X.lazy().with_columns(index_exprs).with_columns(exprs).drop(dropped)
+        return out.collect() if isinstance(X, pl.DataFrame) else out
 
     def _inverse_tables(self) -> InverseTables:
         """Return the output columns and the code row of every level of each column."""

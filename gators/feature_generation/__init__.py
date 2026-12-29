@@ -14,6 +14,7 @@ from .group_lag_features import GroupLagFeatures
 from .group_statistics_features import GroupStatisticsFeatures
 from .hhi_features import HHIFeatures
 from .is_null import IsNull
+from .list_features import ListFeatures
 from .math_features import MathFeatures
 from .plan_rotation_features import PlanRotationFeatures
 from .polynomial_features import PolynomialFeatures
@@ -30,6 +31,7 @@ __all__ = [
     "FourierFeatures",
     "PolynomialFeatures",
     "PlanRotationFeatures",
+    "ListFeatures",
     "MathFeatures",
     "RatioFeatures",
     "GroupStatisticsFeatures",

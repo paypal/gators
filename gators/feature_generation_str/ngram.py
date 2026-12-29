@@ -3,6 +3,7 @@ import polars as pl
 from pydantic import PrivateAttr, field_validator
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ._utils import TERM, apply_lazily, exploded_ngrams, unique_names
 
 
 def _safe_ngram_name(ngram: str) -> str:
@@ -212,54 +213,39 @@ class NGram(_BaseTransformer):
                 col for col, dtype in X.schema.items() if dtype == pl.String or dtype == pl.Utf8
             ]
 
-        self._top_ngrams = {}
-        sizes = range(self.ngram_range[0], self.ngram_range[1] + 1) if self.ngram_range else [self.n]
+        sizes = (
+            range(self.ngram_range[0], self.ngram_range[1] + 1) if self.ngram_range else [self.n]
+        )
+        if self.ngram_type == "char":
+            separator = ""
 
-        for col in self._subset:
-            # Get non-null values
-            col_data = X.select(pl.col(col).fill_null("")).to_series()
+            def tokens(col: str) -> pl.Expr:
+                return pl.col(col).fill_null("").str.split("")  # every character
 
-            # Extract n-grams
-            ngrams_list = []
-            for text in col_data:
-                text = str(text)
-                words = text.split()
-                for n in sizes:
-                    if self.ngram_type == "char":
-                        # Character n-grams
-                        for i in range(len(text) - n + 1):
-                            ngrams_list.append(text[i : i + n])
-                    else:
-                        # Word n-grams
-                        for i in range(len(words) - n + 1):
-                            ngrams_list.append(" ".join(words[i : i + n]))
+        else:
+            separator = " "
 
-            # Count n-grams
-            if ngrams_list:
-                ngram_counts = (
-                    pl.DataFrame({"ngram": ngrams_list})
-                    .group_by("ngram")
-                    .agg(pl.len().alias("count"))
-                )
+            def tokens(col: str) -> pl.Expr:
+                # Runs of non-whitespace, with the same whitespace set as Python's str.split().
+                return pl.col(col).fill_null("").str.extract_all(r"[^\s\x1c-\x1f]+")
 
-                # Filter by min_count and get top-k
-                top_ngrams = (
-                    ngram_counts.filter(pl.col("count") >= self.min_count)
-                    .sort(
-                        ["count", "ngram"], descending=[True, False]
-                    )  # Sort by count desc, then ngram asc for consistency
-                    .head(self.max_features)
-                    .select("ngram")
-                    .to_series()
-                    .to_list()
-                )
-
-                self._top_ngrams[col] = top_ngrams
-            else:
-                self._top_ngrams[col] = []
+        queries = [
+            exploded_ngrams(X, tokens(col), sizes, separator)
+            .group_by(TERM)
+            .len(name="count")
+            .filter(pl.col("count") >= self.min_count)
+            # count desc, then n-gram asc, for a deterministic top-k
+            .sort(["count", TERM], descending=[True, False])
+            .head(self.max_features)
+            for col in self._subset
+        ]
+        self._top_ngrams = {
+            col: frame[TERM].to_list()
+            for col, frame in zip(self._subset, pl.collect_all(queries), strict=True)
+        }
 
         self._column_mapping = {
-            col: [f"{col}__ng_{_safe_ngram_name(ngram)}" for ngram in ngrams]
+            col: unique_names([f"{col}__ng_{_safe_ngram_name(ngram)}" for ngram in ngrams])
             for col, ngrams in self._top_ngrams.items()
             if ngrams
         }
@@ -285,43 +271,13 @@ class NGram(_BaseTransformer):
             return X  # pragma: no cover
 
         new_columns = []
-
-        for col in self._subset:
-            if col not in self._top_ngrams or not self._top_ngrams[col]:
-                continue
-
-            col_expr = pl.col(col).fill_null("")
-
-            for ngram in self._top_ngrams[col]:
-                # Create safe feature name by replacing special chars
-                safe_ngram = _safe_ngram_name(ngram)
-
-                # Count occurrences using overlapping matches
-                # map_elements allows overlapping count by incrementing position by 1
-                def count_overlapping(text: str, pattern: str) -> int:
-                    if not text or not pattern:
-                        return 0
-                    count = 0
-                    start = 0
-                    while True:
-                        pos = text.find(pattern, start)
-                        if pos == -1:
-                            break
-                        count += 1
-                        start = pos + 1  # Move by 1 to allow overlapping
-                    return count
-
-                def _count(x: object, ngram: str = ngram) -> int:
-                    return count_overlapping(str(x), ngram)
-
-                count_expr = col_expr.map_elements(
-                    _count, return_dtype=pl.Int64
-                ).cast(pl.Float64).alias(f"{col}__ng_{safe_ngram}")
-                new_columns.append(count_expr)
-
-        X = X.with_columns(new_columns)
-
-        if self.drop_columns and self._subset is not None:
-            X = X.drop(self._subset)
-
-        return X
+        for col, names in self._column_mapping.items():
+            ngrams = self._top_ngrams[col]
+            # One Aho-Corasick pass finds every (overlapping) occurrence of every n-gram.
+            matches = pl.col(col).fill_null("").str.extract_many(ngrams, overlapping=True)
+            new_columns += [
+                matches.list.count_matches(ngram).cast(pl.Float64).alias(name)
+                for ngram, name in zip(ngrams, names, strict=True)
+            ]
+        drop = self._subset if self.drop_columns else []
+        return apply_lazily(X, new_columns, drop)

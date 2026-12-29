@@ -162,3 +162,38 @@ class TestIterativeImputer:
         result = imputer.fit_transform(X)
         assert result["a"].dtype == pl.Int64
         assert result["a"].null_count() == 0
+
+
+class TestRegressionSolver:
+    def test_normal_equations_match_lstsq(self):
+        from gators.imputers.iterative_imputer import _fit_linear
+
+        rng = np.random.default_rng(0)
+        A = rng.normal(loc=1000.0, size=(500, 4))
+        coefs = _fit_linear(A, 2)
+        X_b = np.column_stack([np.ones(500), A[:, [0, 1, 3]]])
+        expected, _, _, _ = np.linalg.lstsq(X_b, A[:, 2], rcond=None)
+        np.testing.assert_allclose(coefs, expected, rtol=1e-8, atol=1e-8)
+
+    def test_collinear_features_fall_back_to_lstsq(self):
+        from gators.imputers.iterative_imputer import _fit_linear
+
+        rng = np.random.default_rng(0)
+        x = rng.normal(size=200)
+        A = np.column_stack([x, 2 * x, 3 * x + 1])  # columns 0 and 1 are collinear
+        coefs = _fit_linear(A, 2)
+        X_b = np.column_stack([np.ones(200), A[:, :2]])
+        expected, _, _, _ = np.linalg.lstsq(X_b, A[:, 2], rcond=None)
+        np.testing.assert_allclose(coefs, expected, rtol=1e-8, atol=1e-8)
+
+    def test_collinear_columns_impute_finite_values(self):
+        X = pl.DataFrame(
+            {
+                "a": [1.0, 2.0, 3.0, 4.0, None],
+                "b": [2.0, 4.0, 6.0, 8.0, 10.0],
+                "c": [3.0, 6.0, None, 12.0, 15.0],
+            }
+        )
+        result = IterativeImputer(max_iter=3).fit_transform(X)
+        assert result["a"][4] == pytest.approx(5.0)
+        assert result["c"][2] == pytest.approx(9.0)

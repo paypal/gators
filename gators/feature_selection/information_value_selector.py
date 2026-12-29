@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import cast
+from typing import Any, cast
 
 import polars as pl
 from pydantic import PrivateAttr
+from sklearn.utils.validation import has_fit_parameter
 
 from ..discretizers._base_discretizer import _BaseDiscretizer
+from ..transformer._weights import weighted_rows
 from ._base_selector import _BaseSelector
 from .information_value import compute_iv
 
@@ -73,7 +75,9 @@ class InformationValueSelector(_BaseSelector):
 
     _iv_values: dict[str, float] = PrivateAttr(default_factory=dict)
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "InformationValueSelector":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "InformationValueSelector":
         """Compute IV for each applicable column and record which to drop.
 
         Categorical columns are always scored.  Numeric columns are scored
@@ -86,6 +90,9 @@ class InformationValueSelector(_BaseSelector):
             Input DataFrame.
         y : pl.Series
             Binary target series.
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
@@ -95,13 +102,19 @@ class InformationValueSelector(_BaseSelector):
         if y is None:
             raise ValueError("y must be provided for InformationValueSelector.fit()")
 
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
+        params = {}
+        if weights is not None and has_fit_parameter(self.discretizer, "sample_weight"):
+            params["sample_weight"] = weights
         X_for_iv = (
-            cast(pl.DataFrame, self.discretizer.fit_transform(X))
+            cast(pl.DataFrame, self.discretizer.fit_transform(X, **params))
             if self.discretizer is not None
             else X
         )
 
-        iv_df = compute_iv(X_for_iv, y, regularization=self.regularization)
+        iv_df = compute_iv(X_for_iv, y, self.regularization, weights)
 
         self._iv_values = dict(zip(iv_df["feature"].to_list(), iv_df["iv"].to_list(), strict=False))
 

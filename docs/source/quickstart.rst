@@ -79,8 +79,7 @@ Example: Data Cleaning
     # Round to 3 significant figures for cleaner downstream processing
     X = RoundSignificantDigits(n_digits=3).fit_transform(X)
 
-    # Remove highly correlated features, keeping the more important one
-    importance = {"feature_a": 0.8, "feature_b": 0.6, "feature_c": 0.9}
+    # Remove highly correlated features
     X = CorrelationFilter(max_corr=0.95).fit_transform(X)
 
 Example: Missing Value Imputation
@@ -106,9 +105,6 @@ Example: Encoding
 
     from gators.encoders import OneHotEncoder, OrdinalEncoder, TargetEncoder, WOEEncoder
 
-    # One-hot encode all string/categorical columns
-    X = OneHotEncoder().fit_transform(X)
-
     # Ordinal encode a subset of columns
     X = OrdinalEncoder(subset=['color', 'size']).fit_transform(X)
 
@@ -116,7 +112,10 @@ Example: Encoding
     X = TargetEncoder(subset=['category_col']).fit_transform(X, y=target)
 
     # Weight of Evidence encoding (supervised — requires binary y)
-    X = WOEEncoder(subset=['category_col']).fit_transform(X, y=binary_target)
+    X = WOEEncoder(subset=['merchant_category']).fit_transform(X, y=binary_target)
+
+    # One-hot encode all remaining string/categorical columns
+    X = OneHotEncoder().fit_transform(X)
 
 Example: Feature Generation
 ----------------------------
@@ -144,16 +143,16 @@ Example: Feature Generation
 
     # Group statistics: mean of 'amount' per 'merchant_category'
     X = GroupStatisticsFeatures(
-        group_column='merchant_category',
+        by=['merchant_category'],
         subset=['amount'],
-        func='mean',
+        func=['mean'],
     ).fit_transform(X)
 
     # Datetime: extract year, month, day of week
     X = OrdinalFeatures(subset=['transaction_ts'], components=['year', 'month', 'day_of_week']).fit_transform(X)
 
-    # Datetime: cyclical encoding for hour-of-day
-    X = CyclicFeatures(subset=['transaction_ts'], components=['hour']).fit_transform(X)
+    # Datetime: cyclical encoding for hour-of-day (0° and 90° give the sine and cosine)
+    X = CyclicFeatures(subset=['transaction_ts'], components=['hour'], angles=[0, 90]).fit_transform(X)
 
     # String: length of description field
     X = Length(subset=['description']).fit_transform(X)
@@ -215,3 +214,29 @@ Example: Complete Production Pipeline
     sess = ort.InferenceSession(onnx_model.SerializeToString())
     # run sess.run(...) on any ONNX-compatible runtime
 
+Example: AutoML
+---------------
+
+:class:`~gators.automl.AutoGBT` goes from a raw Polars frame to a tuned XGBoost or LightGBM model. It
+needs the ``automl`` extra (``pip install "gators[automl]"``).
+
+.. code-block:: python
+
+    from gators.automl import AutoGBT
+
+    # Choose the preprocessing, tune and refit within about 30 seconds
+    auto = AutoGBT(metric='auc', time_budget=30).fit(X_train, y_train)
+
+    predictions = auto.predict(X_test)
+    probabilities = auto.predict_proba(X_test)
+
+    auto.plan_         # role and transformers of each column
+    auto.leaderboard_  # one row per trial
+
+    # Preprocessing and model in one ONNX graph (needs the onnx extra)
+    from gators.onnx_converters import create_session, run_session
+
+    session = create_session(auto.to_onnx())
+    onnx_predictions = run_session(session, X_test)
+
+See :doc:`api/automl` for the options and limits.

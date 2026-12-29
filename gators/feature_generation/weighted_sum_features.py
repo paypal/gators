@@ -208,7 +208,9 @@ class WeightedSumFeatures(_BaseTransformer):
         if self.new_column_names is None:
             self.new_column_names = default_names
 
-        self._column_mapping = {d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)}
+        self._column_mapping = {
+            d: [n] for d, n in zip(default_names, self.new_column_names, strict=False)
+        }
 
         self._output_dtypes = {
             new: pl.Float64 for names in self._column_mapping.values() for new in names
@@ -231,7 +233,9 @@ class WeightedSumFeatures(_BaseTransformer):
         new_columns = []
 
         assert self.coefficients is not None and self.biases is not None
-        for cols, coeffs, bias in zip(self.column_groups, self.coefficients, self.biases, strict=False):
+        for cols, coeffs, bias in zip(
+            self.column_groups, self.coefficients, self.biases, strict=False
+        ):
             default_name = self._default_name(cols)
             new_col_name = self._column_mapping[default_name][0]
 

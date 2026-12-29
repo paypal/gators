@@ -9,7 +9,7 @@ from gators.discretizers import (
     CustomDiscretizer, EqualLengthDiscretizer, EqualSizeDiscretizer,
     GeometricDiscretizer, QuantileDiscretizer,
 )
-from gators.onnx_converters import to_onnx_graph
+from gators.onnx_converters import create_session, run_session, to_onnx_graph
 from .conftest import assert_onnx_close, run_onnx
 
 
@@ -251,3 +251,12 @@ def test_discretizer_passthrough_string_column():
     model = to_onnx_graph(t)
     onnx_out = run_onnx(model, X)
     assert list(onnx_out["cat"]) == X["cat"].to_list()
+
+
+@pytest.mark.parametrize("bins", [[-2.5], [-2.5, 0.5], [i - 6.5 for i in range(13)]])
+def test_fractional_edges_on_integer_column(bins):
+    """An integer column compares with the edge itself, not with the edge cast to an integer."""
+    X = pl.DataFrame({"a": list(range(-8, 8))})
+    disc = CustomDiscretizer(bins={"a": bins}).fit(X)
+    got = run_session(create_session(to_onnx_graph(disc)), X)
+    assert got["a"].to_list() == disc.transform(X)["a"].to_list()

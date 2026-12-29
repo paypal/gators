@@ -147,7 +147,9 @@ class QuantileClipper(_BaseClipper):
 
         if not self.inplace:
             self._column_mapping = {col: [f"{col}__clip_quantile"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
 
         if not self._subset:  # no numeric column to clip
             self._clip_bounds = {}
@@ -156,8 +158,12 @@ class QuantileClipper(_BaseClipper):
         # Compute all quantiles in a single operation
         exprs = []
         for col in self._subset:
-            exprs.append(pl.col(col).quantile(self.lower_quantile).alias(f"{col}_lower"))
-            exprs.append(pl.col(col).quantile(self.upper_quantile).alias(f"{col}_upper"))
+            exprs.append(
+                pl.col(col).drop_nulls().quantile(self.lower_quantile).alias(f"{col}_lower")
+            )
+            exprs.append(
+                pl.col(col).drop_nulls().quantile(self.upper_quantile).alias(f"{col}_upper")
+            )
 
         stats = X.select(exprs).to_dicts()[0]
 

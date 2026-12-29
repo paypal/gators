@@ -154,29 +154,60 @@ class HighCardinalityFilter(_BaseTransformer):
             Fitted transformer instance.
         """
         # Use all columns if not specified
-        columns_to_check = self._subset if self._subset is not None else X.columns
+        columns_to_check = list(self._subset if self._subset is not None else X.columns)
 
         self._to_drop = []
         n_rows = len(X)
+        if not columns_to_check:
+            return self
 
-        for col in columns_to_check:
-            # Count unique values
-            if self.ignore_na:
-                n_unique = X[col].drop_nulls().n_unique()
-            else:
-                n_unique = X[col].n_unique()
+        schema = X.collect_schema()
+        n_cols = len(columns_to_check)
+        # One pass: a HyperLogLog estimate of the distinct count for every column it supports
+        # (exact for nested/object dtypes), plus null counts. The estimate shares n_unique's
+        # semantics (null is one value, NaN payloads and +-0.0 collapse).
+        exact = [schema[c].is_nested() or schema[c] == pl.Object for c in columns_to_check]
+        stats = X.select(
+            [
+                (pl.col(c).n_unique() if exact[i] else pl.col(c).approx_n_unique()).alias(f"{i}_u")
+                for i, c in enumerate(columns_to_check)
+            ]
+            + [pl.col(c).null_count().alias(f"{i}_n") for i, c in enumerate(columns_to_check)]
+        ).row(0)
 
-            # Check absolute threshold
+        def drops(n_unique: int) -> bool:
             exceeds_count = self.max_unique is not None and n_unique > self.max_unique
-
-            # Check ratio threshold
             ratio = n_unique / n_rows if n_rows > 0 else 0
             exceeds_ratio = self.max_ratio is not None and ratio > self.max_ratio
+            return exceeds_count or exceeds_ratio
 
-            # Remove if either threshold is exceeded
-            if exceeds_count or exceeds_ratio:
-                self._to_drop.append(col)
+        # null counts as one distinct value; drop it from the count when ignoring NA.
+        offsets = [int(self.ignore_na and stats[n_cols + i] > 0) for i in range(n_cols)]
+        decisions: dict[int, bool] = {}
+        borderline = []
+        for i in range(n_cols):
+            null_count = stats[n_cols + i]
+            if exact[i]:
+                decisions[i] = drops(stats[i] - offsets[i])
+                continue
+            # The true count lies far inside this band (HLL error is ~1%, the band is ~20%), and
+            # never above the number of non-null rows (+1 for null). Only a column whose band
+            # straddles the threshold needs an exact count.
+            ceiling = n_rows - null_count + (null_count > 0)
+            low = max(int(stats[i] * 0.8) - 64, 0) - offsets[i]
+            high = min(int(stats[i] * 1.25) + 64, ceiling) - offsets[i]
+            if drops(max(low, 0)) == drops(high):
+                decisions[i] = drops(high)
+            else:
+                borderline.append(i)
+        if borderline:
+            counts = X.select(
+                [pl.col(columns_to_check[i]).n_unique().alias(str(i)) for i in borderline]
+            ).row(0)
+            for i, n_unique in zip(borderline, counts, strict=True):
+                decisions[i] = drops(n_unique - offsets[i])
 
+        self._to_drop = [c for i, c in enumerate(columns_to_check) if decisions[i]]
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:

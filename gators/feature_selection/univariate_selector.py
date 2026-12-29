@@ -74,7 +74,9 @@ class _BaseUnivariateSelector(_BaseSelector):
         scores, pvalues = _SCORE_FUNCS[self.score_func](X_np, y_np)
         scores = np.asarray(scores, dtype=np.float64)
         self._scores = dict(zip(columns, scores.tolist(), strict=True))
-        self._pvalues = dict(zip(columns, np.asarray(pvalues, dtype=np.float64).tolist(), strict=True))
+        self._pvalues = dict(
+            zip(columns, np.asarray(pvalues, dtype=np.float64).tolist(), strict=True)
+        )
         # Like sklearn, a nan score (constant column) ranks below every real score.
         clean = np.where(np.isnan(scores), np.finfo(np.float64).min, scores)
         self._set_support(X, columns, self._support(clean).tolist())

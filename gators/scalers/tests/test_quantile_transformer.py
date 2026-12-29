@@ -32,19 +32,25 @@ def data():
 
 @pytest.mark.parametrize("output_distribution", ["uniform", "normal"])
 @pytest.mark.parametrize("n_quantiles", [10, 100, 1000])
-def test_matches_sklearn(data, output_distribution, n_quantiles):
+def test_matches_numpy_quantiles_and_sklearn_mapping(data, output_distribution, n_quantiles):
     fit, new = data
     num = ["a", "b", "c"]
     t = QuantileTransformer(n_quantiles=n_quantiles, output_distribution=output_distribution)
     t.fit(fit)
     assert t.subset_ == num
+    # scikit-learn 1.10 changed how it computes the quantiles: take them from numpy and
+    # use scikit-learn only as the reference for the mapping.
+    values = fit.select(num).to_numpy().astype(float)
+    references = np.linspace(0, 1, min(n_quantiles, fit.height))
+    quantiles = np.maximum.accumulate(np.nanpercentile(values, references * 100, axis=0))
     sk = SkQuantileTransformer(
-        n_quantiles=min(n_quantiles, fit.height), output_distribution=output_distribution
-    ).fit(fit.select(num).to_numpy().astype(float))
+        n_quantiles=len(references), output_distribution=output_distribution
+    ).fit(values)
+    sk.n_quantiles_, sk.references_, sk.quantiles_ = len(references), references, quantiles
     out = t.transform(new)
     assert np.allclose(out.select(num).to_numpy(), sk.transform(new.select(num).to_numpy().astype(float)))
-    assert np.allclose(np.array(list(t.quantiles_.values())).T, sk.quantiles_)
-    assert np.allclose(t.references_, sk.references_)
+    assert np.allclose(np.array(list(t.quantiles_.values())).T, quantiles)
+    assert np.allclose(t.references_, references)
     assert out["s"].to_list() == new["s"].to_list()
     assert all(out[c].dtype == pl.Float64 for c in num)
     restored = t.inverse_transform(out)
@@ -113,3 +119,23 @@ def test_inverse_transform_keeps_quantile_columns_when_drop_columns_false():
     out = qt.inverse_transform(qt.transform(X).drop("A"))
     assert out.columns == ["A__quantile", "A"]
     np.testing.assert_allclose(out["A"].to_numpy(), [1.0, -2.0, 3.0])
+
+
+def test_quantiles_equal_nanpercentile_with_nulls_and_nans():
+    rng = np.random.default_rng(0)
+    a = rng.lognormal(size=503)
+    a[::7] = np.nan
+    X = pl.DataFrame({"a": a, "b": rng.integers(0, 5, 503)}).with_columns(
+        pl.when(pl.int_range(503) % 11 == 0).then(None).otherwise(pl.col("a")).alias("a")
+    )
+    t = QuantileTransformer(n_quantiles=97).fit(X)
+    data = X.select(pl.all().cast(pl.Float64).fill_null(float("nan"))).to_numpy()
+    expected = np.maximum.accumulate(np.nanpercentile(data, np.array(t.references_) * 100, axis=0))
+    assert np.array_equal(np.array(list(t.quantiles_.values())).T, expected)
+
+
+def test_all_null_column_quantiles_are_nan():
+    X = pl.DataFrame({"a": [None, None, None]}, schema={"a": pl.Float64})
+    t = QuantileTransformer(n_quantiles=3).fit(X)
+    assert np.isnan(t.quantiles_["a"]).all()
+    assert t.transform(X)["a"].to_list() == [None, None, None]

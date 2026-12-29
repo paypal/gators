@@ -1,6 +1,6 @@
 # CLAUDE.md - AI Assistant Guide for Gators
 
-**Last Updated**: April 27, 2026
+**Last Updated**: December 27, 2026
 **Target**: AI coding assistants (Claude, Copilot, etc.)
 **Python Versions**: 3.10+ (use 3.14 for development)
 
@@ -9,7 +9,7 @@
 ## Project Overview
 
 **Gators** is a high-performance ML preprocessing and feature-engineering library built on
-**Polars**, providing 75+ transformers with a sklearn-compatible (`.fit()`/`.transform()`) API.
+**Polars**, providing 136 transformers with a sklearn-compatible (`.fit()`/`.transform()`) API.
 
 - Built on Polars DataFrames (not pandas)
 - Pydantic-based configuration and validation
@@ -38,7 +38,7 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):
 - `_BaseEncoder` — categorical encoding subclass (adds `mapping_`, `_column_mapping`).
 - Module layout: `transformer/` (base classes), `imputers/`, `encoders/`, `discretizers/`,
   `scalers/`, `feature_generation/` (+ `_dt`/`_str` variants), `feature_selection/`,
-  `data_cleaning/`, `clippers/`, `pipeline/`, `onnx_converters/`.
+  `data_cleaning/`, `clippers/`, `decomposition/`, `pipeline/`, `automl/`, `onnx_converters/`.
 
 ---
 
@@ -47,9 +47,9 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):
 1. **Batch `with_columns()` calls** — one call per `fit()`/`transform()`, never loop:
    ```python
    # CORRECT
-   X = X.with_columns([pl.col(c).fill_null(self._statistics[c]) for c in self.subset])
+   X = X.with_columns([pl.col(c).fill_null(self._statistics[c]) for c in self._subset])
    # WRONG
-   for c in self.subset:
+   for c in self._subset:
        X = X.with_columns(pl.col(c).fill_null(self._statistics[c]))
    ```
 2. **Compute statistics in a single pass** — e.g. `X.select([pl.col(c).median() for c in cols]).row(0)`,
@@ -62,10 +62,12 @@ class _BaseTransformer(BaseModel, BaseEstimator, TransformerMixin):
 6. **No pandas** — this is a Polars-only library.
 7. **Naming**: classes `PascalCase`, methods `snake_case`, private attrs `_prefixed` +
    `PrivateAttr()`, generated columns use descriptive suffixes (e.g. `{col}__impute_{strategy}`).
-8. **Subset auto-detection**: when `subset=None`, detect applicable columns in `fit()`:
+8. **Subset auto-detection**: the base class resolves `subset` (list or selector) into
+   `self._subset` before `fit()`; when `subset=None`, detect applicable columns in `fit()`.
+   Never assign to `self.subset`:
    ```python
-   if not self.subset:
-       self.subset = [c for c, dt in zip(X.columns, X.dtypes) if dt not in (pl.String, pl.Boolean)]
+   if not self._subset:
+       self._subset = [c for c, dt in zip(X.columns, X.dtypes) if dt not in (pl.String, pl.Boolean)]
    ```
 9. **Boolean columns with `.replace_strict()`**: cast to string first (title/lower-case keys
    must match, e.g. `{str(k).lower(): v for k, v in mapping.items()}`).
@@ -94,27 +96,27 @@ class CustomTransformer(_BaseTransformer):
     ----------
     param1 : type
         Description.
-    subset : list[str], default=None
+    subset : list[str], polars selector or None, default=None
         Columns to transform.
     inplace : bool, default=True
         Whether to modify columns in-place.
     """
 
     param1: str
-    subset: list[str] | None = None
+    subset: ColumnSelection | None = None
     inplace: bool = True
     _computed_stats: dict = PrivateAttr(default_factory=dict)
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "CustomTransformer":
-        if not self.subset:
-            self.subset = X.columns
-        stats = X.select([pl.col(c).some_operation() for c in self.subset]).row(0)
-        self._computed_stats = {col: stats[i] for i, col in enumerate(self.subset)}
+        if not self._subset:
+            self._subset = X.columns
+        stats = X.select([pl.col(c).some_operation() for c in self._subset]).row(0)
+        self._computed_stats = {col: stats[i] for i, col in enumerate(self._subset)}
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         transformations = [
-            pl.col(c).apply_operation(self._computed_stats[c]) for c in self.subset
+            pl.col(c).apply_operation(self._computed_stats[c]) for c in self._subset
         ]
         return X.with_columns(transformations)
 ```
@@ -143,7 +145,7 @@ git clone https://github.com/paypal/gators.git && cd gators
 pip install -e ".[dev]"
 ```
 
-- **Core deps**: polars, pydantic, pyarrow, scikit-learn.
+- **Core deps**: polars, pydantic, pyarrow, scikit-learn, holidays, rapidfuzz, typing-extensions.
 - **Style**: Ruff for lint + format (line length 100, replaces black/isort); mypy for type
   checking. A `.pre-commit-config.yaml` runs these automatically — `pre-commit install` once.
 - Manual check: `ruff check gators/ && ruff format gators/ && mypy gators/ && pytest`.

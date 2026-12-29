@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Any
+
 import polars as pl
 from pydantic import PrivateAttr
 
 from ..transformer._base_transformer import ColumnSelection, _BaseTransformer
+from ..transformer._weights import weighted_rows
 from ._power_lambda import estimate_lambdas, resolve_power_columns
 
 
@@ -39,7 +42,7 @@ class YeoJohnson(_BaseTransformer):
         not in ``subset`` are transformed too.
     inplace : bool, default=True
         If True, transform values in the original columns (keep original column names).
-        If False, create new columns with suffix ``__yeojonhson``.
+        If False, create new columns with suffix ``__yeojohnson``.
     drop_columns : bool, default=True
         If ``inplace=False``, whether to drop the original columns after transformation.
         Ignored when ``inplace=True``.
@@ -89,7 +92,9 @@ class YeoJohnson(_BaseTransformer):
     _lambdas: dict[str, float] = PrivateAttr(default_factory=dict)
     _column_mapping: dict[str, list[str]] = PrivateAttr(default_factory=dict)
 
-    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> "YeoJohnson":
+    def fit(
+        self, X: pl.DataFrame, y: pl.Series | None = None, sample_weight: Any = None
+    ) -> "YeoJohnson":
         """Fit the transformer by resolving the columns and estimating missing lambdas.
 
         Parameters
@@ -98,24 +103,35 @@ class YeoJohnson(_BaseTransformer):
             Input DataFrame to fit.
         y : pl.Series, default=None
             Target series (not used, present for sklearn compatibility).
+        sample_weight : array-like of float, default=None
+            One non-negative weight per row; a row of weight 0 is ignored. If None, every
+            row counts equally.
 
         Returns
         -------
         YeoJohnson
             The fitted transformer instance.
         """
+        weights = None
+        if sample_weight is not None:
+            X, y, weights = weighted_rows(X, y, sample_weight)
         self._subset = resolve_power_columns(X, self._subset, self.lambdas)
         fixed = self.lambdas or {}
         estimated = estimate_lambdas(
-            X, [col for col in self._subset if col not in fixed], method="yeo-johnson"
+            X,
+            [col for col in self._subset if col not in fixed],
+            method="yeo-johnson",
+            weights=weights,
         )
         self._lambdas = {
             col: float(fixed[col]) if col in fixed else estimated[col] for col in self._subset
         }
         self._column_mapping = {}
         if not self.inplace:
-            self._column_mapping = {col: [f"{col}__yeojonhson"] for col in self._subset}
-            self._output_dtypes = {new: X.schema[old] for old, news in self._column_mapping.items() for new in news}
+            self._column_mapping = {col: [f"{col}__yeojohnson"] for col in self._subset}
+            self._output_dtypes = {
+                new: X.schema[old] for old, news in self._column_mapping.items() for new in news
+            }
         return self
 
     @property

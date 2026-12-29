@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import numpy as np
 import polars as pl
 import pytest
 
@@ -363,3 +364,57 @@ class TestTreeBasedDiscretizer:
             label.lstrip("-").isdigit() or label == "constant"
             for label in discretizer._labels["feature"]
         )
+
+
+@pytest.mark.parametrize("num_bins", [2, 3, 5, 8])
+@pytest.mark.parametrize("task", ["classification", "regression"])
+def test_num_bins_is_respected(num_bins, task):
+    """The fitted tree never creates more than num_bins bins."""
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=20_000)
+    y = np.digitize(x + rng.normal(0, 0.3, x.size), [-1.5, -0.5, 0.5, 1.5])
+    discretizer = TreeBasedDiscretizer(subset=["x"], num_bins=num_bins, task=task)
+    discretizer.fit(pl.DataFrame({"x": x}), pl.Series(y))
+    assert len(discretizer._bins["x"]) == num_bins - 1
+
+
+def test_splits_separate_classes_exactly():
+    """Clean class boundaries are recovered at the midpoints between values."""
+    X = pl.DataFrame({"x": [float(v) for v in range(30)]})
+    y = pl.Series([0] * 10 + [1] * 10 + [2] * 10)
+    discretizer = TreeBasedDiscretizer(subset=["x"], num_bins=3, min_samples_leaf=1)
+    assert discretizer.fit(X, y)._bins["x"] == [9.5, 19.5]
+
+
+def test_many_distinct_values_use_quantile_histogram():
+    """With more than 256 distinct values, a split still separates the classes."""
+    x = np.arange(10_000, dtype=float)
+    y = (x > 6_000).astype(int)
+    discretizer = TreeBasedDiscretizer(subset=["x"], num_bins=2)
+    discretizer.fit(pl.DataFrame({"x": x}), pl.Series(y))
+    [threshold] = discretizer._bins["x"]
+    assert abs(threshold - 6_000) < 10_000 / 256
+
+
+@pytest.mark.parametrize(
+    "x",
+    [
+        np.random.default_rng(1).normal(size=50_000),
+        np.append(np.random.default_rng(1).normal(size=49_999), 1e9),
+        np.append(np.random.default_rng(1).normal(size=49_999), -1e9),
+        np.random.default_rng(1).lognormal(0, 3, 50_000),
+    ],
+    ids=["range-grid", "clipped-grid-high", "clipped-grid-low", "binary-search"],
+)
+def test_histogram_bins_every_value(x):
+    """Each histogram layout puts every value in the bin its cuts give it."""
+    from gators.discretizers.tree_based_discretizer import _Histogram
+
+    points = np.unique(np.sort(x)[(np.arange(1, 256) * (x.size - 1)) // 256])
+    histogram = _Histogram(pl.col("x"), points, x.min(), x.max(), exact=False, stride=2)
+    index = pl.DataFrame({"x": x}).select(histogram.index).to_series()
+    assert index.null_count() == 0
+    expected = np.searchsorted(histogram._cuts, x, side="right")
+    if histogram._cuts is points:
+        expected = np.searchsorted(points, x, side="left")
+    np.testing.assert_array_equal(index.to_numpy() // 2, expected)
